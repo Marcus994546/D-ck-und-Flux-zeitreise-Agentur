@@ -24,8 +24,15 @@
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 admin.initializeApp();
+
+// Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
+// Datei). Schützt vor Kostenspitzen, falls durch einen Fehler oder Missbrauch plötzlich massenhaft
+// Aufrufe gleichzeitig eintreffen. Für die Spielgröße reichlich bemessen - bei deutlich mehr
+// gleichzeitigen Spielern ggf. erhöhen. Begrenzt die Parallelität, NICHT die Monatskosten.
+setGlobalOptions({ maxInstances: 10 });
 
 // Muss exakt derselben Logik wie window.agentSlug() im Client-Code entsprechen.
 function agentSlug(name) {
