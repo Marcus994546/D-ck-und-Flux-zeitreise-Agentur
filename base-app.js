@@ -1578,11 +1578,23 @@
         // exakte Nachrechnung wie bei den Missionen, aber verhindert groben Missbrauch.
         let ergebnis;
         try {
+            // Die Function liest pendingRewards aus Firestore, nicht vom Client - deshalb vorher
+            // sicherstellen, dass der aktuelle Stand dort wirklich angekommen ist.
+            await saveGameState();
             const result = await window.callFunction('sammelBelohnungEinsammeln', {});
             ergebnis = result.data;
         } catch (e) {
             console.error('Sammelsystem-Einsammeln fehlgeschlagen:', e);
-            if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Belohnung konnte nicht eingesammelt werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+            // WICHTIG: window.zeigeInfo existiert nur im Terminal (app.js), NICHT auf dieser Seite -
+            // der Fehler blieb dadurch bisher komplett unsichtbar ("passiert gar nichts").
+            const code = (e && e.code) ? ' [' + e.code + ']' : '';
+            if (typeof showCustomAlert === 'function') showCustomAlert('Belohnung konnte nicht eingesammelt werden' + code + ': ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+            return;
+        }
+        if (!ergebnis || (!ergebnis.credits && !ergebnis.materiezellen && !ergebnis.chronoszellen)) {
+            // Server hat nichts gutgeschrieben, obwohl der Client etwas anzeigt -> nicht still
+            // die lokale Liste leeren, sondern melden.
+            if (typeof showCustomAlert === 'function') showCustomAlert('Der Server hat keine Belohnung gefunden (Spielstand evtl. noch nicht synchron). Bitte Seite neu laden und erneut versuchen.');
             return;
         }
         gameState.credits += ergebnis.credits;
