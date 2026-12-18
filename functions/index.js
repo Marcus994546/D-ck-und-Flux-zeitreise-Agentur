@@ -115,6 +115,192 @@ exports.adminDeleteAgent = onCall(async (request) => {
 });
 
 /**
+ * Registrierungs-Limit, Registrierung und Statistik
+ * ------------------------------------------------------------------
+ * Die Registrierung läuft NICHT mehr direkt im Browser (createUserWithEmailAndPassword), sondern
+ * über die Function "registrieren": nur so lässt sich eine maximale Spielerzahl wirklich
+ * durchsetzen - eine reine Browser-Prüfung könnte jeder umgehen, der die Firebase-Anmeldung
+ * direkt anspricht. Das Limit liegt in config/registrierung (Feld maxSpieler, Standard 100) und
+ * wird im Admin-Dashboard geändert. Gezählt werden alle bestehenden Spieler-Konten ohne
+ * Admins - gelöschte Konten verbrauchen also keinen Platz.
+ *
+ * Statistik (config/statistik): registrierungenGesamt, loginsGesamt, loginsStunden (stündliche
+ * Zähler der letzten 48h). "Gelöschte Konten" wird nicht separat gezählt, sondern als
+ * registrierungenGesamt minus aktuelle Konten abgeleitet - erfasst damit automatisch auch
+ * Löschungen, die der Spieler selbst vornimmt. Alle config/*-Dokumente sind per Firestore-Regeln
+ * für Clients gesperrt (nur diese Functions greifen per Admin-SDK zu).
+ */
+const SPIELER_LIMIT_STANDARD = 100;
+const configRef = (db, id) => db.collection("config").doc(id);
+
+async function zaehleSpielerKonten(db) {
+  const [gesamt, admins] = await Promise.all([
+    db.collection("agenten").count().get(),
+    db.collection("agenten").where("isAdmin", "==", true).count().get()
+  ]);
+  return Math.max(0, gesamt.data().count - admins.data().count);
+}
+
+// Beim allerersten Mal startet der Registrierungs-Zähler beim aktuellen Kontostand, damit schon
+// vorhandene Spieler mitgezählt sind (frühere Löschungen/Logins sind nicht rekonstruierbar).
+async function stelleRegistrierungszaehlerSicher(db, aktuelleKonten) {
+  const ref = configRef(db, "statistik");
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = s.exists ? s.data() : {};
+    if (d.registrierungenGesamt === undefined) {
+      tx.set(ref, {
+        registrierungenGesamt: aktuelleKonten,
+        erfasstSeit: d.erfasstSeit || Date.now()
+      }, { merge: true });
+    }
+  });
+}
+
+exports.registrieren = onCall(async (request) => {
+  const { name, passwort, agbBestaetigt } = request.data || {};
+  if (typeof name !== "string" || typeof passwort !== "string") {
+    throw new HttpsError("invalid-argument", "Daten unvollständig!");
+  }
+  const anzeigeName = name.trim();
+  if (!anzeigeName || anzeigeName.length > 40) {
+    throw new HttpsError("invalid-argument", "Die Agenten-ID muss 1 bis 40 Zeichen lang sein.");
+  }
+  if (passwort.length < 6) {
+    throw new HttpsError("invalid-argument", "Passwort zu schwach (min. 6 Zeichen)!");
+  }
+  if (agbBestaetigt !== true) {
+    throw new HttpsError("invalid-argument", "Kodex muss akzeptiert werden!");
+  }
+  const slug = agentSlug(anzeigeName);
+  if (!slug.replace(/_/g, "")) {
+    throw new HttpsError("invalid-argument", "Die Agenten-ID enthält keine gültigen Zeichen.");
+  }
+
+  const db = admin.firestore();
+
+  const limitSnap = await configRef(db, "registrierung").get();
+  const limitWert = limitSnap.exists ? limitSnap.data().maxSpieler : undefined;
+  const maxSpieler = Number.isInteger(limitWert) ? limitWert : SPIELER_LIMIT_STANDARD;
+  const aktuelleKonten = await zaehleSpielerKonten(db);
+  if (aktuelleKonten >= maxSpieler) {
+    throw new HttpsError("resource-exhausted", "Die Registrierung ist aktuell geschlossen (maximale Spielerzahl erreicht).");
+  }
+
+  const agentRef = db.collection("agenten").doc(slug);
+  if ((await agentRef.get()).exists) {
+    throw new HttpsError("already-exists", "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.");
+  }
+
+  let user;
+  try {
+    user = await admin.auth().createUser({
+      email: agentNameToEmail(anzeigeName),
+      password: passwort,
+      displayName: anzeigeName
+    });
+  } catch (e) {
+    if (e.code === "auth/email-already-exists") {
+      throw new HttpsError("already-exists", "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.");
+    }
+    if (e.code === "auth/invalid-password") {
+      throw new HttpsError("invalid-argument", "Passwort zu schwach (min. 6 Zeichen)!");
+    }
+    throw new HttpsError("internal", "Account konnte nicht angelegt werden.");
+  }
+
+  try {
+    await agentRef.create({
+      registered: true,
+      agb_bestaetigt: true,
+      xp: 0,
+      lvl: 1,
+      isAdmin: false,
+      ownerUid: user.uid
+    });
+  } catch (e) {
+    // Kein verwaister Zugang ohne Profil zurücklassen.
+    try { await admin.auth().deleteUser(user.uid); } catch (e2) { /* nichts weiter zu tun */ }
+    if (e.code === 6 /* ALREADY_EXISTS */) {
+      throw new HttpsError("already-exists", "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.");
+    }
+    throw new HttpsError("internal", "Profil konnte nicht angelegt werden.");
+  }
+
+  try {
+    await stelleRegistrierungszaehlerSicher(db, aktuelleKonten);
+    await configRef(db, "statistik").set({
+      registrierungenGesamt: admin.firestore.FieldValue.increment(1)
+    }, { merge: true });
+  } catch (e) {
+    console.error("Registrierungs-Zähler konnte nicht erhöht werden:", e); // Statistik darf die Registrierung nie blockieren
+  }
+
+  return { success: true };
+});
+
+// Vom Client nach einem erfolgreichen Login gemeldet (Fehler dort sind unkritisch).
+exports.loginMelden = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
+  const db = admin.firestore();
+  const ref = configRef(db, "statistik");
+  const jetzt = Date.now();
+  const stundenKey = new Date(jetzt).toISOString().slice(0, 13);
+  const grenze = new Date(jetzt - 48 * 3600000).toISOString().slice(0, 13);
+
+  await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = s.exists ? s.data() : {};
+    const stunden = Object.assign({}, d.loginsStunden || {});
+    stunden[stundenKey] = (stunden[stundenKey] || 0) + 1;
+    Object.keys(stunden).forEach((k) => { if (k < grenze) delete stunden[k]; });
+    const neu = { loginsGesamt: (d.loginsGesamt || 0) + 1, loginsStunden: stunden };
+    if (!d.erfasstSeit) neu.erfasstSeit = jetzt;
+    if (s.exists) tx.update(ref, neu); else tx.set(ref, neu);
+  });
+  return { success: true };
+});
+
+exports.adminStatistik = onCall(async (request) => {
+  await requireAdmin(request);
+  const db = admin.firestore();
+  const aktuelleKonten = await zaehleSpielerKonten(db);
+  await stelleRegistrierungszaehlerSicher(db, aktuelleKonten);
+
+  const [statSnap, limitSnap] = await Promise.all([
+    configRef(db, "statistik").get(),
+    configRef(db, "registrierung").get()
+  ]);
+  const d = statSnap.exists ? statSnap.data() : {};
+  const limitWert = limitSnap.exists ? limitSnap.data().maxSpieler : undefined;
+
+  const ab = new Date(Date.now() - 23 * 3600000).toISOString().slice(0, 13); // 24 Stunden-Eimer inkl. aktueller
+  let logins24h = 0;
+  Object.entries(d.loginsStunden || {}).forEach(([k, v]) => { if (k >= ab) logins24h += v; });
+
+  const registrierungenGesamt = d.registrierungenGesamt || 0;
+  return {
+    aktuelleKonten,
+    maxSpieler: Number.isInteger(limitWert) ? limitWert : SPIELER_LIMIT_STANDARD,
+    registrierungenGesamt,
+    geloeschteKonten: Math.max(0, registrierungenGesamt - aktuelleKonten),
+    loginsGesamt: d.loginsGesamt || 0,
+    logins24h,
+    erfasstSeit: d.erfasstSeit || null
+  };
+});
+
+exports.adminSetzeRegistrierungsLimit = onCall(async (request) => {
+  await requireAdmin(request);
+  const max = (request.data || {}).maxSpieler;
+  if (!Number.isInteger(max) || max < 0 || max > 100000) {
+    throw new HttpsError("invalid-argument", "Das Limit muss eine ganze Zahl zwischen 0 und 100000 sein.");
+  }
+  await configRef(admin.firestore(), "registrierung").set({ maxSpieler: max }, { merge: true });
+  return { success: true, maxSpieler: max };
+});
+
+/**
  * Cloud Functions: missionAbschliessen & dualMissionAbschliessen
  * ------------------------------------------------------------------
  * Serverseitige Missionsbelohnung, ersetzt die bisherige rein clientseitige Berechnung in

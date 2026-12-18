@@ -1490,6 +1490,7 @@ document.addEventListener('click', () => {
 
         try {
             await window.fbSignIn(window.auth, email, passInput);
+            window.callFunction('loginMelden', {}).catch(() => {}); // reine Statistik fürs Admin-Dashboard, darf nie stören
 
             if (window.auth.currentUser && window.auth.currentUser.displayName !== nameInput) {
                 try { await window.fbUpdateProfile(window.auth.currentUser, { displayName: nameInput }); } catch(e) {}
@@ -1539,42 +1540,23 @@ document.addEventListener('click', () => {
 
         try {
             const email = window.agentNameToEmail(nameInput);
-            const cred = await window.fbCreateUser(window.auth, email, passInput);
-            // Ab hier ist der Nutzer authentifiziert - Firestore-Zugriff ist jetzt erlaubt.
-            try { await window.fbUpdateProfile(cred.user, { displayName: nameInput }); } catch(e) {}
+            // Account UND Profil legt die Cloud Function "registrieren" an - sie prüft dabei auch
+            // das Registrierungs-Limit (aus dem Admin-Dashboard einstellbar) und ob der Name noch
+            // frei ist. Das lässt sich nur serverseitig wirklich durchsetzen.
+            await window.callFunction('registrieren', { name: nameInput, passwort: passInput, agbBestaetigt: true });
 
-            const slug = window.agentSlug(nameInput);
-            const agentRef = window.doc(window.db, "agenten", slug);
-
-            // Prüfen, ob die Agenten-ID schon vergeben ist. Ist der Name schon belegt, wird der
-            // gerade erst angelegte Auth-Account wieder gelöscht, damit kein verwaister Zugang
-            // ohne Profil zurückbleibt.
-            const existing = await window.getDoc(agentRef);
-            if (existing.exists()) {
-                try { await window.fbDeleteUser(cred.user); } catch(e) {}
-                errDiv.style.color = "#f44";
-                errDiv.innerText = "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.";
-                return;
+            // Erst jetzt existiert der Account - normal einloggen.
+            await window.fbSignIn(window.auth, email, passInput);
+            if (window.auth.currentUser) {
+                try { await window.fbUpdateProfile(window.auth.currentUser, { displayName: nameInput }); } catch(e) {}
             }
+            window.callFunction('loginMelden', {}).catch(() => {}); // reine Statistik, darf nie stören
 
             window.playerXP = 0;
             window.playerLevel = 1;
             window.agentName = nameInput;
             window.isAgentVerified = true;
             window.adminMerkerAktiv = false; // Admin-Rechte werden NIE beim Registrieren vergeben, sondern nur manuell in der Firestore-Konsole gesetzt.
-
-            const newData = {
-                registered: true,
-                agb_bestaetigt: true,
-                xp: window.playerXP,
-                lvl: window.playerLevel,
-                isAdmin: false,
-                ownerUid: cred.user.uid // robuster Besitznachweis, unabhängig vom Namen (siehe firestore.rules)
-            };
-            // WICHTIG: Dieser Schreibvorgang wird NICHT mehr stillschweigend verschluckt.
-            // Schlägt er fehl (z.B. durch die Firestore Security Rules), gilt die Registrierung
-            // als fehlgeschlagen - sonst hätte man einen Auth-Account ohne Profil-Dokument.
-            await window.setDoc(agentRef, newData, { merge: true });
 
             if (typeof window.activateFullscreen === 'function') window.activateFullscreen();
             
@@ -1590,7 +1572,14 @@ document.addEventListener('click', () => {
             errDiv.style.color = "#f44";
             // Mit der erfundenen E-Mail (aus dem Agentennamen abgeleitet) bedeutet
             // "email-already-in-use" wieder exakt "diese Agenten-ID ist schon vergeben".
-            errDiv.innerText = (e.code === 'auth/email-already-in-use') ? "Agenten-ID bereits vergeben!" : (e.code === 'auth/weak-password' ? "Passwort zu schwach (min. 6 Zeichen)!" : "Fehler: " + (e.code || e.message || "unbekannt"));
+            // Meldungen der Cloud Function (z.B. "Registrierung aktuell geschlossen", "Agenten-ID
+            // bereits vergeben") kommen als verständlicher Text in e.message - nur bei einem
+            // allgemeinen Serverfehler ("internal") bleibt es bei einer neutralen Meldung.
+            if (e && typeof e.code === 'string' && e.code.indexOf('functions/') === 0 && e.code !== 'functions/internal' && e.message) {
+                errDiv.innerText = e.message;
+            } else {
+                errDiv.innerText = (e.code === 'auth/email-already-in-use') ? "Agenten-ID bereits vergeben!" : (e.code === 'auth/weak-password' ? "Passwort zu schwach (min. 6 Zeichen)!" : "Fehler: " + (e.code || e.message || "unbekannt"));
+            }
         }
     };
 

@@ -101,11 +101,10 @@ service cloud.firestore {
     match /agenten/{agentId} {
       allow read: if isSignedIn();
 
-      allow create: if isAdminUser()
-                    || (isSignedIn()
-                        && request.resource.data.isAdmin == false
-                        && !('pass' in request.resource.data) // altes base64-Passwortfeld darf nie neu angelegt werden
-                        && (callerAgentId() == agentId || request.resource.data.get('ownerUid', '') == request.auth.uid));
+      // Neue Spieler-Profile legt AUSSCHLIESSLICH die Cloud Function "registrieren" an (Admin-SDK,
+      // umgeht diese Regeln) - dort wird das Registrierungs-Limit durchgesetzt. Ein Client darf
+      // sich kein eigenes Profil mehr anlegen, sonst ließe sich das Limit umgehen.
+      allow create: if isAdminUser();
 
       allow update: if isAdminUser() // Admin-Dashboard: voller Zugriff, keine Deltas-Obergrenze
                     || (isOwner(agentId)

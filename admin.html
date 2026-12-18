@@ -138,6 +138,30 @@
   <div id="dashboard">
 
     <div class="panel">
+      <div class="table-actions">
+        <h2 style="border:none;margin:0;">REGISTRIERUNG &amp; STATISTIK</h2>
+        <button class="btn" onclick="loadStatistik()">↻ AKTUALISIEREN</button>
+      </div>
+      <div id="stat-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin:12px 0;">
+        <div style="border:1px solid var(--neon); border-radius:6px; padding:10px;"><div style="font-size:0.7em; opacity:.7;">Aktuelle Spieler-Konten</div><div id="stat-konten" style="font-size:1.4em; color:var(--neon);">…</div></div>
+        <div style="border:1px solid var(--neon); border-radius:6px; padding:10px;"><div style="font-size:0.7em; opacity:.7;">Registrierungen insgesamt</div><div id="stat-reg" style="font-size:1.4em; color:var(--neon);">…</div></div>
+        <div style="border:1px solid var(--neon); border-radius:6px; padding:10px;"><div style="font-size:0.7em; opacity:.7;">Gelöschte Konten</div><div id="stat-geloescht" style="font-size:1.4em; color:var(--neon);">…</div></div>
+        <div style="border:1px solid var(--neon); border-radius:6px; padding:10px;"><div style="font-size:0.7em; opacity:.7;">Logins insgesamt</div><div id="stat-logins" style="font-size:1.4em; color:var(--neon);">…</div></div>
+        <div style="border:1px solid var(--neon); border-radius:6px; padding:10px;"><div style="font-size:0.7em; opacity:.7;">Logins letzte 24 Std.</div><div id="stat-logins24" style="font-size:1.4em; color:var(--neon);">…</div></div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <label for="limit-input" style="font-size:0.85em;">Registrierungs-Limit (max. Spieler):</label>
+        <input type="number" id="limit-input" min="0" max="100000" step="1" style="width:110px;">
+        <button class="btn" onclick="saveLimit()">SPEICHERN</button>
+        <span id="limit-status" style="font-size:0.8em;"></span>
+      </div>
+      <div class="note" id="stat-note">
+        Gelöschte Konten = Registrierungen insgesamt minus aktuelle Konten (zählt auch Selbst-Löschungen).
+        Die Zähler laufen erst ab der Einführung dieser Anzeige; frühere Logins/Löschungen sind nicht rekonstruierbar.
+      </div>
+    </div>
+
+    <div class="panel">
       <div id="status-line">Angemeldet als Administrator: <span id="whoami"></span></div>
 
       <div class="table-actions">
@@ -275,7 +299,51 @@
     document.getElementById('whoami').innerText = name.toUpperCase();
     initMap();
     loadAllAgents();
+    loadStatistik();
   }
+
+  // Registrierungs-Limit & Statistik: alles läuft über Cloud Functions (die Daten liegen in
+  // config/*, das Clients per Firestore-Regeln nicht direkt lesen dürfen).
+  window.loadStatistik = async function() {
+    const setze = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+    try {
+      const res = await window.callFunction('adminStatistik', {});
+      const d = res.data;
+      const nf = (n) => Number(n).toLocaleString('de-DE');
+      setze('stat-konten', nf(d.aktuelleKonten) + ' / ' + nf(d.maxSpieler));
+      setze('stat-reg', nf(d.registrierungenGesamt));
+      setze('stat-geloescht', nf(d.geloeschteKonten));
+      setze('stat-logins', nf(d.loginsGesamt));
+      setze('stat-logins24', nf(d.logins24h));
+      const input = document.getElementById('limit-input');
+      if (input && document.activeElement !== input) input.value = d.maxSpieler;
+      if (d.erfasstSeit) {
+        document.getElementById('stat-note').innerText =
+          'Gelöschte Konten = Registrierungen insgesamt minus aktuelle Konten (zählt auch Selbst-Löschungen). ' +
+          'Erfasst seit ' + new Date(d.erfasstSeit).toLocaleString('de-DE') + ' - frühere Logins/Löschungen sind nicht rekonstruierbar.';
+      }
+    } catch (e) {
+      setze('stat-konten', 'Fehler');
+      const st = document.getElementById('limit-status');
+      if (st) { st.style.color = 'var(--crit)'; st.innerText = 'Statistik konnte nicht geladen werden: ' + (e && e.message ? e.message : e); }
+    }
+  };
+
+  window.saveLimit = async function() {
+    const st = document.getElementById('limit-status');
+    const wert = parseInt(document.getElementById('limit-input').value, 10);
+    st.style.color = '';
+    if (!Number.isInteger(wert) || wert < 0) { st.style.color = 'var(--crit)'; st.innerText = 'Bitte eine ganze Zahl ab 0 eingeben.'; return; }
+    try {
+      await window.callFunction('adminSetzeRegistrierungsLimit', { maxSpieler: wert });
+      st.style.color = 'var(--neon)';
+      st.innerText = '✓ Limit gespeichert (' + wert + ').';
+      loadStatistik();
+    } catch (e) {
+      st.style.color = 'var(--crit)';
+      st.innerText = 'Speichern fehlgeschlagen: ' + (e && e.message ? e.message : e);
+    }
+  };
 
   window.doLogin = async function() {
     const name = document.getElementById('gate-name').value.trim();
