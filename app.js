@@ -1435,6 +1435,25 @@ document.addEventListener('click', () => {
         document.getElementById('auth-main-menu').style.display = 'flex';
     };
 
+    // Passwortfeld mit "Auge"-Symbol rechts im Feld: ein Tipp darauf zeigt bzw. verbirgt das Passwort
+    // (wie bei den meisten Apps üblich). Gibt das HTML für Feld + Symbol zurück.
+    const PW_AUGE_AN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const PW_AUGE_DURCHGESTRICHEN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    window.f_pwFeld = function(id, platzhalter, farbe, abstandUnten) {
+        return `<div style="position: relative; display: flex; margin-bottom: ${abstandUnten}px;">
+            <input type="password" id="${id}" placeholder="${platzhalter}" style="flex: 1; min-width: 0; padding: 10px 44px 10px 10px; background: #000; border: 1px solid ${farbe}; color: ${farbe}; outline: none; font-family: monospace;">
+            <button type="button" aria-label="Passwort anzeigen" onclick="window.f_togglePw('${id}', this)" style="position: absolute; right: 0; top: 0; bottom: 0; width: 42px; flex: none; padding: 0; background: none; border: none; border-radius: 0; color: ${farbe}; display: flex; align-items: center; justify-content: center; cursor: pointer;">${PW_AUGE_AN}</button>
+        </div>`;
+    };
+    window.f_togglePw = function(id, btn) {
+        const feld = document.getElementById(id);
+        if (!feld) return;
+        const verborgen = feld.type === 'password';
+        feld.type = verborgen ? 'text' : 'password';
+        btn.innerHTML = verborgen ? PW_AUGE_DURCHGESTRICHEN : PW_AUGE_AN;
+        btn.setAttribute('aria-label', verborgen ? 'Passwort verbergen' : 'Passwort anzeigen');
+    };
+
     window.f_renderLogin = function() {
         document.getElementById('auth-main-menu').style.display = 'none';
         const form = document.getElementById('auth-form-container');
@@ -1442,7 +1461,7 @@ document.addEventListener('click', () => {
         form.innerHTML = `
             <div style="font-size: 16px; font-weight: bold; color: #0f8; margin-bottom: 15px; text-align: center;">[ LOGIN ]</div>
             <input type="text" id="auth-name" placeholder="AGENTEN-ID..." style="padding: 10px; background: #000; border: 1px solid #0f8; color: #0f8; margin-bottom: 10px; text-transform: uppercase; outline: none; font-family: monospace;">
-            <input type="password" id="auth-pass" placeholder="PASSWORT..." style="padding: 10px; background: #000; border: 1px solid #0f8; color: #0f8; margin-bottom: 15px; outline: none; font-family: monospace;">
+            ${window.f_pwFeld('auth-pass', 'PASSWORT...', '#0f8', 15)}
             <div id="auth-error" style="color: #f44; font-size: 0.8em; margin-bottom: 10px; text-align: center; height: 15px;"></div>
             <button class="setup-btn" onclick="window.f_executeLogin()">VERIFIZIEREN</button>
             <button class="setup-btn" style="background: transparent; color: #aaa; border: none; margin-top: 10px; font-size: 0.8em;" onclick="window.f_showAuthMain()"><< ZURÜCK</button>
@@ -1456,7 +1475,7 @@ document.addEventListener('click', () => {
         form.innerHTML = `
             <div style="font-size: 16px; font-weight: bold; color: #ffaa00; margin-bottom: 15px; text-align: center;">[ REKRUTIERUNG ]</div>
             <input type="text" id="auth-name" placeholder="NEUE AGENTEN-ID..." style="padding: 10px; background: #000; border: 1px solid #ffaa00; color: #ffaa00; margin-bottom: 10px; text-transform: uppercase; outline: none; font-family: monospace;">
-            <input type="password" id="auth-pass" placeholder="PASSWORT WÄHLEN..." style="padding: 10px; background: #000; border: 1px solid #ffaa00; color: #ffaa00; margin-bottom: 10px; outline: none; font-family: monospace;">
+            ${window.f_pwFeld('auth-pass', 'PASSWORT WÄHLEN...', '#ffaa00', 10)}
             
             <button class="setup-btn" style="background: rgba(0,255,204,0.1); border: 1px dashed #0f8; color: #0f8; font-size: 0.7em; padding: 5px; margin-bottom: 10px;" onclick="window.f_showAGB()">KODEX LESEN</button>
             
