@@ -112,7 +112,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227l</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -139,6 +139,18 @@
 
     <div class="panel">
       <div class="table-actions">
+        <h2 style="border:none;margin:0;">MELDUNGEN <span id="meldungen-zahl" style="color:var(--crit);"></span></h2>
+        <button class="btn" onclick="ladeMeldungen()">↻ NEU LADEN</button>
+      </div>
+      <div id="meldungen-liste" style="font-size:0.8em; line-height:1.6;">Lade Meldungen...</div>
+      <div style="border-top:1px solid rgba(0,255,204,0.2); margin-top:12px; padding-top:10px;">
+        <button class="btn" id="push-knopf">🔔 PUSH BEI MELDUNGEN AUF DIESEM GERÄT AKTIVIEREN</button>
+        <div id="push-status" style="font-size:0.75em; color:#aaa; margin-top:6px; line-height:1.5;"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="table-actions">
         <h2 style="border:none;margin:0;">REGISTRIERUNG &amp; STATISTIK</h2>
         <button class="btn" onclick="loadStatistik()">↻ AKTUALISIEREN</button>
       </div>
@@ -159,14 +171,6 @@
         Gelöschte Konten = Registrierungen insgesamt minus aktuelle Konten (zählt auch Selbst-Löschungen).
         Die Zähler laufen erst ab der Einführung dieser Anzeige; frühere Logins/Löschungen sind nicht rekonstruierbar.
       </div>
-    </div>
-
-    <div class="panel">
-      <div class="table-actions">
-        <h2 style="border:none;margin:0;">MELDUNGEN <span id="meldungen-zahl" style="color:var(--crit);"></span></h2>
-        <button class="btn" onclick="ladeMeldungen()">↻ NEU LADEN</button>
-      </div>
-      <div id="meldungen-liste" style="font-size:0.8em; line-height:1.6;">Lade Meldungen...</div>
     </div>
 
     <div class="panel">
@@ -249,6 +253,7 @@
     getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
   import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js";
+  import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBPnK30ra0r8pDMOhgRsiY6jSWCbJlt2t4",
@@ -275,6 +280,32 @@
   // Gleiche Ableitung wie im Haupt-Terminal: Agentenname -> synthetische E-Mail.
   window.agentSlug = (name) => (name || '').trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
   window.agentNameToEmail = (name) => window.agentSlug(name) + "@agenten.flux-terminal.local";
+
+  // Push-Nachricht bei neuen Meldungen: Gerätekennung im Admin-Profil speichern.
+  document.getElementById('push-knopf').addEventListener('click', async () => {
+    const status = document.getElementById('push-status');
+    const zeige = (text, farbe) => { status.textContent = text; status.style.color = farbe || '#aaa'; };
+    try {
+      zeige('Bitte warten...');
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !(await isSupported())) {
+        return zeige('Dieser Browser unterstützt keine Push-Nachrichten.', 'var(--crit)');
+      }
+      if (await Notification.requestPermission() !== 'granted') {
+        return zeige('Benachrichtigungen sind für diese Seite nicht erlaubt. Bitte in den Browser-Einstellungen erlauben.', 'var(--crit)');
+      }
+      await navigator.serviceWorker.register('sw.js');
+      const registrierung = await navigator.serviceWorker.ready;
+      const messaging = getMessaging(app);
+      const token = await getToken(messaging, { vapidKey: "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9HsxxvkTCDeXO4uoVACOHPz6jN5q7E", serviceWorkerRegistration: registrierung });
+      const slug = window.agentSlug(window.auth.currentUser.displayName || window.auth.currentUser.email.split('@')[0]);
+      await setDoc(doc(window.db, 'agenten', slug), { fcmToken: token }, { merge: true });
+      onMessage(messaging, () => window.ladeMeldungen()); // bei offener Seite sofort anzeigen
+      zeige('✓ Aktiv auf diesem Gerät. Neue Meldungen kommen als Benachrichtigung an.', 'var(--neon)');
+    } catch (e) {
+      console.error(e);
+      zeige('Aktivieren fehlgeschlagen: ' + e.message, 'var(--crit)');
+    }
+  });
 
   onAuthStateChanged(window.auth, (user) => {
     window.onAuthResolved && window.onAuthResolved(user);

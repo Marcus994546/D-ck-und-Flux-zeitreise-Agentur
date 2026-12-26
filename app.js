@@ -1040,7 +1040,7 @@ window.startGlobalNotification = function() {
                 // Admin-Dashboard prüft die isAdmin===true-Berechtigung selbst noch einmal
                 // eigenständig über Firebase Auth/Firestore - dieser Befehl ist nur der Aufruf.
                 anzeige.innerHTML = '<div style="color:#0f8; font-family:monospace; text-align:center; margin-top:10vh;">[ CONTROL ]<br>> Admin-Terminal wird geöffnet...</div>';
-                window.open('admin.html', '_blank');
+                window.open('admin.html?t=' + Date.now(), '_blank'); // nie aus dem Zwischenspeicher
                 setTimeout(window.fullSystemRestore, 1000);
                 return;
             }

@@ -41,14 +41,23 @@
   // Wird gezielt an einer sinnvollen Stelle im Spiel aufgerufen (nicht sofort beim Laden) -
   // fragt die Berechtigung beim Nutzer ab und speichert den Geräte-Token am Spieler-Dokument,
   // damit Cloud Functions gezielt Nachrichten an dieses Gerät schicken können.
+  // WICHTIG: getToken braucht die Registrierung unseres sw.js. Ohne sie sucht Firebase nach
+  // /firebase-messaging-sw.js im Wurzelverzeichnis der Domain - das gibt es auf GitHub Pages
+  // nicht, die Anmeldung scheiterte deshalb immer.
   window.registriereFuerPushBenachrichtigungen = async function() {
-    if (!messagingInstance || !window.agentName) return false;
-    if (localStorage.getItem('flux_push_angefragt_' + window.agentName.toLowerCase()) === 'true') return false;
-    localStorage.setItem('flux_push_angefragt_' + window.agentName.toLowerCase(), 'true');
+    if (!messagingInstance || !window.agentName || !('Notification' in window) || !('serviceWorker' in navigator)) return false;
+    // Nach der Erlaubnis nur einmal fragen. Ist sie erteilt, die Gerätekennung jedes Mal auffrischen.
+    const schluessel = 'flux_push_angefragt_' + window.agentName.toLowerCase();
+    if (Notification.permission === 'denied') return false;
+    if (Notification.permission === 'default') {
+      if (localStorage.getItem(schluessel) === 'true') return false;
+      localStorage.setItem(schluessel, 'true');
+    }
     try {
-      const berechtigung = await Notification.requestPermission();
-      if (berechtigung !== "granted") return false;
-      const token = await getToken(messagingInstance, { vapidKey: VAPID_KEY });
+      if (await Notification.requestPermission() !== "granted") return false;
+      await navigator.serviceWorker.register('sw.js');
+      const registrierung = await navigator.serviceWorker.ready;
+      const token = await getToken(messagingInstance, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registrierung });
       if (!token) return false;
       await setDoc(doc(window.db, "agenten", window.agentSlug(window.agentName)), { fcmToken: token }, { merge: true });
       return true;

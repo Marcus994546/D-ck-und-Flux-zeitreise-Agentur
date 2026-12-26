@@ -771,7 +771,11 @@ exports.spielerMelden = onCall(async (request) => {
     for (const doc of admins.docs) {
       const token = doc.data().fcmToken;
       if (token) {
-        await admin.messaging().send({ token, notification: { title: "Neue Meldung", body: "Grund: " + grund + " - bitte auf der Admin-Seite prüfen." } });
+        await admin.messaging().send({
+          token,
+          notification: { title: "Neue Meldung", body: "Grund: " + grund + " - bitte auf der Admin-Seite prüfen." },
+          webpush: { fcmOptions: { link: "https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/admin.html" } }
+        });
       }
     }
   } catch (e) {
@@ -857,12 +861,16 @@ exports.agentFertigErinnerung = onSchedule(
         const agents = baseSnap.data().agents;
         if (!Array.isArray(agents)) continue;
 
-        const fertigeAnzahl = agents.filter(a =>
+        const fertige = agents.filter(a =>
           a.state === "working" && a.taskStartTs && a.taskDurationMs
           && (a.taskStartTs + a.taskDurationMs) <= jetzt
-        ).length;
+        );
+        const fertigeAnzahl = fertige.length;
+        // Nur melden, wenn seit der letzten Nachricht wieder etwas fertig geworden ist - sonst
+        // käme dieselbe Erinnerung alle 30 Minuten, bis der Spieler den Agenten abholt.
+        const neu = fertige.some(a => (a.taskStartTs + a.taskDurationMs) > letzteBenachrichtigung);
 
-        if (fertigeAnzahl > 0) {
+        if (neu) {
           await admin.messaging().send({
             token,
             notification: {

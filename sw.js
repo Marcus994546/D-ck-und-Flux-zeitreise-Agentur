@@ -51,6 +51,8 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
+    // Nachrichten mit "notification"-Teil (alle unsere) zeigt Firebase bereits selbst an.
+    if (payload.notification) return;
     const titel = (payload.notification && payload.notification.title) || "Zeitreise-Agentur";
     const optionen = {
         body: (payload.notification && payload.notification.body) || "",
