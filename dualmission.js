@@ -12,6 +12,7 @@
 
 (function() {
     const SCAN_RADIUS_M = 25;
+    const ONLINE_MS = 120000;
     let dualMissionCheckInterval = null;
     let currentDualMissionId = null;
 
@@ -134,18 +135,22 @@
                 status.innerText = 'Standort konnte nicht ermittelt werden - bitte GPS-Zugriff erlauben und erneut versuchen.';
                 return;
             }
-            const allSnap = await window.getDocs(window.collection(window.db, "agenten"));
+            // Nur Spieler, die gerade online sind (gleiche 2-Minuten-Grenze wie im Sektor-Radar).
+            // Admins bleiben wie im Radar außen vor.
+            const onlineSeit = Date.now() - ONLINE_MS;
+            const allSnap = await window.getDocs(window.query(window.collection(window.db, "agenten"), window.where('last_ping', '>', onlineSeit)));
             let bester = null, besteDist = Infinity;
             allSnap.forEach(d => {
                 if (d.id === mySlug) return;
                 const data = d.data();
-                if (data.lat === undefined || data.lon === undefined) return;
-                const dist = haversineDM(meinLat, meinLon, data.lat, data.lon);
-                if (dist < besteDist) { besteDist = dist; bester = d.id; }
+                if (data.isAdmin || !(data.last_ping > onlineSeit)) return;
+                // Ohne bekannten Standort nur dann nehmen, wenn sonst niemand da ist.
+                const dist = (data.lat || data.lon) ? haversineDM(meinLat, meinLon, data.lat, data.lon) : Infinity;
+                if (!bester || dist < besteDist) { besteDist = dist; bester = d.id; }
             });
-            if (!bester) { status.innerText = 'Kein anderer Agent mit bekanntem Standort gefunden.'; return; }
+            if (!bester) { status.innerText = 'Gerade ist kein anderer Agent online.'; return; }
             const gesendet = await erstelleDualMissionEinladung(bester, 'zufaellig', zielArt, meinLat, meinLon);
-            status.innerText = gesendet ? 'Anfrage an nächstgelegenen Agenten gesendet (' + Math.round(besteDist/1000) + ' km entfernt).' : 'Einladung fehlgeschlagen.';
+            status.innerText = gesendet ? 'Anfrage an nächstgelegenen Agenten gesendet' + (besteDist === Infinity ? '.' : ' (ca. ' + Math.round(besteDist/1000) + ' km entfernt).') : 'Einladung fehlgeschlagen.';
         } catch (e) {
             console.error(e);
             status.innerText = 'Suche fehlgeschlagen.';
