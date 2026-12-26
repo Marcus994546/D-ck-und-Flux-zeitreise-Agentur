@@ -122,5 +122,9 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
         zeigeStatus();
     });
 } else {
-    window.pushZeigeStatus = () => zeigeZeile('🔕 Benachrichtigungen sind auf diesem Gerät nicht verfügbar.', '#f99');
+    // iPhone/iPad erlauben Push nur, wenn die Seite vom Home-Bildschirm aus geöffnet wurde.
+    const appleBrowser = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+    window.pushZeigeStatus = () => zeigeZeile(appleBrowser
+        ? '🔕 Auf dem iPhone gibt es Benachrichtigungen nur als Home-Bildschirm-App: in Safari auf "Teilen", dann "Zum Home-Bildschirm". Das Spiel über das neue Symbol öffnen und anmelden.'
+        : '🔕 Benachrichtigungen sind auf diesem Gerät nicht verfügbar.', '#f99');
 }
