@@ -149,20 +149,6 @@ service cloud.firestore {
                         && request.resource.data.get('materiezellen', 0) - resource.data.get('materiezellen', 0) <= 5
                         && request.resource.data.get('chronoszellen', 0) - resource.data.get('chronoszellen', 0) >= 0
                         && request.resource.data.get('chronoszellen', 0) - resource.data.get('chronoszellen', 0) <= 2)
-                    // Dual-Mission-Belohnung: EXAKT der fest definierte Betrag (+1500 Credits,
-                    // +10 Materiezellen, +8 Level), sonst nichts - keine Cloud Functions verfügbar,
-                    // daher bewusst auf einen exakten, nicht verhandelbaren Betrag begrenzt statt
-                    // eines Deltas mit Obergrenze (kleineres Missbrauchsfenster als ein Bereich).
-                    // "missionen_dual_erfolgreich" ist der öffentliche Profil-Zähler (siehe
-                    // zeigeSpielerProfil) - ebenfalls exakt +1 pro Schreibvorgang, gleiches Prinzip.
-                    || (isSignedIn()
-                        && agentId != callerAgentId()
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits', 'materiezellen', 'lvl', 'missionen_dual_erfolgreich'])
-                        && request.resource.data.get('credits', 0) - resource.data.get('credits', 0) == 1500
-                        && request.resource.data.get('materiezellen', 0) - resource.data.get('materiezellen', 0) == 10
-                        && request.resource.data.get('lvl', 0) - resource.data.get('lvl', 0) == 8
-                        && (!('missionen_dual_erfolgreich' in request.resource.data.diff(resource.data).affectedKeys())
-                            || request.resource.data.get('missionen_dual_erfolgreich', 0) - resource.data.get('missionen_dual_erfolgreich', 0) == 1))
                     // Mentorenprogramm: Mentor-Trickle-Belohnung pro abgeschlossener Mission des
                     // Mentees, plus die größere Abschluss-("Graduierungs")-Belohnung - beide
                     // laufen über dieselbe, mit einer Obergrenze pro Schreibvorgang begrenzte
