@@ -9,12 +9,38 @@ const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9Hsx
 const GERAETE_SCHLUESSEL = 'flux_push_token';
 const kennung = (user) => (user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
 
+// Statuszeile im Komm-Link (Element "push-status"): sagt, ob dieses Gerät angemeldet ist.
+const zeigeZeile = (text, farbe, antippen) => {
+    const zeile = document.getElementById('push-status');
+    if (!zeile) return;
+    zeile.textContent = text;
+    zeile.style.color = farbe;
+    zeile.style.cursor = antippen ? 'pointer' : 'default';
+    zeile.onclick = antippen || null;
+};
+
 if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator) {
     const app = getApp();
     const db = getFirestore(app);
     const auth = getAuth(app);
+    let angemeldet = false, fehler = '', laeuft = null, frage = null;
 
-    const anmelden = async () => {
+    const zeigeStatus = () => {
+        if (Notification.permission === 'denied') {
+            zeigeZeile('🔕 Benachrichtigungen sind ausgeschaltet. Einschalten: Android-Einstellungen → Apps → Dück & Flux → Benachrichtigungen.', '#f99');
+        } else if (Notification.permission === 'default') {
+            zeigeZeile('🔕 Benachrichtigungen noch nicht erlaubt. Hier antippen.', '#ffcc00', () => window.registriereFuerPushBenachrichtigungen(true));
+        } else if (angemeldet) {
+            zeigeZeile('🔔 Benachrichtigungen aktiv auf diesem Gerät.', '#0f8');
+        } else if (fehler) {
+            zeigeZeile('⚠️ Anmeldung für Benachrichtigungen fehlgeschlagen: ' + fehler, '#f99', () => anmelden());
+        } else {
+            zeigeZeile('Benachrichtigungen: Gerät wird angemeldet …', '#aaa');
+        }
+    };
+    window.pushZeigeStatus = zeigeStatus;
+
+    const anmeldenEinmal = async () => {
         const user = auth.currentUser;
         if (!user) return false;
         try {
@@ -26,23 +52,38 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
             if (!token) return false;
             await updateDoc(doc(db, 'agenten', kennung(user)), { fcmToken: token });
             localStorage.setItem(GERAETE_SCHLUESSEL, token);
+            angemeldet = true; fehler = '';
             return true;
         } catch (e) {
             console.error('Push-Anmeldung fehlgeschlagen:', e);
+            fehler = String((e && (e.code || e.message)) || e);
             return false;
         }
     };
+    const anmelden = () => {
+        if (!laeuft) {
+            fehler = '';
+            laeuft = anmeldenEinmal().finally(() => { laeuft = null; zeigeStatus(); });
+            zeigeStatus();
+        }
+        return laeuft;
+    };
 
-    // Fragt höchstens einmal nach der Erlaubnis.
-    window.registriereFuerPushBenachrichtigungen = async () => {
+    // Fragt von sich aus höchstens einmal nach der Erlaubnis; "erneut" = der Spieler hat selbst getippt.
+    window.registriereFuerPushBenachrichtigungen = async (erneut) => {
         const user = auth.currentUser;
         if (!user || Notification.permission === 'denied') return false;
         if (Notification.permission === 'default') {
             const gefragt = 'flux_push_gefragt2_' + kennung(user);
-            if (localStorage.getItem(gefragt)) return false;
-            localStorage.setItem(gefragt, 'true');
-            // Muss der erste Wartepunkt sein, damit das Antippen noch als Auslöser zählt.
-            if (await Notification.requestPermission() !== 'granted') return false;
+            if (!frage) {
+                if (erneut !== true && localStorage.getItem(gefragt)) return false;
+                localStorage.setItem(gefragt, 'true');
+                // Muss der erste Wartepunkt sein, damit das Antippen noch als Auslöser zählt.
+                frage = Notification.requestPermission().finally(() => { frage = null; });
+            }
+            const antwort = await frage;
+            zeigeStatus();
+            if (antwort !== 'granted') return false;
         }
         return anmelden();
     };
@@ -63,6 +104,13 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
         } catch (e) { console.error('Push-Abmeldung fehlgeschlagen:', e); }
     };
 
+    // Zurück aus den Android-Einstellungen: Erlaubnis neu lesen und gleich anmelden.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !auth.currentUser) return;
+        if (Notification.permission === 'granted' && !angemeldet) anmelden();
+        else zeigeStatus();
+    });
+
     onAuthStateChanged(auth, (user) => {
         if (!user) return;
         if (Notification.permission === 'granted') {
@@ -71,5 +119,8 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
             // Im Komm-Link beim ersten Antippen fragen.
             document.addEventListener('click', () => window.registriereFuerPushBenachrichtigungen(), { once: true, capture: true });
         }
+        zeigeStatus();
     });
+} else {
+    window.pushZeigeStatus = () => zeigeZeile('🔕 Benachrichtigungen sind auf diesem Gerät nicht verfügbar.', '#f99');
 }

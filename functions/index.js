@@ -688,6 +688,9 @@ exports.dualMissionEinladen = onCall(async (request) => {
           body: (typ === "direkt") ? ("Direkte Einladung von " + mySlug) : "Zufällige Anfrage aus deiner Nähe"
         }
       });
+      console.log("Einladung: an Google zur Zustellung übergeben für", zielSlug);
+    } else {
+      console.log("Einladung: kein Gerät angemeldet für", zielSlug);
     }
   } catch (e) {
     // Push-Fehler dürfen die Einladung selbst nicht verhindern - die Einladung existiert bereits
@@ -912,7 +915,7 @@ exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/
   const empfaenger = db.collection("agenten").doc(an);
   const snap = await empfaenger.get();
   const token = snap.exists ? snap.data().fcmToken : null;
-  if (!token) return;
+  if (!token) { console.log("Neue Nachricht: kein Gerät angemeldet für", an); return; }
 
   try {
     await admin.messaging().send({
@@ -925,6 +928,7 @@ exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/
         fcmOptions: { link: SPIEL_URL + "netzwerk.html#chat" }
       }
     });
+    console.log("Neue Nachricht: an Google zur Zustellung übergeben für", an);
   } catch (e) {
     if (e && e.code === "messaging/registration-token-not-registered") {
       await empfaenger.update({ fcmToken: FieldValue.delete() }); // Gerät gibt es nicht mehr
