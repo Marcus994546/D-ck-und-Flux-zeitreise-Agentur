@@ -35,7 +35,7 @@
     <meta property="og:description" content="Bereit für den Sprung? Werde Agent im GlobalerAgentur-Sektor und stabilisiere die Zeitlinie.">
     <meta property="og:image" content="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg">
     
-    <link rel="stylesheet" href="style.css?v=20260904a">
+    <link rel="stylesheet" href="style.css?v=20261227a">
 
     <!-- Lädt die Agentur-Basis-Seite im Hintergrund vor, während der Spieler noch im Terminal
          ist (Klick auf "AGENTUR-BASIS" fühlt sich dadurch sofort statt langsam an) - reine
@@ -82,7 +82,7 @@
     <footer>
         <!-- WICHTIG: Diese Versionsnummer muss bei JEDER Änderung an app.js/style.css exakt mit
              dem Cache-Buster-Suffix "?v=..." unten bei den Script- und Link-Einbindungen übereinstimmen. -->
-        &copy; 2026 Dück & Flux Zeitreise-Agentur | Version <span id="app-version">20260904a</span>
+        &copy; 2026 Dück & Flux Zeitreise-Agentur | Version <span id="app-version">20261227a</span>
     </footer>
 </div>
 
@@ -183,14 +183,6 @@
     </div>
 </div>
 
-<div id="dual-mission-active-modal" class="top-level" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:60000; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
-    <div style="width:100%; max-width:400px; border:1px solid #b0f; box-shadow:0 0 25px rgba(187,0,255,0.4); background:rgba(15,0,20,0.95); padding:20px; text-align:center;">
-        <h3 style="color:#b0f; margin-top:0;">AKTIVE DUAL-MISSION</h3>
-        <div id="dual-mission-active-inhalt"></div>
-        <button class="setup-btn" style="width:100%; margin-top:15px;" onclick="document.getElementById('dual-mission-active-modal').style.display='none';">MINIMIEREN</button>
-    </div>
-</div>
-
 <div id="bestaetigungs-modal" class="top-level" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:70000; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
     <div style="width:100%; max-width:360px; border:1px solid #f44; box-shadow:0 0 25px rgba(255,68,68,0.5); background:rgba(25,0,0,0.95); padding:20px; text-align:center;">
         <div id="bestaetigungs-modal-text" style="color:#ffd8d8; font-size:0.9em; margin-bottom:18px; line-height:1.5;"></div>
@@ -278,6 +270,7 @@
     <div id="gps-hud">
         <div id="gps-distance">--- m</div>
         <div id="gps-status">Suche GPS-Signal...</div>
+        <div id="gps-partner"></div>
     </div>
     <button id="gps-cancel-btn" onclick="window.cancelGpsMission()">ABBRECHEN</button>
     <div id="gps-map-container"><div id="gps-map"></div></div>
@@ -335,9 +328,9 @@
 <script type="module" src="firebase-init.js?v=20260904a"></script>
 <script src="protokoll.js?v=20260828g"></script>
 <script src="sharecard.js?v=20260828g"></script>
-<script src="dualmission.js?v=20260828g"></script>
+<script src="dualmission.js?v=20261227a"></script>
 <script src="dailyanomaly.js?v=20260828g"></script>
-<script src="app.js?v=20261226a"></script>
+<script src="app.js?v=20261227a"></script>
 <script src="backnav.js?v=20260828g"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert die wichtigsten Menü-/Popup-Paare des

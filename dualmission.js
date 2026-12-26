@@ -12,10 +12,8 @@
 
 (function() {
     const SCAN_RADIUS_M = 25;
-    let dualMissionWatchId = null;
     let dualMissionCheckInterval = null;
     let currentDualMissionId = null;
-    let dualMissionMap = null;
 
     function haversineDM(lat1, lng1, lat2, lng2) {
         const R = 6371000;
@@ -149,8 +147,50 @@
 
     // --- Eingehende Einladungen prüfen (Polling, alle 15s, solange eingeloggt) ---
     let letzteAngezeigteId = null;
+
+    // Angenommene Missionen, die älter sind, gelten als verfallen.
+    const MAX_ALTER_MS = 24 * 3600000;
+    const ABGEBROCHEN_KEY = 'flux_dual_abgebrochen';
+    function abgebrocheneIds() {
+        try { return JSON.parse(localStorage.getItem(ABGEBROCHEN_KEY)) || []; } catch (e) { return []; }
+    }
+    // Zusätzlich lokal merken: auch wenn das Speichern fehlschlägt, darf sich eine abgebrochene
+    // Mission nicht wieder öffnen.
+    function setzeStatusAbgebrochen(missionId) {
+        const liste = abgebrocheneIds();
+        if (!liste.includes(missionId)) {
+            liste.push(missionId);
+            localStorage.setItem(ABGEBROCHEN_KEY, JSON.stringify(liste.slice(-30)));
+        }
+        return window.setDoc(window.doc(window.db, "dual_missionen", missionId), { status: 'abgebrochen' }, { merge: true })
+            .catch(e => console.error(e));
+    }
+
+    // Läuft gerade irgendeine Mission sichtbar auf dem Bildschirm?
+    function missionLaeuft() {
+        return ['gps-mission-overlay', 'radar-arrival-popup', 'ar-mission-overlay', 'mission-return-anim'].some(id => {
+            const el = document.getElementById(id);
+            return el && getComputedStyle(el).display !== 'none';
+        });
+    }
+
+    // Nach einem Neuladen an eine angenommene, noch gültige Mission wieder anknüpfen.
+    async function nimmLaufendeMissionAuf(mySlug) {
+        const frage = feld => window.getDocs(window.query(window.collection(window.db, "dual_missionen"), window.where(feld, '==', mySlug), window.where('status', '==', 'angenommen')));
+        const [alsEmpfaenger, alsEinlader] = await Promise.all([frage('an'), frage('von')]);
+        const laufende = [...alsEmpfaenger.docs, ...alsEinlader.docs]
+            .map(d => ({ id: d.id, data: d.data() }))
+            .filter(m => !abgebrocheneIds().includes(m.id))
+            .sort((x, y) => (y.data.createdAt || 0) - (x.data.createdAt || 0));
+        for (const m of laufende) {
+            if (m.data.createdAt && Date.now() - m.data.createdAt > MAX_ALTER_MS) { setzeStatusAbgebrochen(m.id); continue; }
+            if (!currentDualMissionId && !missionLaeuft()) starteDualMissionNavigation(m.id, m.data);
+            return;
+        }
+    }
+
     function pruefeEingehendeDualMissionen() {
-        if (!window.db || !window.agentName || currentDualMissionId) return;
+        if (!window.db || !window.agentName || currentDualMissionId || missionLaeuft()) return;
         const mySlug = window.agentSlug(window.agentName);
         window.getDocs(window.query(window.collection(window.db, "dual_missionen"), window.where('an', '==', mySlug), window.where('status', '==', 'offen')))
             .then(snap => {
@@ -172,10 +212,7 @@
             }).catch(() => {});
         // Auch aktive (angenommene) eigene Missionen prüfen, um nach einem Reload wieder
         // anzuknüpfen.
-        window.getDocs(window.query(window.collection(window.db, "dual_missionen"), window.where('an', '==', mySlug), window.where('status', '==', 'angenommen')))
-            .then(snap => { if (!snap.empty && !currentDualMissionId) starteDualMissionNavigation(snap.docs[0].id, snap.docs[0].data()); }).catch(() => {});
-        window.getDocs(window.query(window.collection(window.db, "dual_missionen"), window.where('von', '==', mySlug), window.where('status', '==', 'angenommen')))
-            .then(snap => { if (!snap.empty && !currentDualMissionId) starteDualMissionNavigation(snap.docs[0].id, snap.docs[0].data()); }).catch(() => {});
+        nimmLaufendeMissionAuf(mySlug).catch(() => {});
     }
     dualMissionCheckInterval = setInterval(pruefeEingehendeDualMissionen, 15000);
 
@@ -227,112 +264,104 @@
         return null;
     }
 
-    // --- Navigation zum gemeinsamen Ziel: eigene UND fremde Live-Position auf der Karte,
-    // "RADAR STARTEN" erst wenn BEIDE nah genug am Ziel sind ---
-    let dualMissionZielA = null;
-    let dualMissionOtherMarker = null;
+    // --- Navigation zum gemeinsamen Ziel. Die Ansicht selbst (Karte, Zielpunkt, Kompass,
+    // ABBRECHEN) ist dieselbe wie bei normalen Missionen und liegt in app.js; hier werden nur
+    // Ziel, Partner-Position und Speicherung verwaltet. ---
     let dualMissionPosWriteInterval = null;
     let dualMissionOtherCheckInterval = null;
     let dualMissionMeineDistanz = Infinity;
     let dualMissionAndereDistanz = Infinity;
+    let meinePosition = null;
+
+    function stoppeDualIntervalle() {
+        if (dualMissionPosWriteInterval) { clearInterval(dualMissionPosWriteInterval); dualMissionPosWriteInterval = null; }
+        if (dualMissionOtherCheckInterval) { clearInterval(dualMissionOtherCheckInterval); dualMissionOtherCheckInterval = null; }
+    }
 
     function starteDualMissionNavigation(missionId, a) {
+        if (typeof window.zeigeDualNavigation !== 'function') return;
+        stoppeDualIntervalle();
         currentDualMissionId = missionId;
-        dualMissionZielA = a;
-        const modal = document.getElementById('dual-mission-active-modal');
-        const inhalt = document.getElementById('dual-mission-active-inhalt');
-        if (!modal || !inhalt) return;
-        modal.style.display = 'flex';
-        inhalt.innerHTML =
-            '<div id="dual-mission-map" style="width:100%; height:200px; margin-bottom:10px; border:1px solid #b0f;"></div>' +
-            '<div id="dual-mission-distanz" style="color:#e0c0ff; margin-bottom:4px;">Suche GPS-Signal...</div>' +
-            '<div id="dual-mission-distanz-anderer" style="color:#888; font-size:0.8em; margin-bottom:10px;">Position des anderen Agenten wird geladen...</div>' +
-            '<button class="modell-btn" id="dual-mission-radar-btn" style="width:100%; border-color:#0f8; color:#0f8;" onclick="window.dualMissionRadarStarten()">RADAR STARTEN</button>';
-
-        if (dualMissionMap) { dualMissionMap.remove(); dualMissionMap = null; }
-        dualMissionMap = L.map('dual-mission-map', { zoomControl: false, attributionControl: false }).setView([a.zielLat, a.zielLng], 16);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22 }).addTo(dualMissionMap);
-        L.marker([a.zielLat, a.zielLng], { icon: L.divIcon({ className: 'gps-target-marker', iconSize: [18,18] }) }).addTo(dualMissionMap);
+        meinePosition = null;
+        dualMissionMeineDistanz = Infinity;
+        dualMissionAndereDistanz = Infinity;
 
         const mySlug = window.agentSlug(window.agentName);
-        let myMarker = null;
+        const andererSlug = (a.von === mySlug) ? a.an : a.von;
 
-        if (dualMissionWatchId !== null) navigator.geolocation.clearWatch(dualMissionWatchId);
-        dualMissionWatchId = navigator.geolocation.watchPosition((pos) => {
-            const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        window.zeigeDualNavigation(a.zielLat, a.zielLng, SCAN_RADIUS_M, (lat, lng) => {
+            meinePosition = { lat, lng };
             dualMissionMeineDistanz = haversineDM(lat, lng, a.zielLat, a.zielLng);
-            const distEl = document.getElementById('dual-mission-distanz');
-            if (distEl) distEl.innerText = 'Deine Entfernung zur Anomalie: ' + Math.round(dualMissionMeineDistanz) + ' m';
-            if (!myMarker) myMarker = L.marker([lat, lng], { icon: L.divIcon({ className: 'gps-player-marker', iconSize: [16,16] }) }).addTo(dualMissionMap);
-            else myMarker.setLatLng([lat, lng]);
-        }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+        });
+        window.setzeDualPartner(andererSlug + ': Position noch unbekannt', null);
 
-        // Eigene Position regelmäßig für den anderen Spieler in Firestore hinterlegen.
-        if (dualMissionPosWriteInterval) clearInterval(dualMissionPosWriteInterval);
+        const ref = window.doc(window.db, "dual_missionen", missionId);
+
+        // Eigene Position regelmäßig für den anderen Spieler hinterlegen.
         dualMissionPosWriteInterval = setInterval(() => {
-            if (gpsLetzterStand) {
-                window.setDoc(window.doc(window.db, "dual_missionen", missionId), {
-                    pos: { [mySlug]: { lat: gpsLetzterStand.lat, lng: gpsLetzterStand.lng, ts: Date.now() } }
-                }, { merge: true }).catch(() => {});
+            if (meinePosition) {
+                window.setDoc(ref, { pos: { [mySlug]: { lat: meinePosition.lat, lng: meinePosition.lng, ts: Date.now() } } }, { merge: true }).catch(() => {});
             }
         }, 4000);
 
-        // Position des anderen Spielers regelmäßig abrufen und als zweiten Marker anzeigen.
-        if (dualMissionOtherCheckInterval) clearInterval(dualMissionOtherCheckInterval);
+        // Partner-Position und Status (abgebrochen/abgeschlossen) regelmäßig abrufen.
         dualMissionOtherCheckInterval = setInterval(async () => {
             try {
-                const snap = await window.getDoc(window.doc(window.db, "dual_missionen", missionId));
+                const snap = await window.getDoc(ref);
+                if (currentDualMissionId !== missionId) return;
                 const d = snap.data();
-                const andererSlug = (d.von === mySlug) ? d.an : d.von;
+                if (!d || d.status === 'abgebrochen') {
+                    beendeVonAussen('Der andere Agent hat die Dual-Mission abgebrochen.');
+                    return;
+                }
+                if (d.status === 'abgeschlossen') {
+                    // Läuft gerade die eigene Rückreise-Animation, übernimmt diese den Abschluss.
+                    const rueck = document.getElementById('mission-return-anim');
+                    if (rueck && getComputedStyle(rueck).display !== 'none') return;
+                    beendeVonAussen('Dual-Mission abgeschlossen - die Belohnung wurde gutgeschrieben.');
+                    if (typeof window.loadProgress === 'function') window.loadProgress().then(() => window.updateUI()).catch(() => {});
+                    return;
+                }
                 const andererPos = (d.pos || {})[andererSlug];
-                const distAnEl = document.getElementById('dual-mission-distanz-anderer');
                 if (andererPos) {
                     dualMissionAndereDistanz = haversineDM(andererPos.lat, andererPos.lng, a.zielLat, a.zielLng);
-                    if (distAnEl) distAnEl.innerText = andererSlug + ': ' + Math.round(dualMissionAndereDistanz) + ' m entfernt';
-                    if (!dualMissionOtherMarker) dualMissionOtherMarker = L.marker([andererPos.lat, andererPos.lng], { icon: L.divIcon({ className: 'gps-player-marker', iconSize: [16,16], html: '<div style="filter:hue-rotate(200deg);"></div>' }) }).addTo(dualMissionMap);
-                    else dualMissionOtherMarker.setLatLng([andererPos.lat, andererPos.lng]);
-                } else if (distAnEl) {
-                    distAnEl.innerText = andererSlug + ': Position noch unbekannt';
+                    window.setzeDualPartner(andererSlug + ': ' + Math.round(dualMissionAndereDistanz) + ' m vom Ziel', andererPos);
                 }
             } catch (e) {}
         }, 4000);
     }
 
-    // Zwischenspeicher der letzten eigenen Position (für den periodischen Firestore-Schreiber
-    // oben, ohne einen zweiten watchPosition zu benötigen).
-    // WICHTIG: Der Standort-Zugriff darf NICHT schon beim reinen Laden der Seite angefragt
-    // werden - das schreckt Spieler ab, die noch gar nicht eingeloggt sind und den Eindruck
-    // bekommen könnten, geortet zu werden, bevor sie überhaupt im Spiel sind. Erst NACH
-    // erfolgreichem Login (window.isAgentVerified) startet die Anfrage, per Polling geprüft.
-    let gpsLetzterStand = null;
-    (function warteAufLoginFuerStandort() {
-        if (window.isAgentVerified && navigator.geolocation) {
-            navigator.geolocation.watchPosition((pos) => {
-                gpsLetzterStand = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            }, () => {}, { enableHighAccuracy: false, maximumAge: 10000 });
-        } else {
-            setTimeout(warteAufLoginFuerStandort, 1000);
-        }
-    })();
+    function beendeVonAussen(text) {
+        stoppeDualIntervalle();
+        currentDualMissionId = null;
+        window.activeDualMissionId = null;
+        if (typeof window.beendeDualNavigation === 'function') window.beendeDualNavigation();
+        zeigeKleineInfo(text);
+    }
 
-    window.dualMissionRadarStarten = function() {
+    // ABBRECHEN (Karte, Ankunfts-Fenster oder Kamera): Mission für beide beenden.
+    window.dualMissionAbbrechen = function() {
+        const missionId = currentDualMissionId || window.activeDualMissionId;
+        stoppeDualIntervalle();
+        currentDualMissionId = null;
+        window.activeDualMissionId = null;
+        if (!missionId) return;
+        setzeStatusAbgebrochen(missionId);
+        if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission abgebrochen.');
+    };
+
+    // Wird von app.js beim Tippen auf "RADAR STARTEN" gefragt.
+    window.dualMissionDarfRadarStarten = function() {
         if (dualMissionMeineDistanz > SCAN_RADIUS_M) {
             zeigeKleineInfo('Du bist noch zu weit von der Anomalie entfernt.');
-            return;
+            return false;
         }
         if (dualMissionAndereDistanz > SCAN_RADIUS_M) {
             zeigeKleineInfo('Zweiter Agent fehlt noch.');
-            return;
+            return false;
         }
-        // Aufräumen der Navigations-Intervalle, AR-Modus übernimmt jetzt.
-        if (dualMissionPosWriteInterval) { clearInterval(dualMissionPosWriteInterval); dualMissionPosWriteInterval = null; }
-        if (dualMissionOtherCheckInterval) { clearInterval(dualMissionOtherCheckInterval); dualMissionOtherCheckInterval = null; }
-        if (dualMissionWatchId !== null) { navigator.geolocation.clearWatch(dualMissionWatchId); dualMissionWatchId = null; }
-
-        document.getElementById('dual-mission-active-modal').style.display = 'none';
         window.activeDualMissionId = currentDualMissionId;
-        window.currentMissionType = 'normal'; // nur für evtl. Restformatierungen im AR-Overlay
-        if (typeof window.startArMission === 'function') window.startArMission();
+        return true;
     };
 
     function zeigeKleineInfo(text) {
@@ -380,6 +409,7 @@
         if (!currentDualMissionId) return;
         const missionId = currentDualMissionId;
         currentDualMissionId = null;
+        stoppeDualIntervalle();
         const mySlug = window.agentSlug(window.agentName);
         try {
             const ref = window.doc(window.db, "dual_missionen", missionId);

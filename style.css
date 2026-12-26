@@ -660,3 +660,5 @@ body > *:not(.top-level) {
 
 /* === Dual-Mission: Zielmarker auf der Karte === */
 .gps-target-marker { width: 18px; height: 18px; background: #b0f; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 15px #b0f; }
+.gps-partner-marker { width: 16px; height: 16px; background: #fc0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 15px #fc0; }
+#gps-partner { font-size: 0.75em; margin-top: 4px; color: #e0c0ff; }

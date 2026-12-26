@@ -2935,13 +2935,109 @@ window.f_showDescription = function(withVoice) {
         stopGpsTracking();
         stopGpsOrientation();
         if (gpsMap) { gpsMap.remove(); gpsMap = null; gpsPlayerMarker = null; gpsTargetReady = false; }
+        dualPartnerMarker = null;
+        const partnerZeile = document.getElementById('gps-partner');
+        if (partnerZeile) partnerZeile.textContent = '';
+        const ankunftInfo = document.getElementById('radar-arrival-info');
+        if (ankunftInfo && ankunftInfoStandard) ankunftInfo.textContent = ankunftInfoStandard;
     }
+
+    // --- Dual-Mission: nutzt exakt dieselbe Vollbild-Navigation (Karte, Zielpunkt, Kompass,
+    // ABBRECHEN) wie eine normale Mission. Ziel, Partner und Speicherung liegen in dualmission.js. ---
+    let dualPartnerMarker = null;
+    let ankunftInfoStandard = null;
+
+    window.zeigeDualNavigation = function(zielLat, zielLng, radius, meldePosition) {
+        if (!navigator.geolocation) { window.zeigeInfo('Dein Gerät unterstützt keine GPS-Navigation.'); return; }
+        const ankunftInfo = document.getElementById('radar-arrival-info');
+        if (ankunftInfo && !ankunftInfoStandard) ankunftInfoStandard = ankunftInfo.textContent;
+        closeGpsOverlay(); // sauberer Ausgangszustand
+
+        window.missionActive = true;
+        window.currentMissionType = 'dual';
+        window.currentMissionHistoryId = null;
+        gpsTargetLat = zielLat; gpsTargetLng = zielLng;
+        gpsTargetReady = true;
+        gpsArmed = false;
+
+        document.getElementById('gps-mission-overlay').style.display = 'flex';
+        startGpsOrientation();
+        document.getElementById('gps-distance').innerText = '--- m';
+        document.getElementById('gps-status').innerText = 'Suche GPS-Signal...';
+
+        gpsMap = L.map('gps-map', { zoomControl: false, attributionControl: false }).setView([zielLat, zielLng], 18);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22 }).addTo(gpsMap);
+        L.marker([zielLat, zielLng], { icon: L.divIcon({ className: 'gps-target-marker', iconSize: [18,18], iconAnchor: [9,9] }) }).addTo(gpsMap);
+
+        gpsWatchId = navigator.geolocation.watchPosition(
+            (pos) => {
+                const lat = pos.coords.latitude, lng = pos.coords.longitude;
+                gpsLastLat = lat; gpsLastLng = lng;
+                if (typeof meldePosition === 'function') meldePosition(lat, lng);
+                if (!gpsMap) return;
+                if (!gpsPlayerMarker) gpsPlayerMarker = L.marker([lat, lng], { icon: L.divIcon({ className: 'gps-player-marker', iconSize: [16,16], iconAnchor: [8,8] }) }).addTo(gpsMap);
+                else gpsPlayerMarker.setLatLng([lat, lng]);
+                gpsMap.setView([lat, lng], 18);
+
+                const dist = haversine(lat, lng, zielLat, zielLng);
+                document.getElementById('gps-distance').innerText = dist < 1000 ? Math.round(dist) + ' m' : (dist/1000).toFixed(2) + ' km';
+                document.getElementById('gps-status').innerText = 'GPS-Genauigkeit: ±' + Math.round(pos.coords.accuracy || 0) + ' m';
+                updateCompass();
+
+                if (dist <= radius && !gpsArmed) {
+                    gpsArmed = true;
+                    if (typeof playBeep === 'function') playBeep(1500, 0.2);
+                    resolveAnomalyTraits(zielLat, zielLng);
+                    // Die Navigation läuft im Hintergrund weiter, damit der Partner aktuell bleibt.
+                    document.getElementById('gps-mission-overlay').style.display = 'none';
+                    const popup = document.getElementById('radar-arrival-popup');
+                    if (popup) popup.style.display = 'flex';
+                }
+            },
+            (err) => {
+                document.getElementById('gps-status').innerText = 'GPS-Fehler: ' + (err.message || 'Zugriff verweigert');
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+        );
+    };
+
+    // Zweiter Agent: Textzeile oben (bzw. im Ankunfts-Fenster) und zweiter Punkt auf der Karte.
+    window.setzeDualPartner = function(text, pos) {
+        const zeile = document.getElementById('gps-partner');
+        if (zeile) zeile.textContent = text;
+        const ankunftInfo = document.getElementById('radar-arrival-info');
+        if (ankunftInfo && window.currentMissionType === 'dual') ankunftInfo.textContent = 'Du befindest dich am Zielort. ' + text;
+        if (pos && gpsMap) {
+            if (!dualPartnerMarker) dualPartnerMarker = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'gps-partner-marker', iconSize: [16,16], iconAnchor: [8,8] }) }).addTo(gpsMap);
+            else dualPartnerMarker.setLatLng([pos.lat, pos.lng]);
+        }
+    };
+
+    // Die Dual-Mission wurde von außen beendet (Partner hat abgebrochen oder abgeschlossen).
+    window.beendeDualNavigation = function() {
+        window.missionActive = false;
+        const popup = document.getElementById('radar-arrival-popup');
+        if (popup) popup.style.display = 'none';
+        closeGpsOverlay();
+        const ar = document.getElementById('ar-mission-overlay');
+        if (ar && getComputedStyle(ar).display !== 'none') {
+            stopArCamera();
+            closeArOverlay();
+            restoreHomescreen();
+        }
+        window.f_start();
+    };
 
     // WICHTIG: Muss direkt aus einem echten Klick heraus laufen (nicht aus einem GPS-Callback
     // oder setTimeout) - iOS blockiert DeviceOrientationEvent.requestPermission() sonst
     // stillschweigend, wenn es nicht innerhalb einer direkten Nutzer-Interaktion aufgerufen wird.
     // Das war vermutlich der Grund, warum die Anomalie zuletzt gar nicht mehr aufgetaucht ist.
     window.confirmStartRadar = function() {
+        // Dual-Mission: Radar erst, wenn BEIDE am Ziel sind.
+        if (window.currentMissionType === 'dual') {
+            if (typeof window.dualMissionDarfRadarStarten !== 'function' || !window.dualMissionDarfRadarStarten()) return;
+            closeGpsOverlay();
+        }
         const popup = document.getElementById('radar-arrival-popup');
         if (popup) popup.style.display = 'none';
 
@@ -2960,6 +3056,9 @@ window.f_showDescription = function(withVoice) {
     function fuehreGpsMissionAbbruchAus() {
         if (typeof playBeep === 'function') playBeep(300, 0.15);
         window.missionActive = false;
+        if (window.currentMissionType === 'dual' && typeof window.dualMissionAbbrechen === 'function') {
+            window.dualMissionAbbrechen();
+        }
         if (window.db && window.agentName && window.currentMissionHistoryId) {
             window.setDoc(window.doc(window.db, "protokolle", window.agentSlug(window.agentName), "missionsverlauf", window.currentMissionHistoryId), {
                 status: 'abgebrochen',
@@ -3562,6 +3661,7 @@ window.f_showDescription = function(withVoice) {
     window.cancelArMission = function() {
         if (typeof playBeep === 'function') playBeep(300, 0.15);
         window.missionActive = false;
+        if (window.activeDualMissionId && typeof window.dualMissionAbbrechen === 'function') window.dualMissionAbbrechen();
         stopArCamera();
         closeArOverlay();
         restoreHomescreen();
