@@ -1001,11 +1001,8 @@
                 <div id="active-chat-list"><div style="color:#0f8; font-size: 0.8em; margin: 10px 0;">Synchronisiere Funkwellen...</div></div>
                 <div id="blockierte-liste" style="margin-top:12px;"></div>
             </div>
-            <div id="push-status" style="font-size:0.7em; line-height:1.5; margin:0 0 12px; text-align:left;"></div>
             <button class="modell-btn" style="border-color: #ffcc00; color: #ffcc00; width:100%;" onclick="window.renderRadarViewNz()">📡 RADAR AKTIVIEREN</button>
         `;
-
-        if (window.pushZeigeStatus) window.pushZeigeStatus();
 
         const mySlug = window.agentSlug(window.agentName);
         console.log('[Komm-Link] Lade Kanäle für Teilnehmer-Wert:', JSON.stringify(mySlug));

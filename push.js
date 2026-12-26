@@ -9,7 +9,7 @@ const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9Hsx
 const GERAETE_SCHLUESSEL = 'flux_push_token';
 const kennung = (user) => (user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
 
-// Statuszeile im Komm-Link (Element "push-status"): sagt, ob dieses Gerät angemeldet ist.
+// Statuszeile unten im Netzwerk (Element "push-status"): sagt, ob dieses Gerät angemeldet ist.
 const zeigeZeile = (text, farbe, antippen) => {
     const zeile = document.getElementById('push-status');
     if (!zeile) return;
@@ -27,7 +27,14 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
 
     const zeigeStatus = () => {
         if (Notification.permission === 'denied') {
-            zeigeZeile('🔕 Benachrichtigungen sind ausgeschaltet. Einschalten: Android-Einstellungen → Apps → Dück & Flux → Benachrichtigungen.', '#f99');
+            const hilfe = /iPhone|iPad|iPod/.test(navigator.userAgent)
+                ? 'Einschalten: iPhone-Einstellungen → Mitteilungen → Dück & Flux.'
+                : 'Android-Einstellungen → Apps → Dück & Flux → Benachrichtigungen einschalten, dann die App über "Beenden erzwingen" neu starten. Dort schon an? Dann in Chrome → Einstellungen → Website-Einstellungen → Benachrichtigungen die Seite ' + location.hostname + ' erlauben.';
+            // Antippen fragt erneut - in der App reicht der Browser die Frage an Android weiter.
+            zeigeZeile('🔕 Benachrichtigungen sind blockiert. ' + hilfe, '#f99', async () => {
+                await Notification.requestPermission();
+                if (Notification.permission === 'granted') anmelden(); else zeigeStatus();
+            });
         } else if (Notification.permission === 'default') {
             zeigeZeile('🔕 Benachrichtigungen noch nicht erlaubt. Hier antippen.', '#ffcc00', () => window.registriereFuerPushBenachrichtigungen(true));
         } else if (angemeldet) {
@@ -127,4 +134,5 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
     window.pushZeigeStatus = () => zeigeZeile(appleBrowser
         ? '🔕 Auf dem iPhone gibt es Benachrichtigungen nur als Home-Bildschirm-App: in Safari auf "Teilen", dann "Zum Home-Bildschirm". Das Spiel über das neue Symbol öffnen und anmelden.'
         : '🔕 Benachrichtigungen sind auf diesem Gerät nicht verfügbar.', '#f99');
+    window.pushZeigeStatus();
 }
