@@ -669,16 +669,8 @@ window.startGlobalNotification = function() {
     }, (error) => console.error("Globaler Mentoren-Puls-Listener Fehler:", error));
 };
 
-    window.sendRadarPing = async function() {
-        if (!window.db || !window.agentName) return;
-        try {
-            const agentRef = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
-            await window.setDoc(agentRef, { last_ping: Date.now() }, { merge: true });
-        } catch(e) {}
-    };
-
     setTimeout(window.startGlobalNotification, 4000);
-    setInterval(window.sendRadarPing, 60000);
+    // Radar-Ping, "zuletzt online" und Standort: siehe presence.js
 
 
 /* ==== next block ==== */
@@ -705,26 +697,6 @@ window.startGlobalNotification = function() {
         
         const uploadIcon = document.getElementById('upload-indicator');
         if(uploadIcon) uploadIcon.style.display = 'block';
-
-        let locationData = { 
-            country: "Unbekannt", 
-            region: "Unbekannt", 
-            city: "Unbekannt",
-            lat: 0.0,
-            lon: 0.0
-        };
-        
-        try {
-            const response = await fetch('https://ipapi.co/json/');
-            const data = await response.json();
-            if (data && !data.error) {
-                locationData.country = data.country_name || "Unbekannt";
-                locationData.region = data.region || "Unbekannt";
-                locationData.city = data.city || "Unbekannt";
-                locationData.lat = data.latitude || 0.0;
-                locationData.lon = data.longitude || 0.0;
-            }
-        } catch (e) { console.error("Standort-Uplink fehlgeschlagen:", e); }
 
         // Aktivitäts-Tage der letzten 10 Tage mitführen (Grundlage für den Allianz-
         // Nachfolge-Algorithmus, siehe netzwerk.js) - heutiges Datum ergänzen, alles älter als
@@ -765,9 +737,6 @@ window.startGlobalNotification = function() {
             materiezellen: window.playerMateriezellen,
             music: localStorage.getItem('flux_music_' + window.agentName.toLowerCase()) === 'true',
             sound: window.klickTonAktiv,
-            agentOrigin: `${locationData.country}, ${locationData.region} (${locationData.city})`,
-            lat: locationData.lat,
-            lon: locationData.lon,
             lastSeen: new Date().toLocaleString('de-DE'),
             lastSeenTs: Date.now(),
             dailyHistory: dailyHistory,

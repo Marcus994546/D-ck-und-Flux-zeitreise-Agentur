@@ -80,7 +80,7 @@ service cloud.firestore {
       let cid = callerAgentId();
       return isSignedIn() && cid != '' &&
              exists(/databases/$(database)/documents/agenten/$(cid)) &&
-             get(/databases/$(database)/documents/agenten/$(cid)).data.isAdmin == true;
+             get(/databases/$(database)/documents/agenten/$(cid)).data.get('isAdmin', false) == true;
     }
 
     // True, wenn der aufrufende Nutzer laut der "teilnehmer"-Liste (zwei Agenten-Slugs) eines
@@ -109,16 +109,19 @@ service cloud.firestore {
       allow update: if isAdminUser() // Admin-Dashboard: voller Zugriff, keine Deltas-Obergrenze
                     || (isOwner(agentId)
                         // isAdmin darf ein normaler Client NIEMALS selbst setzen/ändern.
-                        && request.resource.data.isAdmin == resource.data.isAdmin
+                        // .get(), weil ältere Profile das Feld gar nicht haben.
+                        && request.resource.data.get('isAdmin', false) == resource.data.get('isAdmin', false)
                         // xp/lvl dürfen sich pro Schreibvorgang nur in einem plausiblen Rahmen ändern.
+                        // xp ist bewusst "number": Boni (Quanten-Labor) ergeben Kommawerte. Mit "int"
+                        // wurde danach JEDER Schreibvorgang des Spielers abgelehnt, auch der Online-Ping.
                         && (!('xp' in request.resource.data) ||
-                            (request.resource.data.xp is int &&
+                            (request.resource.data.xp is number &&
                              request.resource.data.xp >= 0 &&
                              request.resource.data.xp <= 100))
                         && (!('lvl' in request.resource.data) ||
                             (request.resource.data.lvl is int &&
-                             request.resource.data.lvl >= (resource.data.lvl != null ? resource.data.lvl : 1) &&
-                             request.resource.data.lvl <= (resource.data.lvl != null ? resource.data.lvl : 1) + 3))
+                             request.resource.data.lvl >= resource.data.get('lvl', 1) &&
+                             request.resource.data.lvl <= resource.data.get('lvl', 1) + 3))
                         // Öffentlicher, frei editierbarer Profiltext (siehe renderMeinProfil in
                         // netzwerk-app.js) - Längenbegrenzung serverseitig durchgesetzt, nicht nur
                         // im Client (das <textarea maxlength> lässt sich umgehen).
