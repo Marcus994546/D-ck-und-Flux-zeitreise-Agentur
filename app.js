@@ -1603,6 +1603,7 @@ document.addEventListener('click', () => {
         if (typeof triggerScan === 'function') triggerScan();
         document.getElementById('content-body').innerHTML = `
             <h3 style="color: #f44;">[ AUTORISIERUNG ]</h3>
+            <p style="color: #aaa; font-size: 0.8em; margin-bottom: 10px;">Gelöscht werden Profil, Basis, Missionen, Protokoll, Handelsangebote, Mentorschaften, Allianz-Mitgliedschaft und deine Chats - auch die Nachrichten deines Gegenübers darin.</p>
             <p style="color: #aaa; font-size: 0.8em; margin-bottom: 15px;">Zur finalen Terminierung Passwort eingeben:</p>
             <input type="password" id="term-pass" placeholder="PASSWORT..." style="width: 80%; padding: 10px; background: #000; border: 1px solid #f44; color: #f44; margin-bottom: 15px; outline: none; font-family: monospace; text-align: center;">
             <div id="term-error" style="color: #f44; font-size: 0.8em; margin-bottom: 10px; height: 15px;"></div>
@@ -1617,6 +1618,8 @@ document.addEventListener('click', () => {
         const errDiv = document.getElementById('term-error');
         
         if(!myName || !passInput) { errDiv.innerText = "PASSWORT ERFORDERLICH!"; return; }
+        if (window.loeschungLaeuft) return;
+        window.loeschungLaeuft = true;
         errDiv.innerText = "VERIFIZIERE...";
 
         try {
@@ -1626,19 +1629,34 @@ document.addEventListener('click', () => {
             const cred = window.fbEmailAuthProvider.credential(user.email, passInput);
             await window.fbReauthenticate(user, cred); // wirft bei falschem Passwort
 
-            const agentRef = window.doc(window.db, "agenten", window.agentSlug(myName));
-            await window.deleteDoc(agentRef);
-            await window.fbDeleteUser(user);
+            await user.getIdToken(true); // der Server verlangt eine frische Passworteingabe
+            errDiv.innerText = "LÖSCHE ALLE DATEN...";
 
-            localStorage.removeItem('flux_agent_' + myName.toLowerCase());
+            // Währenddessen nichts mehr unter diesem Namen speichern (Online-Ping, Protokoll,
+            // Missionsabfragen) - das würde gelöschte Daten sofort neu anlegen.
+            window.agentName = '';
+            try {
+                await window.callFunction('kontoLoeschen');
+            } catch (e) {
+                window.agentName = myName;
+                throw e;
+            }
+
+            ['flux_agent_', 'flux_music_', 'flux_sound_', 'flux_push_angefragt_', 'flux_base_cache_', 'flux_base_inventory_'].forEach(vorsatz => {
+                localStorage.removeItem(vorsatz + myName.toLowerCase());
+                localStorage.removeItem(vorsatz + myName);
+            });
             localStorage.removeItem('flux_last_agent');
-            localStorage.removeItem('flux_music_' + myName.toLowerCase());
-            localStorage.removeItem('flux_sound_' + myName.toLowerCase());
+            try { await window.fbSignOut(window.auth); } catch (e) {}
 
             document.getElementById('content-body').innerHTML = `<h3 style="color: #f44;">[ PROFIL VERNICHTET ]</h3><p>System startet neu...</p>`;
             setTimeout(() => location.reload(), 2000);
         } catch (e) {
-            errDiv.innerText = (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') ? "ZUGRIFF VERWEIGERT: PASSWORT INKORREKT." : "SERVER-FEHLER. UPLINK INSTABIL.";
+            window.loeschungLaeuft = false;
+            console.error('Kontolöschung fehlgeschlagen:', e);
+            if (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') errDiv.innerText = "ZUGRIFF VERWEIGERT: PASSWORT INKORREKT.";
+            else if ((e.code === 'functions/failed-precondition' || e.code === 'functions/permission-denied') && e.message) errDiv.innerText = e.message;
+            else errDiv.innerText = "SERVER-FEHLER. BITTE ERNEUT VERSUCHEN.";
         }
     };
 

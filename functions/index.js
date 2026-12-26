@@ -27,6 +27,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 admin.initializeApp();
+const { loescheSpielerDaten } = require("./kontoLoeschen");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
 // Datei). Schützt vor Kostenspitzen, falls durch einen Fehler oder Missbrauch plötzlich massenhaft
@@ -75,11 +76,9 @@ exports.adminResetPassword = onCall(async (request) => {
   }
 });
 
-// Löscht einen Agenten VOLLSTÄNDIG: den Firebase-Auth-Account (Login geht danach nicht
-// mehr) UND alle zugehörigen Firestore-Dokumente (Profil, Basis, Legacy-Sammlung).
-// Anders als das reine Firestore-Löschen im Client (admin.html) bleibt hier KEIN
-// Login-Zugang mehr übrig - die Person müsste sich komplett neu registrieren.
-exports.adminDeleteAgent = onCall(async (request) => {
+// Löscht einen Agenten VOLLSTÄNDIG: alle Spieldaten (siehe kontoLoeschen.js) und den
+// Firebase-Auth-Account. Admin-Konten sind ausgenommen, damit sich niemand aussperrt.
+exports.adminDeleteAgent = onCall({ timeoutSeconds: 300 }, async (request) => {
   await requireAdmin(request);
 
   const { targetAgentName } = request.data || {};
@@ -91,12 +90,13 @@ exports.adminDeleteAgent = onCall(async (request) => {
   const targetEmail = agentNameToEmail(targetAgentName);
   const db = admin.firestore();
 
-  // Firestore-Dokumente löschen (unabhängig davon, ob der Auth-Account noch existiert).
-  const results = await Promise.allSettled([
-    db.collection("agenten").doc(slug).delete(),
-    db.collection("Agent - Base").doc(slug).delete(),
-    db.collection("SLAs Agent").doc(slug).delete()
-  ]);
+  const profil = await db.collection("agenten").doc(slug).get();
+  if (profil.exists && profil.data().isAdmin === true) {
+    throw new HttpsError("failed-precondition", "Admin-Konten können hier nicht gelöscht werden.");
+  }
+
+  // Spieldaten löschen (unabhängig davon, ob der Auth-Account noch existiert).
+  await loescheSpielerDaten(db, slug);
 
   // Firebase-Auth-Account löschen (falls vorhanden - bei sehr alten/nie eingeloggten
   // Test-Profilen kann es sein, dass es nie einen echten Auth-Account gab).
@@ -112,6 +112,34 @@ exports.adminDeleteAgent = onCall(async (request) => {
   }
 
   return { success: true, agent: targetAgentName, authDeleted };
+});
+
+// Ein Spieler löscht sein eigenes Konto samt allen Spieldaten. Verlangt eine gerade eben
+// erfolgte Passworteingabe (auth_time), damit eine offen liegende Sitzung nicht reicht.
+exports.kontoLoeschen = onCall({ timeoutSeconds: 300 }, async (request) => {
+  const auth = request.auth;
+  if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
+  if (Date.now() / 1000 - auth.token.auth_time > 300) {
+    throw new HttpsError("failed-precondition", "Bitte das Passwort erneut eingeben.");
+  }
+  const slug = agentSlug((auth.token.email || "").split("@")[0]);
+  if (!slug) throw new HttpsError("failed-precondition", "Konto ohne Agenten-ID.");
+
+  const db = admin.firestore();
+  const profil = await db.collection("agenten").doc(slug).get();
+  if (profil.exists) {
+    const d = profil.data();
+    if (d.ownerUid && d.ownerUid !== auth.uid) {
+      throw new HttpsError("permission-denied", "Dieses Profil gehört zu einem anderen Login.");
+    }
+    if (d.isAdmin === true) {
+      throw new HttpsError("failed-precondition", "Admin-Konten können nicht über das Spiel gelöscht werden.");
+    }
+  }
+
+  await loescheSpielerDaten(db, slug);
+  await admin.auth().deleteUser(auth.uid);
+  return { success: true };
 });
 
 /**

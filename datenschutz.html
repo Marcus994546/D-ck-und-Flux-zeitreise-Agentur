@@ -26,7 +26,7 @@
 <body>
 
 <h1>Datenschutzerklärung – Dück & Flux Zeitreise-Agentur</h1>
-<p style="opacity:0.6; font-size:0.85em;">Stand: August 2026</p>
+<p style="opacity:0.6; font-size:0.85em;">Stand: Dezember 2026</p>
 
 <div class="hinweis">
     <b>Hinweis vorab:</b> Diese Erklärung wurde auf Basis der tatsächlichen technischen Umsetzung
@@ -50,15 +50,16 @@
 <table>
     <tr><th>Kategorie</th><th>Konkrete Daten</th></tr>
     <tr><td>Kontodaten</td><td>Gewählter Agentenname, eine daraus abgeleitete technische Zugangs-E-Mail, verschlüsseltes Passwort (verwaltet durch Firebase Authentication)</td></tr>
-    <tr><td>Standortdaten</td><td>Bei aktiven GPS-Missionen: dein präziser Gerätestandort in Echtzeit (nur für die Dauer der jeweiligen Mission); die GPS-Koordinaten des Zielorts abgeschlossener Missionen werden dauerhaft im Missionsverlauf gespeichert</td></tr>
+    <tr><td>Standortdaten</td><td>Präziser Gerätestandort bei GPS-Missionen und Dual-Missionen; ungefährer, aus der IP-Adresse abgeleiteter Standort (Land/Region/Stadt und grobe Koordinaten) beim Öffnen des Spiels; Ziel-Koordinaten von Missionen (siehe Abschnitt 3)</td></tr>
     <tr><td>Spielfortschritt</td><td>Level, Erfahrungspunkte, Credits, Materiezellen, Chronos-Zellen, Basis-Ausbaustufe, Agenten-Status</td></tr>
     <tr><td>Kommunikation</td><td>Im "Komm-Link" gesendete Nachrichten zwischen Spielern, inklusive Absenderkennung und Zeitstempel</td></tr>
     <tr><td>Handel</td><td>Zwischen Spielern erstellte, angenommene oder abgelehnte Handelsangebote</td></tr>
-    <tr><td>Netzwerk/Rangliste</td><td>Sichtbarer Fortschritt gegenüber anderen Spielern (Rangliste, Allianzen), zuletzt-online-Zeitpunkt für die Radar-Funktion, ungefähre Herkunftsregion (Land/Region/Stadt, aus der IP-Adresse abgeleitet, nicht der exakte Wohnort) für die Nächste-Spieler-Anzeige im Radar sowie zur internen Übersicht über die geografische Verteilung der Spielerschaft</td></tr>
+    <tr><td>Netzwerk/Rangliste</td><td>Sichtbarer Fortschritt gegenüber anderen Spielern (Rangliste, Allianzen), zuletzt-online-Zeitpunkt für die Radar-Funktion, ungefähre Herkunftsregion (Land/Region/Stadt, aus der IP-Adresse abgeleitet, nicht der exakte Wohnort) für die Nächste-Spieler-Anzeige im Radar sowie zur internen Übersicht über die geografische Verteilung der Spielerschaft. Diese Profildaten sind für andere angemeldete Spieler technisch abrufbar.</td></tr>
     <tr><td>Mentoren-Programm</td><td>Falls genutzt: Zuordnung zwischen Mentor und neuem Spieler, Anzahl gemeinsam abgeschlossener Missionen, Status der Mentorschaft (offen/aktiv/graduiert/beendet)</td></tr>
     <tr><td>Profiltext</td><td>Ein von dir selbst frei wählbarer, öffentlich für alle Spieler sichtbarer Kurztext (max. 150 Zeichen) auf deinem Profil - komplett freiwillig, standardmäßig leer. Bitte gib hier keine persönlichen Angaben preis, die du nicht öffentlich teilen möchtest.</td></tr>
     <tr><td>Aktivitäts-Protokoll</td><td>Ein persönliches, nur für dich selbst einsehbares Protokoll deiner Spielereignisse (z. B. abgeschlossene Missionen, Basis-Ereignisse) mit Zeitstempel</td></tr>
     <tr><td>Technische Metadaten</td><td>Von Firebase automatisch erfasste technische Daten (z. B. IP-Adresse bei jeder Anfrage), Zeitpunkt der letzten Aktivität</td></tr>
+    <tr><td>Push-Benachrichtigungen</td><td>Nur falls du sie erlaubst: eine Gerätekennung (Push-Token), an die Benachrichtigungen geschickt werden</td></tr>
     <tr><td>Kamera</td><td>Bei der AR-Extraktion am Missionsziel wird kurzzeitig auf die Gerätekamera zugegriffen. Aufnahmen verbleiben ausschließlich auf deinem Gerät und werden zu keinem Zeitpunkt an den Server übertragen.</td></tr>
 </table>
 
@@ -68,18 +69,20 @@
     ausführlicher:
 </p>
 <ul>
-    <li>Dein Standort wird nur abgefragt, wenn du aktiv eine GPS-Mission startest oder das
-        Netzwerk-Radar nutzt – ohne deine ausdrückliche Freigabe im Browser/Betriebssystem findet
-        keinerlei Standortzugriff statt.</li>
-    <li>Die <b>Live-Position</b> während einer Mission wird nur für die Dauer dieser Mission
-        verarbeitet und nicht dauerhaft gespeichert.</li>
+    <li>Den <b>präzisen GPS-Standort</b> fragt das Spiel nur ab, wenn du eine GPS-Funktion nutzt (z. B.
+        GPS-Mission, tägliche Zeitanomalie, Dual-Mission) – ohne deine Freigabe im Browser/Betriebssystem
+        findet kein GPS-Zugriff statt.</li>
+    <li>Beim Öffnen des Spiels wird zusätzlich ein <b>ungefährer Standort aus deiner IP-Adresse</b>
+        bestimmt (ohne GPS) und in deinem Profil gespeichert.</li>
+    <li>Die <b>Live-Position</b> bei normalen Missionen wird nur auf deinem Gerät verarbeitet und nicht in
+        unserer Datenbank gespeichert.</li>
+    <li>Bei <b>Dual-Missionen</b> werden dein Standort beim Einladen, der Zielort und deine Position während
+        der Mission im Eintrag dieser Mission gespeichert, damit ihr euch treffen könnt. Der andere Spieler
+        sieht deine Position. Der Eintrag bleibt gespeichert, bis eines der beiden Konten gelöscht wird.</li>
     <li>Nach erfolgreichem Abschluss einer Mission wird die <b>Ziel-Koordinate</b> (nicht dein
-        eigener Wohnort, sondern der zufällig bestimmte Missions-Zielort) dauerhaft im
-        Missionsverlauf gespeichert, damit du diese Mission später einsehen und optional als Karte
-        teilen kannst. Beim Teilen wird bewusst nur ein grober Ortsname (z. B. der Stadtname)
-        angezeigt, niemals die exakte Adresse.</li>
-    <li>Bei Dual-Missionen wird deine Live-Position vorübergehend mit dem anderen beteiligten
-        Spieler geteilt, damit ihr euch am Zielort treffen könnt.</li>
+        eigener Wohnort, sondern der zufällig bestimmte Missions-Zielort) im Missionsverlauf gespeichert,
+        damit du diese Mission später einsehen und optional als Karte teilen kannst. Beim Teilen wird
+        bewusst nur ein grober Ortsname (z. B. der Stadtname) angezeigt, niemals die exakte Adresse.</li>
 </ul>
 
 <h2>4. Firebase / Google – Auftragsverarbeitung und Datenübertragung in die USA</h2>
@@ -96,7 +99,26 @@
     EU-Standardvertragsklauseln (SCC) als Garantie für ein angemessenes Datenschutzniveau.
 </p>
 
-<h2>5. Zweck und Rechtsgrundlage der Verarbeitung</h2>
+<h2>5. Weitere externe Dienste</h2>
+<p>
+    Für einzelne Funktionen ruft dein Gerät Dienste anderer Anbieter direkt auf. Dabei erfährt der
+    jeweilige Anbieter deine IP-Adresse und die in der Tabelle genannten Angaben. Dein Agentenname wird an
+    diese Dienste nicht übermittelt. Einige Anbieter verarbeiten Daten außerhalb der EU, unter anderem in
+    den USA.
+</p>
+<table>
+    <tr><th>Anbieter</th><th>Wofür</th><th>Was übermittelt wird</th></tr>
+    <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Bereitstellung der Spielseiten</td><td>IP-Adresse, technische Browserangaben</td></tr>
+    <tr><td>ipapi.co</td><td>Ungefährer Standort für Radar und Nächste-Spieler-Suche</td><td>IP-Adresse</td></tr>
+    <tr><td>Overpass API (overpass-api.de)</td><td>Suche nach öffentlich begehbaren Missionszielen</td><td>Präzise GPS-Koordinaten (deine bzw. bei Dual-Missionen die des Einladenden)</td></tr>
+    <tr><td>Nominatim (OpenStreetMap Foundation)</td><td>Ortsangaben zu Missionszielen und Teilen-Karten</td><td>Koordinaten des Missionsziels</td></tr>
+    <tr><td>OpenStreetMap-Kartenserver</td><td>Darstellung der Karten</td><td>Der angezeigte Kartenausschnitt (entspricht ungefähr deinem Standort)</td></tr>
+    <tr><td>Google Fonts und Firebase-Bibliotheken (Google)</td><td>Schriftart und Programmbibliotheken</td><td>IP-Adresse, technische Browserangaben</td></tr>
+    <tr><td>unpkg.com</td><td>Kartenbibliothek (Leaflet)</td><td>IP-Adresse, technische Browserangaben</td></tr>
+    <tr><td>Unsplash (images.unsplash.com)</td><td>Hintergrundbilder</td><td>IP-Adresse, technische Browserangaben</td></tr>
+</table>
+
+<h2>6. Zweck und Rechtsgrundlage der Verarbeitung</h2>
 <p>
     Die Verarbeitung erfolgt zur Erfüllung des Vertrags, den du durch die Registrierung mit uns
     schließt (Art. 6 Abs. 1 lit. b DSGVO) – ohne diese Daten kann das Spiel in seiner jetzigen Form
@@ -106,15 +128,16 @@
     kannst.
 </p>
 
-<h2>6. Speicherdauer</h2>
+<h2>7. Speicherdauer</h2>
 <p>
-    Deine Daten werden gespeichert, solange dein Agenten-Profil besteht. Du kannst dein gesamtes
-    Profil jederzeit über das Einstellungsmenü ("Profil endgültig terminieren") unwiderruflich und
-    vollständig löschen. Einzelne Kommunikationsverläufe kannst du zusätzlich jederzeit selektiv
-    im Komm-Link-Menü löschen.
+    Deine Daten werden gespeichert, solange dein Agenten-Profil besteht. Du kannst dein Konto samt
+    Spieldaten jederzeit über das Einstellungsmenü ("Profil endgültig terminieren") unwiderruflich
+    löschen. Was dabei genau gelöscht wird und welche Einträge in den Protokollen anderer Spieler
+    bestehen bleiben, steht unter <a href="konto-loeschen.html">Konto und Daten löschen</a>. Einzelne
+    Kommunikationsverläufe kannst du zusätzlich jederzeit selektiv im Komm-Link-Menü löschen.
 </p>
 
-<h2>7. Deine Rechte</h2>
+<h2>8. Deine Rechte</h2>
 <p>Dir stehen nach der DSGVO insbesondere folgende Rechte zu:</p>
 <ul>
     <li>Auskunft über die zu dir gespeicherten Daten (Art. 15 DSGVO)</li>
@@ -129,14 +152,14 @@
     Für alle Anfragen zu diesen Rechten wende dich an die oben genannte Kontakt-E-Mail-Adresse.
 </p>
 
-<h2>8. Minderjährige</h2>
+<h2>9. Minderjährige</h2>
 <p>
     Das Spiel richtet sich nicht gezielt an Kinder unter 13 Jahren. Sollten wir Kenntnis davon
     erlangen, dass ein Kind unter 13 Jahren personenbezogene Daten ohne Zustimmung der
     Erziehungsberechtigten übermittelt hat, werden diese Daten umgehend gelöscht.
 </p>
 
-<h2>9. Änderungen dieser Datenschutzerklärung</h2>
+<h2>10. Änderungen dieser Datenschutzerklärung</h2>
 <p>
     Diese Datenschutzerklärung kann angepasst werden, wenn sich die technische Umsetzung des
     Spiels ändert. Die jeweils aktuelle Fassung ist immer über die Einstellungen im Spiel

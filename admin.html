@@ -485,7 +485,7 @@
   };
 
   window.deleteAgentRow = async function(agentId) {
-    if (!confirm('Profil "' + agentId + '" wirklich löschen? Credits, Level, Basis und alle Räume/Möbel sowie der Login-Zugang selbst gehen dabei unwiderruflich verloren.')) return;
+    if (!confirm('Profil "' + agentId + '" wirklich löschen? Profil, Basis, Missionen, Chats (auch die Nachrichten des Gegenübers), Handelsangebote, Mentorschaften, Allianz-Mitgliedschaft und der Login-Zugang gehen dabei unwiderruflich verloren.')) return;
     try {
       await window.callFunction('adminDeleteAgent', { targetAgentName: agentId });
       agentsCache = agentsCache.filter(a => a.id !== agentId);
