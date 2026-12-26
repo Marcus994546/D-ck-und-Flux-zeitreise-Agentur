@@ -1384,7 +1384,8 @@ document.addEventListener('click', () => {
         5. Kamera-Zugriff: Zur Erfassung von Anomalien am Zielort wird bei Erreichen des Missionsziels kurzzeitig auf die Gerätekamera zugegriffen. Aufnahmen werden ausschließlich lokal auf dem Endgerät verarbeitet und nicht an den Zentral-Server übertragen.<br>
         6. Agentur-Basis-Daten: Guthaben (Credits, Materiezellen), ausgebaute Räume, sowie - sofern freigeschaltet - Status, Level und Standort deiner Agenten innerhalb der Basis.<br>
         7. Präferenz-Daten: Individuelle Systemeinstellungen wie Hintergrundmusik und akustische Signale.<br>
-        8. Kommunikations-Logbuch: Alle im „Komm-Link" gesendeten Nachrichten inklusive Absenderkennung und Zeitstempel.<br><br>
+        8. Kommunikations-Logbuch: Alle im „Komm-Link" gesendeten Nachrichten inklusive Absenderkennung und Zeitstempel.<br>
+        9. Schutzfunktionen: Deine Liste blockierter Spieler sowie Meldungen über Regelverstöße.<br><br>
 
         <b>§3 Haftungsbeschränkung</b><br>
         Die Administration haftet nicht für gewöhnliche Fahrlässigkeit, insbesondere nicht für Datenverlust (XP, Level, Fortschritt, Basis-Stand), technische Defekte, Ausfallzeiten oder temporale Paradoxa. Unberührt bleibt die Haftung für Vorsatz, grobe Fahrlässigkeit sowie für Schäden aus der Verletzung von Leben, Körper oder Gesundheit - diese lässt sich nach geltendem Recht ohnehin nicht wirksam ausschließen. Die Nutzung des Terminals erfolgt im Übrigen auf eigenes Risiko.<br><br>
@@ -1395,7 +1396,10 @@ document.addEventListener('click', () => {
         - Zugangsdaten-Verwaltung: Passwort und Wiederherstellungsdaten können jederzeit selbst über das Einstellungs-Menü geändert werden.<br>
         - Profil-Terminierung: Über das Einstellungs-Menü kann das gesamte Agenten-Profil inklusive aller Daten (Fortschritt, Basis, Zugangsdaten) sowie der Login-Zugang selbst jederzeit unwiderruflich und ohne Rücksprache vollständig gelöscht werden.<br><br>
 
-        <b>§5 Ausführliche Datenschutzerklärung</b><br>
+        <b>§5 Verhalten</b><br>
+        ${window.VERHALTENSREGELN_HTML}<br><br>
+
+        <b>§6 Ausführliche Datenschutzerklärung</b><br>
         Eine vollständige, formelle Datenschutzerklärung mit allen Details zur Datenverarbeitung (u. a. zu Firebase/Google als technischem Dienstleister) findest du jederzeit über das Einstellungs-Menü.
     `;
 
@@ -1531,7 +1535,7 @@ document.addEventListener('click', () => {
             // Account UND Profil legt die Cloud Function "registrieren" an - sie prüft dabei auch
             // das Registrierungs-Limit (aus dem Admin-Dashboard einstellbar) und ob der Name noch
             // frei ist. Das lässt sich nur serverseitig wirklich durchsetzen.
-            await window.callFunction('registrieren', { name: nameInput, passwort: passInput, agbBestaetigt: true });
+            await window.callFunction('registrieren', { name: nameInput, passwort: passInput, agbBestaetigt: true, kodexVersion: window.KODEX_VERSION });
 
             // Erst jetzt existiert der Account - normal einloggen.
             await window.fbSignIn(window.auth, email, passInput);

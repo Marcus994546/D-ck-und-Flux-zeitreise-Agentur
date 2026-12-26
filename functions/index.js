@@ -186,7 +186,7 @@ async function stelleRegistrierungszaehlerSicher(db, aktuelleKonten) {
 }
 
 exports.registrieren = onCall(async (request) => {
-  const { name, passwort, agbBestaetigt } = request.data || {};
+  const { name, passwort, agbBestaetigt, kodexVersion } = request.data || {};
   if (typeof name !== "string" || typeof passwort !== "string") {
     throw new HttpsError("invalid-argument", "Daten unvollständig!");
   }
@@ -241,6 +241,7 @@ exports.registrieren = onCall(async (request) => {
     await agentRef.create({
       registered: true,
       agb_bestaetigt: true,
+      kodexVersion: Number.isInteger(kodexVersion) ? kodexVersion : 0,
       xp: 0,
       lvl: 1,
       isAdmin: false,
@@ -657,6 +658,15 @@ exports.dualMissionEinladen = onCall(async (request) => {
   }
 
   const db = admin.firestore();
+  if (String(zielSlug).includes("/")) throw new HttpsError("invalid-argument", "Ungültige Agenten-ID.");
+  // Blockierungen: in beide Richtungen keine Einladung. Die Meldung verrät nicht, warum.
+  const [erBlockiertMich, ichBlockiereIhn] = await Promise.all([
+    db.collection("agenten").doc(zielSlug).collection("blockiert").doc(mySlug).get(),
+    db.collection("agenten").doc(mySlug).collection("blockiert").doc(zielSlug).get()
+  ]);
+  if (erBlockiertMich.exists || ichBlockiereIhn.exists) {
+    throw new HttpsError("permission-denied", "Dieser Spieler ist gerade nicht erreichbar.");
+  }
   const docRef = await db.collection("dual_missionen").add({
     von: mySlug, an: zielSlug, typ: typ, status: "offen",
     zielArt: (zielArt === "naehe") ? "naehe" : "oeffentlich",
@@ -685,6 +695,90 @@ exports.dualMissionEinladen = onCall(async (request) => {
   }
 
   return { success: true, missionId: docRef.id };
+});
+
+/**
+ * Cloud Function: spielerMelden
+ * ------------------------------------------------------------------
+ * Nimmt eine Meldung über einen anderen Spieler an. Die Belege (Chat-Auszug, Profiltext,
+ * Allianzname) liest der Server selbst aus der Datenbank - so kann der Meldende nichts
+ * erfinden, und sie bleiben erhalten, auch wenn der Chat danach gelöscht wird.
+ * Meldungen sehen nur Admins (Admin-Seite).
+ */
+const MELDE_GRUENDE = ["Beleidigung", "Belästigung", "Drohung", "Hass oder Diskriminierung", "Sexuelle Inhalte", "Anstößiger Name oder Text", "Sonstiges"];
+const MAX_OFFENE_MELDUNGEN = 10;
+
+exports.spielerMelden = onCall(async (request) => {
+  const auth = request.auth;
+  if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
+  const melder = agentSlug((auth.token.email || "").split("@")[0]);
+
+  const { zielSlug, grund, wo, kommentar } = request.data || {};
+  if (typeof zielSlug !== "string" || !zielSlug || zielSlug.includes("/") || zielSlug === melder) {
+    throw new HttpsError("invalid-argument", "Diesen Agenten kann man nicht melden.");
+  }
+  if (!MELDE_GRUENDE.includes(grund)) throw new HttpsError("invalid-argument", "Bitte wähle einen Grund.");
+  if (!["chat", "profil"].includes(wo)) throw new HttpsError("invalid-argument", "Ungültige Meldung.");
+
+  const db = admin.firestore();
+  const zielSnap = await db.collection("agenten").doc(zielSlug).get();
+  if (!zielSnap.exists || zielSnap.data().isAdmin) throw new HttpsError("not-found", "Kein Agent mit diesem Namen gefunden.");
+
+  const offene = await db.collection("meldungen").where("melder", "==", melder).where("status", "==", "offen").get();
+  if (offene.docs.some((d) => d.data().ziel === zielSlug)) {
+    throw new HttpsError("already-exists", "Du hast diesen Spieler bereits gemeldet. Die Spielleitung prüft das.");
+  }
+  if (offene.size >= MAX_OFFENE_MELDUNGEN) {
+    throw new HttpsError("resource-exhausted", "Du hast schon viele offene Meldungen. Bitte warte, bis sie geprüft sind.");
+  }
+
+  let verlauf = [];
+  if (wo === "chat") {
+    const kanal = db.collection("agenten_funk").doc([melder, zielSlug].sort().join("_"));
+    const teilnehmer = ((await kanal.get()).data() || {}).teilnehmer || [];
+    if (teilnehmer.includes(melder) && teilnehmer.includes(zielSlug)) {
+      const nachrichten = await kanal.collection("nachrichten").orderBy("zeitstempel", "desc").limit(10).get();
+      verlauf = nachrichten.docs.reverse().map((d) => {
+        const n = d.data();
+        return {
+          absender: String(n.absender || ""),
+          text: String(n.text || "").slice(0, 500),
+          zeit: n.zeitstempel && n.zeitstempel.toMillis ? n.zeitstempel.toMillis() : 0
+        };
+      });
+    }
+  }
+
+  const allianz = (await db.collection("allianzen").where("mitglieder", "array-contains", zielSlug).limit(1).get()).docs[0];
+
+  await db.collection("meldungen").add({
+    melder,
+    ziel: zielSlug,
+    grund,
+    wo,
+    kommentar: typeof kommentar === "string" ? kommentar.slice(0, 200) : "",
+    bioText: String(zielSnap.data().bioText || "").slice(0, 150),
+    allianzId: allianz ? allianz.id : "",
+    allianzName: allianz ? String(allianz.data().name || "") : "",
+    verlauf,
+    status: "offen",
+    createdAt: Date.now()
+  });
+
+  // Push an die Spielleitung. Ohne Namen im Text, weil er auf dem Sperrbildschirm erscheint.
+  try {
+    const admins = await db.collection("agenten").where("isAdmin", "==", true).get();
+    for (const doc of admins.docs) {
+      const token = doc.data().fcmToken;
+      if (token) {
+        await admin.messaging().send({ token, notification: { title: "Neue Meldung", body: "Grund: " + grund + " - bitte auf der Admin-Seite prüfen." } });
+      }
+    }
+  } catch (e) {
+    console.error("Push zur Meldung fehlgeschlagen:", e); // die Meldung selbst ist gespeichert
+  }
+
+  return { success: true };
 });
 
 /**

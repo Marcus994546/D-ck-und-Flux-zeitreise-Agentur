@@ -162,6 +162,14 @@
     </div>
 
     <div class="panel">
+      <div class="table-actions">
+        <h2 style="border:none;margin:0;">MELDUNGEN <span id="meldungen-zahl" style="color:var(--crit);"></span></h2>
+        <button class="btn" onclick="ladeMeldungen()">↻ NEU LADEN</button>
+      </div>
+      <div id="meldungen-liste" style="font-size:0.8em; line-height:1.6;">Lade Meldungen...</div>
+    </div>
+
+    <div class="panel">
       <div id="status-line">Angemeldet als Administrator: <span id="whoami"></span></div>
 
       <div class="table-actions">
@@ -224,6 +232,7 @@
   <div id="meldung-box" style="background:var(--panel); border:1px solid var(--neon); border-radius:8px; padding:22px; width:min(380px, 100%); max-height:100%; overflow-y:auto; text-align:center;">
     <h3 id="meldung-titel" style="margin-top:0; font-size:0.95em;"></h3>
     <p id="meldung-text" style="font-size:0.8em; color:#ccc; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere;"></p>
+    <input type="text" id="meldung-eingabe" maxlength="40" style="display:none; width:100%; box-sizing:border-box; padding:10px; background:#000; border:1px solid var(--neon); color:var(--neon); font-family:monospace; border-radius:4px;">
     <div style="display:flex; gap:10px; margin-top:16px;">
       <button id="meldung-abbrechen" class="btn" style="flex:1; padding:12px;">ABBRECHEN</button>
       <button id="meldung-ok" class="btn" style="flex:1; padding:12px;">OK</button>
@@ -311,6 +320,7 @@
     initMap();
     loadAllAgents();
     loadStatistik();
+    ladeMeldungen();
   }
 
   // Registrierungs-Limit & Statistik: alles läuft über Cloud Functions (die Daten liegen in
@@ -496,8 +506,9 @@
   };
 
   // --- Eigenes Meldungs-Overlay statt der Browser-Fenster confirm()/alert() ---
-  // art: 'frage' (mit ABBRECHEN), 'erfolg', 'fehler' oder 'warten' (ohne Knöpfe).
-  // Liefert true, wenn der rechte Knopf gedrückt wurde.
+  // art: 'frage' (mit ABBRECHEN), 'eingabe' (mit Textfeld), 'erfolg', 'fehler' oder 'warten'
+  // (ohne Knöpfe). Liefert true, wenn der rechte Knopf gedrückt wurde - bei 'eingabe' den Text
+  // bzw. false.
   function zeigeMeldung(art, titel, text, okText) {
     const modal = document.getElementById('meldung-modal');
     const farbe = (art === 'frage' || art === 'fehler') ? 'var(--crit)' : 'var(--neon)';
@@ -512,11 +523,14 @@
     ok.textContent = okText || 'OK';
     ok.classList.toggle('btn-crit', art === 'frage');
     ok.style.display = art === 'warten' ? 'none' : '';
-    abbrechen.style.display = art === 'frage' ? '' : 'none';
+    abbrechen.style.display = (art === 'frage' || art === 'eingabe') ? '' : 'none';
+    const eingabe = document.getElementById('meldung-eingabe');
+    eingabe.style.display = art === 'eingabe' ? 'block' : 'none';
+    eingabe.value = '';
     modal.style.display = 'flex';
     return new Promise(resolve => {
       const schliessen = antwort => { modal.style.display = 'none'; resolve(antwort); };
-      ok.onclick = () => schliessen(true);
+      ok.onclick = () => schliessen(art === 'eingabe' ? eingabe.value.trim() : true);
       abbrechen.onclick = () => schliessen(false);
     });
   }
@@ -539,6 +553,95 @@
     renderTable();
     plotMap();
   };
+
+  // --- Meldungen von Spielern ---
+  // Alle Texte stammen von Spielern: ausschließlich per textContent einsetzen, nie als HTML.
+  function element(tag, text, stil) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (stil) el.style.cssText = stil;
+    return el;
+  }
+
+  function meldungsKarte(m, fruehere) {
+    const offen = m.status === 'offen';
+    const karte = element('div', undefined, 'border:1px solid ' + (offen ? 'var(--crit)' : 'rgba(0,255,204,0.25)') + '; border-radius:6px; padding:12px; margin-bottom:10px; overflow-wrap:anywhere;' + (offen ? '' : ' opacity:0.6;'));
+    const kopf = element('div');
+    kopf.append(element('b', m.ziel), ' wurde gemeldet von ', element('b', m.melder),
+      ', ' + new Date(m.createdAt || 0).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr');
+    karte.appendChild(kopf);
+    karte.appendChild(element('div', 'Grund: ' + m.grund + (m.wo === 'chat' ? ', gemeldet im Chat' : ', gemeldet im Profil')));
+    if (m.kommentar) karte.appendChild(element('div', 'Kommentar: ' + m.kommentar));
+    if (m.bioText) karte.appendChild(element('div', 'Profiltext: ' + m.bioText));
+    if (m.allianzName) karte.appendChild(element('div', 'Allianz: ' + m.allianzName));
+    if (fruehere > 0) karte.appendChild(element('div', 'Frühere Meldungen über diesen Spieler: ' + fruehere, 'color:var(--warn);'));
+    if (!offen) { karte.appendChild(element('div', '✓ erledigt', 'color:var(--neon);')); return karte; }
+
+    if (m.verlauf && m.verlauf.length) {
+      const details = element('details', undefined, 'margin-top:6px;');
+      details.appendChild(element('summary', 'Die letzten ' + m.verlauf.length + ' Nachrichten ansehen', 'cursor:pointer; color:var(--neon);'));
+      m.verlauf.forEach(n => {
+        const zeile = element('div', undefined, 'padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.08);');
+        zeile.append(element('b', n.absender + ': '), element('span', n.text));
+        details.appendChild(zeile);
+      });
+      karte.appendChild(details);
+    }
+
+    const knoepfe = element('div', undefined, 'display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;');
+    const knopf = (text, klick, klasse) => {
+      const b = element('button', text);
+      b.className = 'btn' + (klasse ? ' ' + klasse : '');
+      b.addEventListener('click', klick);
+      knoepfe.appendChild(b);
+    };
+    knopf('ERLEDIGT', () => meldungErledigt(m));
+    if (m.bioText) knopf('PROFILTEXT LEEREN', () => profiltextLeeren(m), 'btn-warn');
+    if (m.allianzId) knopf('ALLIANZ UMBENENNEN', () => allianzUmbenennen(m), 'btn-warn');
+    knopf('KONTO LÖSCHEN', async () => { await window.deleteAgentRow(m.ziel); ladeMeldungen(); }, 'btn-crit');
+    karte.appendChild(knoepfe);
+    return karte;
+  }
+
+  window.ladeMeldungen = async function() {
+    const liste = document.getElementById('meldungen-liste');
+    try {
+      const snap = await window.getDocs(window.collection(window.db, 'meldungen'));
+      const alle = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.status === 'offen' ? 0 : 1) - (b.status === 'offen' ? 0 : 1) || (b.createdAt || 0) - (a.createdAt || 0));
+      const offen = alle.filter(m => m.status === 'offen').length;
+      document.getElementById('meldungen-zahl').textContent = offen ? '(' + offen + ' offen)' : '';
+      liste.textContent = '';
+      if (!alle.length) { liste.textContent = 'Keine Meldungen.'; return; }
+      alle.forEach(m => liste.appendChild(meldungsKarte(m, alle.filter(x => x.ziel === m.ziel && (x.createdAt || 0) < (m.createdAt || 0)).length)));
+    } catch (e) {
+      console.error(e);
+      liste.textContent = 'Meldungen konnten nicht geladen werden: ' + e.message;
+    }
+  };
+
+  async function fuehreAus(aktion, erfolgstext) {
+    try { await aktion(); }
+    catch (e) { console.error(e); zeigeMeldung('fehler', '✗ FEHLGESCHLAGEN', e && e.message ? e.message : String(e)); return false; }
+    if (erfolgstext) zeigeMeldung('erfolg', '✓ ERLEDIGT', erfolgstext);
+    return true;
+  }
+
+  async function meldungErledigt(m) {
+    if (!await zeigeMeldung('frage', 'ABHAKEN?', 'Die Meldung über "' + m.ziel + '" wird als erledigt markiert. Die gespeicherte Chat-Kopie wird dabei gelöscht.', 'ERLEDIGT')) return;
+    if (await fuehreAus(() => window.setDoc(window.doc(window.db, 'meldungen', m.id), { status: 'erledigt', erledigtAm: Date.now(), verlauf: [] }, { merge: true }))) ladeMeldungen();
+  }
+
+  async function profiltextLeeren(m) {
+    if (!await zeigeMeldung('frage', 'PROFILTEXT LEEREN?', 'Der Profiltext von "' + m.ziel + '" wird gelöscht.', 'LEEREN')) return;
+    await fuehreAus(() => window.setDoc(window.doc(window.db, 'agenten', m.ziel), { bioText: '' }, { merge: true }), 'Der Profiltext wurde geleert.');
+  }
+
+  async function allianzUmbenennen(m) {
+    const name = await zeigeMeldung('eingabe', 'ALLIANZ UMBENENNEN', 'Neuer Name für "' + m.allianzName + '":', 'UMBENENNEN');
+    if (!name) return;
+    await fuehreAus(() => window.setDoc(window.doc(window.db, 'allianzen', m.allianzId), { name: name.slice(0, 40) }, { merge: true }), 'Die Allianz heißt jetzt "' + name.slice(0, 40) + '".');
+  }
 
   function numberCell(field, value, extraClass) {
     const td = document.createElement('td');

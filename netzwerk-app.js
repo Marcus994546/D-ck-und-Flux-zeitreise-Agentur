@@ -315,6 +315,12 @@
                 '<div>Agenten: <b>' + agentCount + '</b></div>' +
                 '<div style="margin-top:14px;"><div style="font-size:0.75em; color:#0ff; margin-bottom:6px; text-transform:uppercase; letter-spacing:1px;">Missionsstatistik</div>' + missionStatsHtml + '</div>' +
                 '</div>';
+            if (slug !== window.agentSlug(window.agentName)) {
+                const knoepfe = document.createElement('div');
+                knoepfe.style.marginTop = '14px';
+                inhalt.appendChild(knoepfe);
+                window.zeigeModerationsKnoepfe(knoepfe, slug, 'profil');
+            }
         } catch (e) {
             console.error(e);
             inhalt.innerHTML = '<p style="color:#f44; text-align:center;">Profil konnte nicht geladen werden.</p>';
@@ -630,15 +636,13 @@
                 return;
             }
 
-            // Treuhand: eigenes Angebot sofort vom eigenen Konto abbuchen, gleichzeitig den
-            // Cooldown-Zeitstempel setzen.
-            await window.setDoc(myRef, { [bietetTyp]: meinBestand - bietetMenge, letztesHandelsangebot: Date.now() }, { merge: true });
-            if (bietetTyp === 'credits') window.playerCredits = meinBestand - bietetMenge;
-            else if (bietetTyp === 'materiezellen') window.playerMateriezellen = meinBestand - bietetMenge;
-
-            // Handelsangebote entstehen jetzt genau wie Nachrichten immer innerhalb eines
-            // dauerhaften Chat-Kanals - der Kanal wird also (falls noch nicht vorhanden) hier
-            // ebenfalls angelegt, damit er dauerhaft in "GESPEICHERTE KANÄLE" auftaucht.
+            // Reihenfolge ist wichtig: erst Kanal und Angebot anlegen, DANN abbuchen. Die
+            // Datenbankregeln prüfen beim Anlegen "nur ein Angebot pro Tag" anhand des
+            // gespeicherten Zeitstempels - stand der schon vor dem Anlegen auf "jetzt", wurde
+            // jedes Angebot abgelehnt, obwohl der Einsatz bereits abgebucht war.
+            // Handelsangebote entstehen genau wie Nachrichten immer innerhalb eines dauerhaften
+            // Chat-Kanals - der Kanal wird also (falls noch nicht vorhanden) hier ebenfalls
+            // angelegt, damit er dauerhaft in "GESPEICHERTE KANÄLE" auftaucht.
             const channelId = [mySlug, empfaenger].sort().join('_');
             await window.setDoc(window.doc(window.db, "agenten_funk", channelId), {
                 teilnehmer: [mySlug, empfaenger],
@@ -646,16 +650,27 @@
                 last_ping: Date.now()
             }, { merge: true });
 
-            await window.addDoc(window.collection(window.db, "handelsangebote"), {
+            const angebot = await window.addDoc(window.collection(window.db, "handelsangebote"), {
                 von: mySlug, an: empfaenger,
                 willTyp, willMenge, bietetTyp, bietetMenge,
                 status: 'offen', createdAt: Date.now()
             });
+
+            // Treuhand: eigenes Angebot vom eigenen Konto abbuchen, gleichzeitig den
+            // Cooldown-Zeitstempel setzen. Klappt das nicht, das Angebot wieder entfernen.
+            try {
+                await window.setDoc(myRef, { [bietetTyp]: meinBestand - bietetMenge, letztesHandelsangebot: Date.now() }, { merge: true });
+            } catch (e) {
+                await window.deleteDoc(angebot).catch(() => {});
+                throw e;
+            }
+            if (bietetTyp === 'credits') window.playerCredits = meinBestand - bietetMenge;
+            else if (bietetTyp === 'materiezellen') window.playerMateriezellen = meinBestand - bietetMenge;
             if (typeof window.logEreignis === 'function') window.logEreignis('Handelsangebot an ' + empfaenger + ' erstellt.');
             document.getElementById('handel-chat-modal').style.display = 'none';
         } catch (e) {
             console.error(e);
-            window.zeigeInfo('Angebot konnte nicht erstellt werden.');
+            window.zeigeInfo(e && e.code === 'permission-denied' ? 'Angebot konnte nicht zugestellt werden.' : 'Angebot konnte nicht erstellt werden.');
         }
     };
 
@@ -983,6 +998,7 @@
                     <span style="font-size: 0.7em; color:#0f8; cursor:pointer;" onclick="window.renderKommLinkUebersichtNz()">🔄 AKTUALISIEREN</span>
                 </div>
                 <div id="active-chat-list"><div style="color:#0f8; font-size: 0.8em; margin: 10px 0;">Synchronisiere Funkwellen...</div></div>
+                <div id="blockierte-liste" style="margin-top:12px;"></div>
             </div>
             <button class="modell-btn" style="border-color: #ffcc00; color: #ffcc00; width:100%;" onclick="window.renderRadarViewNz()">📡 RADAR AKTIVIEREN</button>
         `;
@@ -990,7 +1006,47 @@
         const mySlug = window.agentSlug(window.agentName);
         console.log('[Komm-Link] Lade Kanäle für Teilnehmer-Wert:', JSON.stringify(mySlug));
 
+        let blockierte = new Set();
+        let letzteDocs = null;
+        function renderBlockierte() {
+            const box = document.getElementById('blockierte-liste');
+            if (!box) return;
+            box.textContent = '';
+            if (!blockierte.size) return;
+            const titel = document.createElement('div');
+            titel.textContent = 'BLOCKIERTE SPIELER:';
+            titel.style.cssText = 'font-size:0.6em; opacity:0.6; margin-bottom:5px;';
+            box.appendChild(titel);
+            blockierte.forEach(slug => {
+                const zeile = document.createElement('div');
+                zeile.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; font-size:0.8em; color:#f99;';
+                const name = document.createElement('span');
+                name.textContent = slug.toUpperCase();
+                name.style.overflowWrap = 'anywhere';
+                const knopf = document.createElement('button');
+                knopf.className = 'nz-tab-btn';
+                knopf.textContent = 'FREIGEBEN';
+                knopf.style.flex = 'none';
+                knopf.addEventListener('click', async () => {
+                    try {
+                        await window.entblockeSpieler(slug);
+                        blockierte.delete(slug);
+                        renderBlockierte();
+                        if (letzteDocs) renderKanalListe(letzteDocs);
+                    } catch (e) { console.error(e); window.zeigeInfo('Freigeben fehlgeschlagen.'); }
+                });
+                zeile.append(name, knopf);
+                box.appendChild(zeile);
+            });
+        }
+        window.ladeBlockierte().then(menge => {
+            blockierte = menge;
+            renderBlockierte();
+            if (letzteDocs) renderKanalListe(letzteDocs);
+        });
+
         function renderKanalListe(docs) {
+            letzteDocs = docs;
             const listContainer = document.getElementById('active-chat-list');
             if (!listContainer) return;
             // Normale Spieler sollen die Administration im normalen Komm-Link NIE zu Gesicht
@@ -1006,7 +1062,8 @@
             sichtbareDocs.forEach(data => {
                 const other = data.teilnehmer.find(n => n !== mySlug) || mySlug;
                 const style = (data.ungelesen_fuer === mySlug) ? "color: #ffcc00; text-shadow: 0 0 10px #ffcc00;" : "color: #0f8;";
-                const vipMarker = (window.istAdminNz && data.viaVip) ? ' <span style="color:#ffd700;" title="Über VIP-Raum-Holoprojektor">👑 VIP</span>' : '';
+                const vipMarker = ((window.istAdminNz && data.viaVip) ? ' <span style="color:#ffd700;" title="Über VIP-Raum-Holoprojektor">👑 VIP</span>' : '')
+                    + (blockierte.has(other) ? ' <span style="color:#f66;">⛔ blockiert</span>' : '');
                 html += `<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.1); padding: 8px 0;">
                     <span style="cursor: pointer; flex-grow: 1; ${style}" onclick="window.openPrivateChatNz('${other}')">> AGENT: ${window.escHtml(other.toUpperCase())}${vipMarker}${data.ungelesen_fuer === mySlug ? " [NEUE NACHRICHT]" : ""}</span>
                     <span style="cursor: pointer; color: #f44; padding: 0 10px;" onclick="window.deleteChatNz('${other}')">🗑️</span>
@@ -1195,8 +1252,10 @@
         if (!content) return;
         content.innerHTML = `
             <h3 style="color: #0f8; margin-top:0;">[ FUNK: <span id="chat-target-name"></span> ]</h3>
+            <div id="chat-moderation" style="margin-bottom:8px;"></div>
             <div id="chat-window" style="height: 280px; border: 1px solid #0f8; background: rgba(0,0,0,0.8); margin-bottom: 10px; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: 0.8em;"></div>
-            <div style="display: flex; gap: 5px;">
+            <div id="chat-gesperrt" style="display:none; border:1px solid #f66; color:#f99; padding:8px; font-size:0.75em;">Du hast diesen Spieler blockiert. Ihr könnt euch nichts schicken, solange die Blockierung besteht.</div>
+            <div id="chat-eingabe" style="display: flex; gap: 5px;">
                 <button onclick="window.openHandelAusChat && window.openHandelAusChat('${targetName}')" title="Handelsangebot senden" style="background:none; border:1px solid #b0f; color:#b0f; border-radius:4px; cursor:pointer; padding:0 10px; font-size:1.2em;">💱</button>
                 <input type="text" id="msg-input" placeholder="Nachricht..." autocomplete="off" style="flex-grow: 1; background: #000; border: 1px solid #0f8; color: #0f8; padding: 8px; font-family: monospace; outline: none;">
                 <button class="modell-btn" id="chat-send-btn" style="margin: 0; width: auto; padding: 0 15px;">SENDEN</button>
@@ -1204,6 +1263,15 @@
             <button class="modell-btn" style="margin-top: 15px; border-style: dashed; width:100%;" onclick="window.closeChatNzUeberZurueck()">FUNK TRENNEN</button>
         `;
         document.getElementById('chat-target-name').textContent = targetAgentName.toUpperCase();
+        // Die Spielleitung lässt sich nicht blockieren oder melden.
+        if (targetName !== myName && targetName !== window.adminSlugNz) {
+            window.zeigeModerationsKnoepfe(document.getElementById('chat-moderation'), targetName, 'chat', (blockiert) => {
+                const eingabe = document.getElementById('chat-eingabe');
+                const hinweis = document.getElementById('chat-gesperrt');
+                if (eingabe) eingabe.style.display = blockiert ? 'none' : 'flex';
+                if (hinweis) hinweis.style.display = blockiert ? 'block' : 'none';
+            });
+        }
         document.getElementById('chat-send-btn').addEventListener('click', () => window.sendMsgNz(channelId, targetName));
         const msgInput = document.getElementById('msg-input');
         if (msgInput) msgInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') window.sendMsgNz(channelId, targetName); });
@@ -1273,7 +1341,9 @@
         } catch (e) {
             console.error('Nachricht konnte nicht gesendet werden:', e);
             inp.value = text; // Getippten Text nicht verlieren, wenn das Senden fehlschlägt
-            if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Nachricht konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+            if (typeof window.zeigeInfo === 'function') window.zeigeInfo(e && e.code === 'permission-denied'
+                ? 'Nachricht konnte nicht zugestellt werden.'
+                : 'Nachricht konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
         }
     };
 

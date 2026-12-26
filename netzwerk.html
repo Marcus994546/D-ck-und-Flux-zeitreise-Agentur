@@ -104,7 +104,7 @@
     <button id="nz-back-btn" onclick="window.location.href='index.html'">« ZURÜCK ZUM TERMINAL</button>
 </div>
 
-<div id="bestaetigungs-modal" class="nz-modal">
+<div id="bestaetigungs-modal" class="nz-modal" style="z-index:9600;">
     <div class="nz-modal-box" style="border:1px solid #f44; box-shadow:0 0 25px rgba(255,68,68,0.5); background:rgba(25,0,0,0.95); text-align:center;">
         <div id="bestaetigungs-modal-text" style="color:#ffd8d8; font-size:0.9em; margin-bottom:18px; line-height:1.5;"></div>
         <div style="display:flex; gap:8px;">
@@ -114,7 +114,7 @@
     </div>
 </div>
 
-<div id="info-modal" class="nz-modal">
+<div id="info-modal" class="nz-modal" style="z-index:9700;">
     <div class="nz-modal-box" style="border:1px solid #0ff; box-shadow:0 0 25px rgba(0,255,255,0.5); background:rgba(0,20,20,0.95); text-align:center;">
         <div id="info-modal-text" style="color:#dfffff; font-size:0.9em; margin-bottom:18px; line-height:1.5;"></div>
         <button class="setup-btn" style="width:100%;" onclick="document.getElementById('info-modal').style.display='none';">OK</button>
@@ -154,10 +154,11 @@
     </div>
 </div>
 
-<script type="module" src="netzwerk-firebase-init.js?v=20260828c"></script>
+<script type="module" src="netzwerk-firebase-init.js?v=20261227a"></script>
 <script src="protokoll.js?v=20260828c"></script>
 <script src="presence.js?v=20261227a"></script>
-<script src="netzwerk-app.js?v=20260828c"></script>
+<script src="moderation.js?v=20261227a"></script>
+<script src="netzwerk-app.js?v=20261227a"></script>
 <script src="backnav.js?v=20260828c"></script>
 </body>
 </html>

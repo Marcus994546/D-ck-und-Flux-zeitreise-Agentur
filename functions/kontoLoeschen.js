@@ -93,6 +93,21 @@ async function entferneAusRangliste(db, slug) {
   }
 }
 
+// Blockierungen anderer gegen diesen Spieler entfernen (sonst wäre ein später neu vergebener
+// Name von Anfang an blockiert) und Meldungen bereinigen.
+async function loescheModeration(db, slug) {
+  for (const ref of await db.collection("agenten").listDocuments()) {
+    if (ref.id !== slug) await ref.collection("blockiert").doc(slug).delete();
+  }
+  // Meldungen ÜBER den Spieler sind mit dem Konto erledigt.
+  for (const doc of (await db.collection("meldungen").where("ziel", "==", slug).get()).docs) await doc.ref.delete();
+  // Meldungen VON ihm bleiben für die Spielleitung bestehen, aber ohne seinen Namen und Text.
+  for (const doc of (await db.collection("meldungen").where("melder", "==", slug).get()).docs) {
+    const verlauf = (doc.data().verlauf || []).filter((n) => String(n.absender).trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_") !== slug);
+    await doc.ref.update({ melder: "(gelöschtes Konto)", kommentar: "", verlauf });
+  }
+}
+
 async function loescheSpielerDaten(db, slug) {
   if (!slug || slug.includes("/")) throw new Error("Ungültige Agenten-ID");
 
@@ -103,12 +118,14 @@ async function loescheSpielerDaten(db, slug) {
   }
   await verlasseAllianzen(db, slug);
   await entferneAusRangliste(db, slug);
+  await loescheModeration(db, slug);
 
   // Protokoll und Missionsverlauf (Untersammlungen).
   await db.recursiveDelete(db.collection("protokolle").doc(slug));
   await db.collection("Agent - Base").doc(slug).delete();
   await db.collection("SLAs Agent").doc(slug).delete();
-  await db.collection("agenten").doc(slug).delete();
+  // Profil samt Blockierliste (Untersammlung).
+  await db.recursiveDelete(db.collection("agenten").doc(slug));
 }
 
 module.exports = { loescheSpielerDaten };

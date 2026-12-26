@@ -97,6 +97,31 @@ service cloud.firestore {
     // WICHTIG: Firestore lehnt Listen-Abfragen grundsätzlich ab, wenn die Regel dafür get()/exists()
     // auf einen Pfad ausführt, der aus den Dokumentdaten selbst abgeleitet wird. Deshalb nutzt die
     // "list"-Regel bei /agenten_funk weiter unten bewusst einen komplett get()-freien Ausdruck.
+    // --- Blockieren: agenten/{wer blockiert}/blockiert/{wen} ---
+    // True, wenn "blocker" den Aufrufer blockiert hat.
+    function hatMichBlockiert(blocker) {
+      return exists(/databases/$(database)/documents/agenten/$(blocker)/blockiert/$(callerAgentId()));
+    }
+    function nichtBlockiert(teilnehmer) {
+      return !(teilnehmer.size() > 0 && hatMichBlockiert(teilnehmer[0]))
+             && !(teilnehmer.size() > 1 && hatMichBlockiert(teilnehmer[1]));
+    }
+
+    // Die eigene Liste sieht nur man selbst (und Admins) - der Blockierte erfährt nichts.
+    // Die Spielleitung lässt sich nicht blockieren.
+    match /agenten/{agentId}/blockiert/{zielId} {
+      allow read: if isSignedIn() && (callerAgentId() == agentId || isAdminUser());
+      allow create, update: if isSignedIn() && callerAgentId() == agentId && zielId != agentId
+                    && get(/databases/$(database)/documents/agenten/$(zielId)).data.get('isAdmin', false) != true;
+      allow delete: if isSignedIn() && (callerAgentId() == agentId || isAdminUser());
+    }
+
+    // --- Meldungen: legt nur die Cloud Function "spielerMelden" an, sehen nur Admins ---
+    match /meldungen/{meldungId} {
+      allow read, update, delete: if isAdminUser();
+      allow create: if false;
+    }
+
     // --- Agenten-Profile (xp, lvl, credits, materiezellen, isAdmin, registered) ---
     match /agenten/{agentId} {
       allow read: if isSignedIn();
@@ -207,12 +232,17 @@ service cloud.firestore {
       // der Schreibende selbst darin vorkommen.
       allow create: if isSignedIn() &&
                     (!('teilnehmer' in request.resource.data)
-                     || isChannelParticipant(request.resource.data.teilnehmer));
+                     || (isChannelParticipant(request.resource.data.teilnehmer)
+                         && nichtBlockiert(request.resource.data.teilnehmer)));
 
-      allow update: if !('teilnehmer' in resource.data)
-                    ? isChannelParticipant(request.resource.data.get('teilnehmer', []))
-                    : (isChannelParticipant(resource.data.teilnehmer)
-                       && isChannelParticipant(request.resource.data.get('teilnehmer', [])));
+      // Wer blockiert wurde, darf den Kanal nur noch für sich als gelesen markieren.
+      allow update: if (!('teilnehmer' in resource.data)
+                        ? isChannelParticipant(request.resource.data.get('teilnehmer', []))
+                        : (isChannelParticipant(resource.data.teilnehmer)
+                           && isChannelParticipant(request.resource.data.get('teilnehmer', []))))
+                    && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ungelesen_fuer'])
+                         && request.resource.data.ungelesen_fuer == '')
+                        || nichtBlockiert(request.resource.data.get('teilnehmer', [])));
 
       allow delete: if isChannelParticipant(resource.data.get('teilnehmer', [])) || isAdminUser();
 
@@ -227,6 +257,7 @@ service cloud.firestore {
         allow get: if isChannelParticipant(get(/databases/$(database)/documents/agenten_funk/$(channelId)).data.get('teilnehmer', []))
                     || isAdminUser();
         allow create: if isChannelParticipant(get(/databases/$(database)/documents/agenten_funk/$(channelId)).data.get('teilnehmer', []))
+                      && nichtBlockiert(get(/databases/$(database)/documents/agenten_funk/$(channelId)).data.get('teilnehmer', []))
                       && request.resource.data.absender is string
                       && request.resource.data.absender.size() <= 40
                       && request.resource.data.text is string
@@ -293,6 +324,7 @@ service cloud.firestore {
                     && request.resource.data.von == callerAgentId()
                     && request.resource.data.an is string
                     && request.resource.data.an != callerAgentId()
+                    && !hatMichBlockiert(request.resource.data.an)
                     && request.resource.data.status == 'offen'
                     && request.resource.data.willTyp in ['credits', 'materiezellen', 'chronoszellen']
                     && request.resource.data.bietetTyp in ['credits', 'materiezellen', 'chronoszellen']
@@ -334,12 +366,9 @@ service cloud.firestore {
       allow read: if isSignedIn() && resource.data.an == callerAgentId();
       allow read: if isAdminUser();
 
-      allow create: if isSignedIn()
-                    && request.resource.data.von == callerAgentId()
-                    && request.resource.data.an is string
-                    && request.resource.data.an != callerAgentId()
-                    && request.resource.data.status == 'offen'
-                    && request.resource.data.typ in ['direkt', 'zufaellig'];
+      // Einladungen legt nur noch die Cloud Function "dualMissionEinladen" an (dort werden auch
+      // Blockierungen geprüft).
+      allow create: if false;
 
       // Empfänger darf annehmen (inkl. Zielkoordinaten setzen) oder ablehnen; Ersteller darf
       // stornieren; beide Parteien dürfen sich selbst zur Scan-Liste hinzufügen bzw. den
@@ -397,6 +426,7 @@ service cloud.firestore {
                     && callerAgentId() == request.resource.data.mentorSlug
                     && request.resource.data.menteeSlug is string
                     && request.resource.data.menteeSlug != callerAgentId()
+                    && !hatMichBlockiert(request.resource.data.menteeSlug)
                     && request.resource.data.status == 'offen'
                     && mentorshipId == (request.resource.data.mentorSlug + '_' + request.resource.data.menteeSlug)
                     // Höchstens einmal alle drei Monate darf eine neue Mentorschaft begonnen

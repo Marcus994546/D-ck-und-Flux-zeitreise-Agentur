@@ -139,17 +139,21 @@
             // Admins bleiben wie im Radar außen vor.
             const onlineSeit = Date.now() - ONLINE_MS;
             const allSnap = await window.getDocs(window.query(window.collection(window.db, "agenten"), window.where('last_ping', '>', onlineSeit)));
-            let bester = null, besteDist = Infinity;
+            const blockierte = await window.ladeBlockierte();
+            const kandidaten = [];
             allSnap.forEach(d => {
-                if (d.id === mySlug) return;
+                if (d.id === mySlug || blockierte.has(d.id)) return;
                 const data = d.data();
                 if (data.isAdmin || !(data.last_ping > onlineSeit)) return;
                 // Ohne bekannten Standort nur dann nehmen, wenn sonst niemand da ist.
                 const dist = (data.lat || data.lon) ? haversineDM(meinLat, meinLon, data.lat, data.lon) : Infinity;
-                if (!bester || dist < besteDist) { besteDist = dist; bester = d.id; }
+                kandidaten.push({ slug: d.id, dist });
             });
-            if (!bester) { status.innerText = 'Gerade ist kein anderer Agent online.'; return; }
-            const gesendet = await erstelleDualMissionEinladung(bester, 'zufaellig', zielArt, meinLat, meinLon);
+            if (!kandidaten.length) { status.innerText = 'Gerade ist kein anderer Agent online.'; return; }
+            // Zuerst die Nächsten. (Zwei unbekannte Entfernungen gelten als gleich.)
+            kandidaten.sort((a, b) => a.dist === b.dist ? 0 : a.dist - b.dist);
+            const gesendet = await erstelleDualMissionEinladung(kandidaten.slice(0, 5).map(k => k.slug), 'zufaellig', zielArt, meinLat, meinLon);
+            const besteDist = gesendet ? kandidaten.find(k => k.slug === gesendet).dist : Infinity;
             status.innerText = gesendet ? 'Anfrage an nächstgelegenen Agenten gesendet' + (besteDist === Infinity ? '.' : ' (ca. ' + Math.round(besteDist/1000) + ' km entfernt).') : 'Einladung fehlgeschlagen.';
         } catch (e) {
             console.error(e);
@@ -157,7 +161,9 @@
         }
     };
 
-    async function erstelleDualMissionEinladung(zielSlug, typ, zielArt, meinLatOverride, meinLonOverride) {
+    // "ziele" ist eine Agenten-ID oder eine Liste: gefragt wird der Reihe nach, bis eine Einladung
+    // durchgeht. Liefert die eingeladene ID oder false.
+    async function erstelleDualMissionEinladung(ziele, typ, zielArt, meinLatOverride, meinLonOverride) {
         const mySlug = window.agentSlug(window.agentName);
         let vonLat = meinLatOverride, vonLon = meinLonOverride;
         if (vonLat === undefined || vonLat === null) {
@@ -188,19 +194,26 @@
         // WICHTIG: Läuft jetzt über eine Cloud Function statt eines direkten Client-Schreibvorgangs
         // - nicht aus Sicherheitsgründen, sondern weil nur eine Cloud Function (Admin-SDK) dem
         // eingeladenen Spieler tatsächlich eine Push-Benachrichtigung schicken kann.
-        try {
-            await window.callFunction('dualMissionEinladen', {
-                zielSlug, typ, zielArt,
-                zielLat: ziel.lat,
-                zielLng: ziel.lng
-            });
-            if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
-            return true;
-        } catch (e) {
-            console.error('Dual-Mission-Einladung fehlgeschlagen:', e);
-            if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Einladung konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
-            return false;
+        const liste = [].concat(ziele);
+        for (let i = 0; i < liste.length; i++) {
+            const zielSlug = liste[i];
+            try {
+                await window.callFunction('dualMissionEinladen', {
+                    zielSlug, typ, zielArt,
+                    zielLat: ziel.lat,
+                    zielLng: ziel.lng
+                });
+                if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
+                return zielSlug;
+            } catch (e) {
+                console.error('Dual-Mission-Einladung fehlgeschlagen:', e);
+                const nichtErreichbar = e && e.code === 'functions/permission-denied';
+                if (nichtErreichbar && i < liste.length - 1) continue;
+                if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Einladung konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+                return false;
+            }
         }
+        return false;
     }
 
     // --- Eingehende Einladungen prüfen (Polling, alle 15s, solange eingeloggt) ---
