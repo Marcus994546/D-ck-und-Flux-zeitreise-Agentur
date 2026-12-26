@@ -76,9 +76,11 @@
         bestimmt (ohne GPS) und in deinem Profil gespeichert.</li>
     <li>Die <b>Live-Position</b> bei normalen Missionen wird nur auf deinem Gerät verarbeitet und nicht in
         unserer Datenbank gespeichert.</li>
-    <li>Bei <b>Dual-Missionen</b> werden dein Standort beim Einladen, der Zielort und deine Position während
-        der Mission im Eintrag dieser Mission gespeichert, damit ihr euch treffen könnt. Der andere Spieler
-        sieht deine Position. Der Eintrag bleibt gespeichert, bis eines der beiden Konten gelöscht wird.</li>
+    <li>Bei <b>Dual-Missionen</b> sucht dein Gerät beim Einladen einen Treffpunkt in deiner Umgebung.
+        Gespeichert wird nur dieser Treffpunkt, nicht dein Standort beim Einladen. Während der Mission sieht
+        der andere Spieler deine Position live auf der Karte. Treffpunkt und Positionen können nur ihr beide
+        (und die Spielleitung) abrufen. Die Positionen werden beim Abschluss oder Abbruch gelöscht; der
+        Missions-Eintrag mit dem Treffpunkt bleibt, bis eines der beiden Konten gelöscht wird.</li>
     <li>Nach erfolgreichem Abschluss einer Mission wird die <b>Ziel-Koordinate</b> (nicht dein
         eigener Wohnort, sondern der zufällig bestimmte Missions-Zielort) im Missionsverlauf gespeichert,
         damit du diese Mission später einsehen und optional als Karte teilen kannst. Beim Teilen wird
@@ -110,7 +112,7 @@
     <tr><th>Anbieter</th><th>Wofür</th><th>Was übermittelt wird</th></tr>
     <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Bereitstellung der Spielseiten</td><td>IP-Adresse, technische Browserangaben</td></tr>
     <tr><td>ipapi.co</td><td>Ungefährer Standort für Radar und Nächste-Spieler-Suche</td><td>IP-Adresse</td></tr>
-    <tr><td>Overpass API (overpass-api.de)</td><td>Suche nach öffentlich begehbaren Missionszielen</td><td>Präzise GPS-Koordinaten (deine bzw. bei Dual-Missionen die des Einladenden)</td></tr>
+    <tr><td>Overpass API (overpass-api.de)</td><td>Suche nach öffentlich begehbaren Missionszielen</td><td>Deine präzisen GPS-Koordinaten (beim Start einer Mission bzw. beim Einladen zu einer Dual-Mission)</td></tr>
     <tr><td>Nominatim (OpenStreetMap Foundation)</td><td>Ortsangaben zu Missionszielen und Teilen-Karten</td><td>Koordinaten des Missionsziels</td></tr>
     <tr><td>OpenStreetMap-Kartenserver</td><td>Darstellung der Karten</td><td>Der angezeigte Kartenausschnitt (entspricht ungefähr deinem Standort)</td></tr>
     <tr><td>Google Fonts und Firebase-Bibliotheken (Google)</td><td>Schriftart und Programmbibliotheken</td><td>IP-Adresse, technische Browserangaben</td></tr>

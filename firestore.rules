@@ -338,7 +338,15 @@ service cloud.firestore {
 
     // --- Dual-Mission (lokaler GPS-Koop): Einladung, Annahme/Ablehnung, gemeinsamer Scan ---
     match /dual_missionen/{missionId} {
-      allow read: if isSignedIn();
+      // Treffpunkt und Live-Positionen sehen nur die beiden Beteiligten (und Admins). "get" auf
+      // ein nicht (mehr) vorhandenes Dokument ist erlaubt, damit ein Gerät merkt, dass die
+      // Mission gelöscht wurde. Abfragen müssen nach "von" oder "an" = eigene ID filtern.
+      // Bewusst einzelne "allow"-Zeilen: in einer gemeinsamen Oder-Bedingung lehnt Firestore
+      // Abfragen ab, die nur nach einem der beiden Felder filtern.
+      allow get: if isSignedIn() && resource == null;
+      allow read: if isSignedIn() && resource.data.von == callerAgentId();
+      allow read: if isSignedIn() && resource.data.an == callerAgentId();
+      allow read: if isAdminUser();
 
       allow create: if isSignedIn()
                     && request.resource.data.von == callerAgentId()

@@ -168,14 +168,31 @@
                 vonLat = myData.lat; vonLon = myData.lon;
             }
         }
+        if (typeof vonLat !== 'number' || typeof vonLon !== 'number') {
+            window.zeigeInfo('Standort konnte nicht ermittelt werden - bitte GPS-Zugriff erlauben.');
+            return false;
+        }
+        // Der Treffpunkt wird schon hier auf dem Gerät des Einladenden gesucht. So landet nur
+        // er in der Datenbank, nicht der Standort, von dem aus eingeladen wurde.
+        const status = document.getElementById('dual-mission-start-status');
+        if (status) status.innerText = 'Suche Treffpunkt...';
+        const ziel = zielArt === 'naehe'
+            ? await sucheZielort(vonLat, vonLon, 800, 1200, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track')
+            : await sucheZielort(vonLat, vonLon, 0, 5000, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service');
+        if (!ziel) {
+            window.zeigeInfo(zielArt === 'naehe'
+                ? 'Kein öffentlicher Weg zwischen 800 m und 1,2 km gefunden. Bitte später erneut versuchen.'
+                : 'Konnte keinen geeigneten öffentlichen Zielort finden. Bitte später erneut versuchen.');
+            return false;
+        }
         // WICHTIG: Läuft jetzt über eine Cloud Function statt eines direkten Client-Schreibvorgangs
         // - nicht aus Sicherheitsgründen, sondern weil nur eine Cloud Function (Admin-SDK) dem
         // eingeladenen Spieler tatsächlich eine Push-Benachrichtigung schicken kann.
         try {
             await window.callFunction('dualMissionEinladen', {
                 zielSlug, typ, zielArt,
-                vonLat: (typeof vonLat === 'number') ? vonLat : null,
-                vonLon: (typeof vonLon === 'number') ? vonLon : null
+                zielLat: ziel.lat,
+                zielLng: ziel.lng
             });
             if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
             return true;
@@ -213,7 +230,7 @@
             liste.push(missionId);
             localStorage.setItem(ABGEBROCHEN_KEY, JSON.stringify(liste.slice(-30)));
         }
-        return window.setDoc(window.doc(window.db, "dual_missionen", missionId), { status: 'abgebrochen' }, { merge: true })
+        return window.setDoc(window.doc(window.db, "dual_missionen", missionId), { status: 'abgebrochen', pos: {} }, { merge: true })
             .catch(e => console.error(e));
     }
 
@@ -298,17 +315,13 @@
                 window.zeigeInfo('Diese Einladung ist abgelaufen.');
                 return;
             }
-            // Zielort anhand des Standorts des Einladenden suchen - je nach Wahl beim Einladen.
-            const ziel = a.zielArt === 'naehe'
-                ? await sucheZielort(a.vonLat, a.vonLon, 800, 1200, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track')
-                : await sucheZielort(a.vonLat, a.vonLon, 0, 5000, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service');
-            if (!ziel) {
-                window.zeigeInfo(a.zielArt === 'naehe'
-                    ? 'Kein öffentlicher Weg zwischen 800 m und 1,2 km gefunden. Bitte später erneut versuchen.'
-                    : 'Konnte keinen geeigneten öffentlichen Zielort finden. Bitte später erneut versuchen.');
+            // Den Treffpunkt hat schon der Einladende festgelegt.
+            if (typeof a.zielLat !== 'number' || typeof a.zielLng !== 'number') {
+                await verfalleEinladung(missionId);
+                window.zeigeInfo('Diese Einladung ist veraltet. Bitte lasst euch neu einladen.');
                 return;
             }
-            await window.setDoc(ref, { status: 'angenommen', zielLat: ziel.lat, zielLng: ziel.lng }, { merge: true });
+            await window.setDoc(ref, { status: 'angenommen' }, { merge: true });
             // Öffentlicher Missions-Zähler fürs Profil - für BEIDE Beteiligten, da die Mission
             // erst ab hier (Einladung tatsächlich angenommen) als "gestartet" zählt, nicht schon
             // beim bloßen Versenden der Einladung.
@@ -316,7 +329,7 @@
                 window.setDoc(window.doc(window.db, "agenten", a.von), { missionen_dual_gestartet: window.increment(1) }, { merge: true }).catch(e => console.error(e));
                 window.setDoc(window.doc(window.db, "agenten", a.an), { missionen_dual_gestartet: window.increment(1) }, { merge: true }).catch(e => console.error(e));
             }
-            starteDualMissionNavigation(missionId, { ...a, zielLat: ziel.lat, zielLng: ziel.lng });
+            starteDualMissionNavigation(missionId, a);
         } catch (e) {
             console.error(e);
             window.zeigeInfo('Aktion fehlgeschlagen.');

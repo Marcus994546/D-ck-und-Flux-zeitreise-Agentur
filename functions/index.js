@@ -544,7 +544,8 @@ exports.dualMissionAbschliessen = onCall(async (request) => {
       materiezellen: (data2.materiezellen || 0) + loot.materiezellen,
       missionen_dual_erfolgreich: admin.firestore.FieldValue.increment(1)
     }, { merge: true });
-    tx.set(missionRef, { status: "abgeschlossen" }, { merge: true });
+    // Die Live-Positionen werden nach der Mission nicht mehr gebraucht.
+    tx.set(missionRef, { status: "abgeschlossen", pos: admin.firestore.FieldValue.delete() }, { merge: true });
 
     return { success: true, credits: loot.credits, materiezellen: loot.materiezellen, levelBonus: loot.level };
   });
@@ -648,15 +649,19 @@ exports.dualMissionEinladen = onCall(async (request) => {
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
   const mySlug = agentSlug((auth.token.email || "").split("@")[0]);
 
-  const { zielSlug, typ, zielArt, vonLat, vonLon } = request.data || {};
+  const { zielSlug, typ, zielArt, zielLat, zielLng } = request.data || {};
   if (!zielSlug || !typ) throw new HttpsError("invalid-argument", "zielSlug und typ erforderlich.");
+  // Ältere App-Stände schicken noch ihren Standort statt eines Treffpunkts.
+  if (typeof zielLat !== "number" || typeof zielLng !== "number") {
+    throw new HttpsError("failed-precondition", "Bitte die App neu laden und erneut einladen.");
+  }
 
   const db = admin.firestore();
   const docRef = await db.collection("dual_missionen").add({
     von: mySlug, an: zielSlug, typ: typ, status: "offen",
     zielArt: (zielArt === "naehe") ? "naehe" : "oeffentlich",
-    vonLat: (typeof vonLat === "number") ? vonLat : null,
-    vonLon: (typeof vonLon === "number") ? vonLon : null,
+    zielLat: zielLat,
+    zielLng: zielLng,
     gescanntVon: [], createdAt: Date.now()
   });
 
