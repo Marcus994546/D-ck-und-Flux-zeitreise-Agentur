@@ -620,12 +620,13 @@ exports.dualMissionEinladen = onCall(async (request) => {
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
   const mySlug = agentSlug((auth.token.email || "").split("@")[0]);
 
-  const { zielSlug, typ, vonLat, vonLon } = request.data || {};
+  const { zielSlug, typ, zielArt, vonLat, vonLon } = request.data || {};
   if (!zielSlug || !typ) throw new HttpsError("invalid-argument", "zielSlug und typ erforderlich.");
 
   const db = admin.firestore();
   const docRef = await db.collection("dual_missionen").add({
     von: mySlug, an: zielSlug, typ: typ, status: "offen",
+    zielArt: (zielArt === "naehe") ? "naehe" : "oeffentlich",
     vonLat: (typeof vonLat === "number") ? vonLat : null,
     vonLon: (typeof vonLon === "number") ? vonLon : null,
     gescanntVon: [], createdAt: Date.now()

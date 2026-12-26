@@ -41,7 +41,17 @@
         const modal = document.getElementById('dual-mission-start-modal');
         const inhalt = document.getElementById('dual-mission-start-inhalt');
         if (!modal || !inhalt) return;
+        const wahl = (wert, text, aktiv) =>
+            '<label style="display:flex; gap:10px; align-items:center; padding:6px 0; cursor:pointer;">' +
+                '<input type="radio" name="dual-ziel-art" value="' + wert + '"' + (aktiv ? ' checked' : '') + ' style="width:18px; height:18px; margin:0; flex:none; accent-color:#b0f;">' +
+                '<span>' + text + '</span>' +
+            '</label>';
         inhalt.innerHTML =
+            '<div style="text-align:left; color:#e0c0ff; font-size:0.85em; margin-bottom:12px;">' +
+                '<div style="color:#b0f; margin-bottom:4px;">Wo soll die Anomalie sein?</div>' +
+                wahl('oeffentlich', 'Öffentlicher Ort', true) +
+                wahl('naehe', 'In der Nähe (800 m bis 1,2 km)', false) +
+            '</div>' +
             '<div style="display:flex; gap:5px; margin-bottom:10px;">' +
                 '<input type="text" id="dual-mission-such-name" placeholder="Spielername..." style="flex-grow:1; background:#000; border:1px solid #b0f; color:#e0c0ff; padding:8px; font-family:inherit;">' +
                 '<button class="modell-btn" style="border-color:#b0f; color:#b0f;" onclick="window.dualMissionEinladenDirekt()">EINLADEN</button>' +
@@ -50,6 +60,26 @@
             '<div id="dual-mission-start-status" style="font-size:0.75em; color:#aaa; margin-top:10px;"></div>';
         modal.style.display = 'flex';
     };
+
+    function gewaehlteZielArt() {
+        const feld = document.querySelector('input[name="dual-ziel-art"]:checked');
+        return feld ? feld.value : 'oeffentlich';
+    }
+
+    // "In der Nähe" braucht den echten GPS-Standort: der aus der IP geschätzte kann um viele
+    // Kilometer danebenliegen.
+    function wartAufGps() {
+        if (frischerStandort) return Promise.resolve(true);
+        return new Promise(resolve => {
+            if (!navigator.geolocation) return resolve(false);
+            navigator.geolocation.getCurrentPosition((pos) => {
+                frischerStandort = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+                resolve(true);
+            }, () => resolve(false), { enableHighAccuracy: true, maximumAge: 30000, timeout: 10000 });
+        });
+    }
+
+    const KEIN_GPS = 'Für "In der Nähe" wird dein GPS-Standort gebraucht - bitte Zugriff erlauben und erneut versuchen.';
 
     // --- Einladung: direkt per Namenssuche ---
     window.dualMissionEinladenDirekt = async function() {
@@ -64,8 +94,10 @@
         try {
             const snap = await window.getDoc(window.doc(window.db, "agenten", zielSlug));
             if (!snap.exists()) { status.innerText = 'Kein Agent mit diesem Namen gefunden.'; return; }
-            await erstelleDualMissionEinladung(zielSlug, 'direkt', frischerStandort ? frischerStandort.lat : undefined, frischerStandort ? frischerStandort.lon : undefined);
-            status.innerText = 'Einladung an ' + name + ' gesendet.';
+            const zielArt = gewaehlteZielArt();
+            if (zielArt === 'naehe' && !(await wartAufGps())) { status.innerText = KEIN_GPS; return; }
+            const gesendet = await erstelleDualMissionEinladung(zielSlug, 'direkt', zielArt, frischerStandort ? frischerStandort.lat : undefined, frischerStandort ? frischerStandort.lon : undefined);
+            status.innerText = gesendet ? 'Einladung an ' + name + ' gesendet.' : 'Einladung fehlgeschlagen.';
         } catch (e) {
             console.error(e);
             status.innerText = 'Einladung fehlgeschlagen.';
@@ -82,6 +114,8 @@
         status.innerText = 'Suche nächstgelegenen Agenten...';
         const mySlug = window.agentSlug(window.agentName);
         try {
+            const zielArt = gewaehlteZielArt();
+            if (zielArt === 'naehe' && !(await wartAufGps())) { status.innerText = KEIN_GPS; return; }
             let meinLat, meinLon;
             if (frischerStandort) {
                 meinLat = frischerStandort.lat; meinLon = frischerStandort.lon;
@@ -110,15 +144,15 @@
                 if (dist < besteDist) { besteDist = dist; bester = d.id; }
             });
             if (!bester) { status.innerText = 'Kein anderer Agent mit bekanntem Standort gefunden.'; return; }
-            await erstelleDualMissionEinladung(bester, 'zufaellig', meinLat, meinLon);
-            status.innerText = 'Anfrage an nächstgelegenen Agenten gesendet (' + Math.round(besteDist/1000) + ' km entfernt).';
+            const gesendet = await erstelleDualMissionEinladung(bester, 'zufaellig', zielArt, meinLat, meinLon);
+            status.innerText = gesendet ? 'Anfrage an nächstgelegenen Agenten gesendet (' + Math.round(besteDist/1000) + ' km entfernt).' : 'Einladung fehlgeschlagen.';
         } catch (e) {
             console.error(e);
             status.innerText = 'Suche fehlgeschlagen.';
         }
     };
 
-    async function erstelleDualMissionEinladung(zielSlug, typ, meinLatOverride, meinLonOverride) {
+    async function erstelleDualMissionEinladung(zielSlug, typ, zielArt, meinLatOverride, meinLonOverride) {
         const mySlug = window.agentSlug(window.agentName);
         let vonLat = meinLatOverride, vonLon = meinLonOverride;
         if (vonLat === undefined || vonLat === null) {
@@ -134,14 +168,16 @@
         // eingeladenen Spieler tatsächlich eine Push-Benachrichtigung schicken kann.
         try {
             await window.callFunction('dualMissionEinladen', {
-                zielSlug, typ,
+                zielSlug, typ, zielArt,
                 vonLat: (typeof vonLat === 'number') ? vonLat : null,
                 vonLon: (typeof vonLon === 'number') ? vonLon : null
             });
             if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
+            return true;
         } catch (e) {
             console.error('Dual-Mission-Einladung fehlgeschlagen:', e);
             if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Einladung konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+            return false;
         }
     }
 
@@ -199,9 +235,10 @@
                 if (d.id === letzteAngezeigteId) return;
                 letzteAngezeigteId = d.id;
                 const a = d.data();
-                const text = (a.typ === 'direkt')
+                const text = ((a.typ === 'direkt')
                     ? 'Direkte Einladung von ' + a.von
-                    : 'Zufällige Anfrage aus deiner Nähe';
+                    : 'Zufällige Anfrage aus deiner Nähe')
+                    + (a.zielArt === 'naehe' ? '\nTreffpunkt: in der Nähe (800 m bis 1,2 km)' : '\nTreffpunkt: öffentlicher Ort');
                 const modal = document.getElementById('dual-mission-invite-modal');
                 const textEl = document.getElementById('dual-mission-invite-text');
                 if (modal && textEl) {
@@ -230,9 +267,16 @@
             const ref = window.doc(window.db, "dual_missionen", missionId);
             const snap = await window.getDoc(ref);
             const a = snap.data();
-            // Zielort anhand des Standorts des Einladenden suchen (echter, öffentlicher Ort).
-            const ziel = await sucheOeffentlichenOrt(a.vonLat, a.vonLon);
-            if (!ziel) { window.zeigeInfo('Konnte keinen geeigneten öffentlichen Zielort finden. Bitte später erneut versuchen.'); return; }
+            // Zielort anhand des Standorts des Einladenden suchen - je nach Wahl beim Einladen.
+            const ziel = a.zielArt === 'naehe'
+                ? await sucheZielort(a.vonLat, a.vonLon, 800, 1200, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track')
+                : await sucheZielort(a.vonLat, a.vonLon, 0, 5000, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service');
+            if (!ziel) {
+                window.zeigeInfo(a.zielArt === 'naehe'
+                    ? 'Kein öffentlicher Weg zwischen 800 m und 1,2 km gefunden. Bitte später erneut versuchen.'
+                    : 'Konnte keinen geeigneten öffentlichen Zielort finden. Bitte später erneut versuchen.');
+                return;
+            }
             await window.setDoc(ref, { status: 'angenommen', zielLat: ziel.lat, zielLng: ziel.lng }, { merge: true });
             // Öffentlicher Missions-Zähler fürs Profil - für BEIDE Beteiligten, da die Mission
             // erst ab hier (Einladung tatsächlich angenommen) als "gestartet" zählt, nicht schon
@@ -248,16 +292,19 @@
         }
     };
 
-    async function sucheOeffentlichenOrt(lat, lng) {
+    // Zufälliger Punkt auf einem öffentlichen Weg, zwischen minM und maxM (Luftlinie) entfernt.
+    async function sucheZielort(lat, lng, minM, maxM, wege) {
         if (lat === null || lat === undefined || lng === null || lng === undefined) return null;
-        const radius = 5000; // 5 km, wie gewünscht
-        const query = '[out:json][timeout:15];(way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service)$"]["access"!~"^(private|no)$"](around:' + radius + ',' + lat + ',' + lng + '););out geom;';
+        const query = '[out:json][timeout:15];(way["highway"~"^(' + wege + ')$"]["access"!~"^(private|no)$"](around:' + maxM + ',' + lat + ',' + lng + '););out geom;';
         try {
             const response = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(query) });
             const data = await response.json();
             const candidates = [];
             (data.elements || []).forEach(el => {
-                if (el.geometry) el.geometry.forEach(node => candidates.push({ lat: node.lat, lng: node.lon }));
+                if (el.geometry) el.geometry.forEach(node => {
+                    const d = haversineDM(lat, lng, node.lat, node.lon);
+                    if (d >= minM && d <= maxM) candidates.push({ lat: node.lat, lng: node.lon });
+                });
             });
             if (candidates.length > 0) return candidates[Math.floor(Math.random() * candidates.length)];
         } catch (e) {}
