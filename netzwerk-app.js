@@ -317,8 +317,8 @@
                 '</div>';
             if (slug !== window.agentSlug(window.agentName)) {
                 const knoepfe = document.createElement('div');
-                knoepfe.style.marginTop = '14px';
-                inhalt.appendChild(knoepfe);
+                knoepfe.style.cssText = 'float:right; margin:0 0 8px 8px;';
+                inhalt.prepend(knoepfe);
                 window.zeigeModerationsKnoepfe(knoepfe, slug, 'profil');
             }
         } catch (e) {
@@ -1251,8 +1251,10 @@
         const content = document.getElementById('netzwerk-content');
         if (!content) return;
         content.innerHTML = `
-            <h3 style="color: #0f8; margin-top:0;">[ FUNK: <span id="chat-target-name"></span> ]</h3>
-            <div id="chat-moderation" style="margin-bottom:8px;"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                <h3 style="color: #0f8; margin:0; min-width:0; overflow-wrap:anywhere; text-align:left;">[ FUNK: <span id="chat-target-name"></span> ]</h3>
+                <div id="chat-moderation" style="flex:none;"></div>
+            </div>
             <div id="chat-window" style="height: 280px; border: 1px solid #0f8; background: rgba(0,0,0,0.8); margin-bottom: 10px; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: 0.8em;"></div>
             <div id="chat-gesperrt" style="display:none; border:1px solid #f66; color:#f99; padding:8px; font-size:0.75em;">Du hast diesen Spieler blockiert. Ihr könnt euch nichts schicken, solange die Blockierung besteht.</div>
             <div id="chat-eingabe" style="display: flex; gap: 5px;">
