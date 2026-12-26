@@ -153,55 +153,6 @@
         if (typeof window.logEreignis === 'function') window.logEreignis('Blockierung von ' + ziel + ' aufgehoben.');
     };
 
-    // Eigenes Auswahlfeld statt des Browser-Menüs: ein Feld, das eine Liste darunter aufklappt.
-    function baueAuswahl(platzhalter, werte) {
-        const huelle = document.createElement('div');
-        huelle.style.marginBottom = '10px';
-        const stil = 'display:block; width:100%; box-sizing:border-box; background:#000; color:#fff; font-family:inherit; font-size:14px; text-align:left; cursor:pointer;';
-        const feld = document.createElement('button');
-        feld.type = 'button';
-        feld.setAttribute('aria-haspopup', 'listbox');
-        feld.style.cssText = stil + 'display:flex; justify-content:space-between; align-items:center; border:1px solid #888; border-radius:4px; padding:10px;';
-        const anzeige = document.createElement('span');
-        anzeige.textContent = platzhalter;
-        const pfeil = document.createElement('span');
-        pfeil.style.color = '#ffaa00';
-        feld.append(anzeige, pfeil);
-        const liste = document.createElement('div');
-        liste.setAttribute('role', 'listbox');
-        liste.style.cssText = 'border:1px solid #ffaa00; border-radius:4px; margin-top:4px; overflow:hidden;';
-        let wert = '';
-        const offen = ja => {
-            liste.style.display = ja ? 'block' : 'none';
-            pfeil.textContent = ja ? '▴' : '▾';
-            feld.setAttribute('aria-expanded', String(ja));
-        };
-        werte.forEach((w, i) => {
-            const eintrag = document.createElement('button');
-            eintrag.type = 'button';
-            eintrag.setAttribute('role', 'option');
-            eintrag.setAttribute('aria-selected', 'false');
-            eintrag.textContent = w;
-            eintrag.style.cssText = stil + 'border:none; padding:10px;' + (i ? 'border-top:1px solid #333;' : '');
-            eintrag.addEventListener('click', () => {
-                wert = w;
-                anzeige.textContent = w;
-                [...liste.children].forEach(e => {
-                    const gewaehlt = e === eintrag;
-                    e.setAttribute('aria-selected', String(gewaehlt));
-                    e.style.background = gewaehlt ? '#3a2600' : '#000';
-                    e.style.color = gewaehlt ? '#ffaa00' : '#fff';
-                });
-                offen(false);
-            });
-            liste.appendChild(eintrag);
-        });
-        feld.addEventListener('click', () => offen(liste.style.display === 'none'));
-        offen(false);
-        huelle.append(feld, liste);
-        return { element: huelle, wert: () => wert };
-    }
-
     // --- Melden ---
     function meldeSpieler(ziel, wo, istBlockiert, nachBlockieren) {
         const { hintergrund, kasten } = baueOverlay('#f44');
@@ -209,7 +160,14 @@
         titel.textContent = '[ ' + ziel.toUpperCase() + ' MELDEN ]';
         titel.style.cssText = 'margin-top:0; color:#f66; text-align:center; overflow-wrap:anywhere;';
         const feldStil = 'width:100%; box-sizing:border-box; background:#000; color:#fff; border:1px solid #888; border-radius:4px; padding:9px; font-family:inherit; font-size:14px; margin-bottom:10px;';
-        const grund = baueAuswahl('Grund wählen ...', GRUENDE);
+        const grund = document.createElement('select'); // bekommt von auswahl.js das eigene Aussehen
+        grund.style.cssText = 'width:100%; color:#fff; border:1px solid #888; padding:10px; margin-bottom:10px;';
+        [['', 'Grund wählen ...'], ...GRUENDE.map(g => [g, g])].forEach(([wert, text]) => {
+            const o = document.createElement('option');
+            o.value = wert; o.textContent = text;
+            if (!wert) { o.disabled = true; o.selected = true; } // nur Platzhalter
+            grund.appendChild(o);
+        });
         const kommentar = document.createElement('textarea');
         kommentar.maxLength = 200;
         kommentar.rows = 3;
@@ -226,11 +184,11 @@
         knoepfe.style.cssText = 'display:flex; gap:8px;';
         const zurueck = baueKnopf('ABBRECHEN', '#aaa', () => hintergrund.remove());
         const senden = baueKnopf('SENDEN', '#f66', async () => {
-            if (!grund.wert()) { fehler.textContent = 'Bitte wähle einen Grund.'; return; }
+            if (!grund.value) { fehler.textContent = 'Bitte wähle einen Grund.'; return; }
             senden.disabled = true;
             fehler.textContent = '';
             try {
-                await window.callFunction('spielerMelden', { zielSlug: ziel, grund: grund.wert(), wo, kommentar: kommentar.value.trim() });
+                await window.callFunction('spielerMelden', { zielSlug: ziel, grund: grund.value, wo, kommentar: kommentar.value.trim() });
             } catch (e) {
                 console.error(e);
                 senden.disabled = false;
@@ -245,7 +203,7 @@
             });
         });
         knoepfe.append(zurueck, senden);
-        kasten.append(titel, grund.element, kommentar, hinweis, fehler, knoepfe);
+        kasten.append(titel, grund, kommentar, hinweis, fehler, knoepfe);
     }
 
     // Die beiden Knöpfe "Melden" und "Blockieren" in einen Container setzen. "geaendert" bekommt
