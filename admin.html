@@ -220,6 +220,17 @@
   </div>
 </div>
 
+<div id="meldung-modal" role="dialog" aria-modal="true" aria-labelledby="meldung-titel" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.8); align-items:center; justify-content:center; padding:16px;">
+  <div id="meldung-box" style="background:var(--panel); border:1px solid var(--neon); border-radius:8px; padding:22px; width:min(380px, 100%); max-height:100%; overflow-y:auto; text-align:center;">
+    <h3 id="meldung-titel" style="margin-top:0; font-size:0.95em;"></h3>
+    <p id="meldung-text" style="font-size:0.8em; color:#ccc; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere;"></p>
+    <div style="display:flex; gap:10px; margin-top:16px;">
+      <button id="meldung-abbrechen" class="btn" style="flex:1; padding:12px;">ABBRECHEN</button>
+      <button id="meldung-ok" class="btn" style="flex:1; padding:12px;">OK</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
   import {
@@ -484,17 +495,49 @@
     }
   };
 
+  // --- Eigenes Meldungs-Overlay statt der Browser-Fenster confirm()/alert() ---
+  // art: 'frage' (mit ABBRECHEN), 'erfolg', 'fehler' oder 'warten' (ohne Knöpfe).
+  // Liefert true, wenn der rechte Knopf gedrückt wurde.
+  function zeigeMeldung(art, titel, text, okText) {
+    const modal = document.getElementById('meldung-modal');
+    const farbe = (art === 'frage' || art === 'fehler') ? 'var(--crit)' : 'var(--neon)';
+    document.getElementById('meldung-box').style.borderColor = farbe;
+    document.getElementById('meldung-box').style.boxShadow = '0 0 25px ' + (farbe === 'var(--crit)' ? 'rgba(255,68,68,0.45)' : 'rgba(0,255,204,0.35)');
+    const titelEl = document.getElementById('meldung-titel');
+    titelEl.textContent = titel;
+    titelEl.style.color = farbe;
+    document.getElementById('meldung-text').textContent = text;
+    const ok = document.getElementById('meldung-ok');
+    const abbrechen = document.getElementById('meldung-abbrechen');
+    ok.textContent = okText || 'OK';
+    ok.classList.toggle('btn-crit', art === 'frage');
+    ok.style.display = art === 'warten' ? 'none' : '';
+    abbrechen.style.display = art === 'frage' ? '' : 'none';
+    modal.style.display = 'flex';
+    return new Promise(resolve => {
+      const schliessen = antwort => { modal.style.display = 'none'; resolve(antwort); };
+      ok.onclick = () => schliessen(true);
+      abbrechen.onclick = () => schliessen(false);
+    });
+  }
+
   window.deleteAgentRow = async function(agentId) {
-    if (!confirm('Profil "' + agentId + '" wirklich löschen? Profil, Basis, Missionen, Chats (auch die Nachrichten des Gegenübers), Handelsangebote, Mentorschaften, Allianz-Mitgliedschaft und der Login-Zugang gehen dabei unwiderruflich verloren.')) return;
+    const bestaetigt = await zeigeMeldung('frage', 'WIRKLICH LÖSCHEN?',
+      'Profil "' + agentId + '" wird gelöscht.\n\nProfil, Basis, Missionen, Chats (auch die Nachrichten des Gegenübers), Handelsangebote, Mentorschaften, Allianz-Mitgliedschaft und der Login-Zugang gehen unwiderruflich verloren.',
+      'LÖSCHEN');
+    if (!bestaetigt) return;
+    zeigeMeldung('warten', 'LÖSCHE...', 'Alle Daten von "' + agentId + '" werden entfernt.');
     try {
       await window.callFunction('adminDeleteAgent', { targetAgentName: agentId });
-      agentsCache = agentsCache.filter(a => a.id !== agentId);
-      delete baseCache[agentId];
-      renderTable();
-      plotMap();
     } catch (e) {
-      alert('Löschen fehlgeschlagen für ' + agentId + ': ' + (e && e.message ? e.message : e));
+      zeigeMeldung('fehler', '✗ LÖSCHEN FEHLGESCHLAGEN', '"' + agentId + '": ' + (e && e.message ? e.message : e));
+      return;
     }
+    // Ab hier ist gelöscht - ein Fehler beim Neuzeichnen darf nicht als "fehlgeschlagen" erscheinen.
+    zeigeMeldung('erfolg', '✓ GELÖSCHT', 'Profil "' + agentId + '" wurde vollständig gelöscht.');
+    agentsCache = agentsCache.filter(a => a.id !== agentId);
+    renderTable();
+    plotMap();
   };
 
   function numberCell(field, value, extraClass) {
@@ -525,7 +568,7 @@
       tr.classList.add('save-flash');
     } catch (e) {
       console.error('Speicherfehler (agenten/' + agentId + '):', e);
-      alert('Speichern fehlgeschlagen für ' + agentId + ': ' + e.message +
+      zeigeMeldung('fehler', '✗ SPEICHERN FEHLGESCHLAGEN', '"' + agentId + '": ' + e.message +
         '\n\nHäufigste Ursache: Dein eigenes Admin-Profil-Dokument (agenten/' + (currentAdminName ? window.agentSlug(currentAdminName) : '<dein-name>') +
         ') hat "isAdmin" nicht auf true gesetzt, oder die Firestore-Regeln wurden noch nicht (neu) veröffentlicht.');
     }
