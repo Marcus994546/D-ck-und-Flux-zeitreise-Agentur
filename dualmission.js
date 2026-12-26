@@ -191,6 +191,16 @@
 
     // Angenommene Missionen, die älter sind, gelten als verfallen.
     const MAX_ALTER_MS = 24 * 3600000;
+    // Unbeantwortete Einladungen verfallen nach einer Stunde.
+    const EINLADUNG_MAX_MS = 3600000;
+    function einladungAbgelaufen(a) {
+        return !!a.createdAt && Date.now() - a.createdAt > EINLADUNG_MAX_MS;
+    }
+    // "abgelehnt", weil die Datenbankregeln dem Eingeladenen nur annehmen oder ablehnen erlauben.
+    function verfalleEinladung(missionId) {
+        return window.setDoc(window.doc(window.db, "dual_missionen", missionId), { status: 'abgelehnt' }, { merge: true })
+            .catch(e => console.error(e));
+    }
     const ABGEBROCHEN_KEY = 'flux_dual_abgebrochen';
     function abgebrocheneIds() {
         try { return JSON.parse(localStorage.getItem(ABGEBROCHEN_KEY)) || []; } catch (e) { return []; }
@@ -235,8 +245,20 @@
         const mySlug = window.agentSlug(window.agentName);
         window.getDocs(window.query(window.collection(window.db, "dual_missionen"), window.where('an', '==', mySlug), window.where('status', '==', 'offen')))
             .then(snap => {
-                if (snap.empty) return;
-                const d = snap.docs[0];
+                const gueltige = [];
+                snap.docs.forEach(d => {
+                    if (einladungAbgelaufen(d.data())) verfalleEinladung(d.id);
+                    else gueltige.push(d);
+                });
+                const modal = document.getElementById('dual-mission-invite-modal');
+                if (!gueltige.length) {
+                    // Eine noch offen stehende Anfrage wieder schließen, wenn sie inzwischen verfallen ist.
+                    if (modal && letzteAngezeigteId && modal.dataset.missionId === letzteAngezeigteId) modal.style.display = 'none';
+                    letzteAngezeigteId = null;
+                    return;
+                }
+                gueltige.sort((x, y) => (y.data().createdAt || 0) - (x.data().createdAt || 0));
+                const d = gueltige[0];
                 if (d.id === letzteAngezeigteId) return;
                 letzteAngezeigteId = d.id;
                 const a = d.data();
@@ -244,7 +266,6 @@
                     ? 'Direkte Einladung von ' + a.von
                     : 'Zufällige Anfrage aus deiner Nähe')
                     + (a.zielArt === 'naehe' ? '\nTreffpunkt: in der Nähe (800 m bis 1,2 km)' : '\nTreffpunkt: öffentlicher Ort');
-                const modal = document.getElementById('dual-mission-invite-modal');
                 const textEl = document.getElementById('dual-mission-invite-text');
                 if (modal && textEl) {
                     textEl.innerText = text;
@@ -272,6 +293,11 @@
             const ref = window.doc(window.db, "dual_missionen", missionId);
             const snap = await window.getDoc(ref);
             const a = snap.data();
+            if (!a || a.status !== 'offen' || einladungAbgelaufen(a)) {
+                if (a && a.status === 'offen') await verfalleEinladung(missionId);
+                window.zeigeInfo('Diese Einladung ist abgelaufen.');
+                return;
+            }
             // Zielort anhand des Standorts des Einladenden suchen - je nach Wahl beim Einladen.
             const ziel = a.zielArt === 'naehe'
                 ? await sucheZielort(a.vonLat, a.vonLon, 800, 1200, 'primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service|track')
