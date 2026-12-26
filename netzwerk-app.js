@@ -45,7 +45,8 @@
         });
     }
 
-    let currentNetzwerkTab = 'rangliste';
+    // Die Benachrichtigung über eine neue Nachricht öffnet direkt den Komm-Link.
+    let currentNetzwerkTab = window.location.hash === '#chat' ? 'chat' : 'rangliste';
 
     (async function guardNetzwerkAccess() {
         const authPromise = await waitForNetzwerkAuthReady();

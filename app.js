@@ -887,6 +887,7 @@ window.startGlobalNotification = function() {
 
     window.f_logout_execute = async function() {
         localStorage.removeItem('flux_last_agent');
+        if (window.pushAbmelden) await window.pushAbmelden(); // vor dem Abmelden, sonst fehlt das Schreibrecht
         try { if (window.auth) await window.fbSignOut(window.auth); } catch(e) {}
         window.isAgentVerified = false;
         window.agentName = "";

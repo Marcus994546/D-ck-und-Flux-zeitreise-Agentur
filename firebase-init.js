@@ -3,7 +3,7 @@
   import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, getDocs, deleteDoc, deleteField, where, increment } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, reauthenticateWithCredential, EmailAuthProvider, deleteUser, updatePassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
   import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-functions.js";
-  import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging.js";
+  import { getMessaging, onMessage } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBPnK30ra0r8pDMOhgRsiY6jSWCbJlt2t4",
@@ -28,44 +28,9 @@
   // ============================================================
   // PUSH-BENACHRICHTIGUNGEN (Firebase Cloud Messaging)
   // ============================================================
-  // WICHTIG: "VAPID_KEY" unten muss durch den echten Schlüssel aus der Firebase-Konsole ersetzt
-  // werden (Projekteinstellungen -> Cloud Messaging -> Web-Push-Zertifikate -> Schlüsselpaar
-  // generieren). Ohne einen echten Schlüssel schlägt getToken() fehl - das Spiel funktioniert
-  // aber auch ohne Push-Benachrichtigungen ganz normal weiter (siehe try/catch unten), es gibt
-  // nur keine Benachrichtigungen, bis der Schlüssel eingetragen ist.
-  const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9HsxxvkTCDeXO4uoVACOHPz6jN5q7E";
-
+  // Das Anmelden des Geräts übernimmt push.js. Hier nur: Nachrichten bei geöffnetem Spiel.
   let messagingInstance = null;
   try { messagingInstance = getMessaging(app); } catch (e) { console.warn("Push-Benachrichtigungen auf diesem Gerät/Browser nicht verfügbar:", e); }
-
-  // Wird gezielt an einer sinnvollen Stelle im Spiel aufgerufen (nicht sofort beim Laden) -
-  // fragt die Berechtigung beim Nutzer ab und speichert den Geräte-Token am Spieler-Dokument,
-  // damit Cloud Functions gezielt Nachrichten an dieses Gerät schicken können.
-  // WICHTIG: getToken braucht die Registrierung unseres sw.js. Ohne sie sucht Firebase nach
-  // /firebase-messaging-sw.js im Wurzelverzeichnis der Domain - das gibt es auf GitHub Pages
-  // nicht, die Anmeldung scheiterte deshalb immer.
-  window.registriereFuerPushBenachrichtigungen = async function() {
-    if (!messagingInstance || !window.agentName || !('Notification' in window) || !('serviceWorker' in navigator)) return false;
-    // Nach der Erlaubnis nur einmal fragen. Ist sie erteilt, die Gerätekennung jedes Mal auffrischen.
-    const schluessel = 'flux_push_angefragt_' + window.agentName.toLowerCase();
-    if (Notification.permission === 'denied') return false;
-    if (Notification.permission === 'default') {
-      if (localStorage.getItem(schluessel) === 'true') return false;
-      localStorage.setItem(schluessel, 'true');
-    }
-    try {
-      if (await Notification.requestPermission() !== "granted") return false;
-      await navigator.serviceWorker.register('sw.js');
-      const registrierung = await navigator.serviceWorker.ready;
-      const token = await getToken(messagingInstance, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registrierung });
-      if (!token) return false;
-      await setDoc(doc(window.db, "agenten", window.agentSlug(window.agentName)), { fcmToken: token }, { merge: true });
-      return true;
-    } catch (e) {
-      console.error("Push-Registrierung fehlgeschlagen:", e);
-      return false;
-    }
-  };
 
   // Nachrichten, die eintreffen, während das Spiel gerade GEÖFFNET ist, zeigt der Browser nicht
   // automatisch an (das übernimmt sonst der Service Worker nur im Hintergrund) - deshalb hier

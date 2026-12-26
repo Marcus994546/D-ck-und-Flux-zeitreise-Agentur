@@ -24,6 +24,8 @@
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { FieldValue } = require("firebase-admin/firestore");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 admin.initializeApp();
@@ -888,3 +890,46 @@ exports.agentFertigErinnerung = onSchedule(
     }
   }
 );
+
+/**
+ * Push bei neuer Nachricht. Der Nachrichtentext steht bewusst NICHT in der Benachrichtigung,
+ * damit er nicht auf dem Sperrbildschirm mitgelesen werden kann. Blockierte Spieler können gar
+ * keine Nachricht anlegen (firestore.rules), lösen also auch nichts aus.
+ */
+const SPIEL_URL = "https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/";
+
+exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/nachrichten/{msgId}", async (event) => {
+  const nachricht = event.data && event.data.data();
+  if (!nachricht) return;
+  const db = admin.firestore();
+  const kanal = await event.data.ref.parent.parent.get();
+  const teilnehmer = (kanal.exists && kanal.data().teilnehmer) || [];
+  const von = agentSlug(String(nachricht.absender || ""));
+  if (teilnehmer.length !== 2 || !teilnehmer.includes(von)) return;
+  const an = teilnehmer.find(t => t !== von);
+  if (!an) return;
+
+  const empfaenger = db.collection("agenten").doc(an);
+  const snap = await empfaenger.get();
+  const token = snap.exists ? snap.data().fcmToken : null;
+  if (!token) return;
+
+  try {
+    await admin.messaging().send({
+      token,
+      notification: { title: "Neue Nachricht", body: "von " + nachricht.absender },
+      webpush: {
+        headers: { Urgency: "high" }, // auch bei ruhendem Handy sofort zustellen
+        // Gleiches "tag": mehrere Nachrichten desselben Absenders stapeln sich nicht.
+        notification: { tag: "chat-" + von, renotify: true, icon: SPIEL_URL + "icons/icon-192.png" },
+        fcmOptions: { link: SPIEL_URL + "netzwerk.html#chat" }
+      }
+    });
+  } catch (e) {
+    if (e && e.code === "messaging/registration-token-not-registered") {
+      await empfaenger.update({ fcmToken: FieldValue.delete() }); // Gerät gibt es nicht mehr
+    } else {
+      console.error("Push für neue Nachricht fehlgeschlagen:", e);
+    }
+  }
+});

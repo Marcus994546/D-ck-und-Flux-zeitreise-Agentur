@@ -1,0 +1,75 @@
+// Push-Benachrichtigungen: meldet dieses Gerät an. Wird als Modul NACH dem Firebase-Start der
+// jeweiligen Seite geladen. Abschalten geht über die Systemeinstellungen des Geräts.
+import { getApps, getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, getDoc, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging.js";
+
+const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9HsxxvkTCDeXO4uoVACOHPz6jN5q7E";
+const GERAETE_SCHLUESSEL = 'flux_push_token';
+const kennung = (user) => (user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
+
+if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator) {
+    const app = getApp();
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const anmelden = async () => {
+        const user = auth.currentUser;
+        if (!user) return false;
+        try {
+            // getToken braucht die Registrierung unseres sw.js. Ohne sie sucht Firebase eine
+            // Datei im Wurzelverzeichnis der Domain, die es auf GitHub Pages nicht gibt.
+            await navigator.serviceWorker.register('sw.js');
+            const registrierung = await navigator.serviceWorker.ready;
+            const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: registrierung });
+            if (!token) return false;
+            await updateDoc(doc(db, 'agenten', kennung(user)), { fcmToken: token });
+            localStorage.setItem(GERAETE_SCHLUESSEL, token);
+            return true;
+        } catch (e) {
+            console.error('Push-Anmeldung fehlgeschlagen:', e);
+            return false;
+        }
+    };
+
+    // Fragt höchstens einmal nach der Erlaubnis.
+    window.registriereFuerPushBenachrichtigungen = async () => {
+        const user = auth.currentUser;
+        if (!user || Notification.permission === 'denied') return false;
+        if (Notification.permission === 'default') {
+            const gefragt = 'flux_push_gefragt2_' + kennung(user);
+            if (localStorage.getItem(gefragt)) return false;
+            localStorage.setItem(gefragt, 'true');
+            // Muss der erste Wartepunkt sein, damit das Antippen noch als Auslöser zählt.
+            if (await Notification.requestPermission() !== 'granted') return false;
+        }
+        return anmelden();
+    };
+
+    // Beim Abmelden: dieses Gerät austragen, damit es keine Nachrichten dieses Kontos mehr bekommt.
+    window.pushAbmelden = async () => {
+        const user = auth.currentUser;
+        const token = localStorage.getItem(GERAETE_SCHLUESSEL);
+        if (!user || !token) return;
+        const austragen = async () => {
+            const ref = doc(db, 'agenten', kennung(user));
+            const snap = await getDoc(ref);
+            if (snap.exists() && snap.data().fcmToken === token) await updateDoc(ref, { fcmToken: deleteField() });
+            localStorage.removeItem(GERAETE_SCHLUESSEL);
+        };
+        try {
+            await Promise.race([austragen(), new Promise(r => setTimeout(r, 3000))]); // ohne Netz nicht hängen bleiben
+        } catch (e) { console.error('Push-Abmeldung fehlgeschlagen:', e); }
+    };
+
+    onAuthStateChanged(auth, (user) => {
+        if (!user) return;
+        if (Notification.permission === 'granted') {
+            anmelden(); // Gerätekennung bei jedem Start auffrischen
+        } else if (Notification.permission === 'default' && document.body.hasAttribute('data-push-frage')) {
+            // Im Komm-Link beim ersten Antippen fragen.
+            document.addEventListener('click', () => window.registriereFuerPushBenachrichtigungen(), { once: true, capture: true });
+        }
+    });
+}
