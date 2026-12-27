@@ -677,8 +677,18 @@
         if (audio) { audio.pause(); audio.currentTime = 0; }
         const schriftrolleBild = document.getElementById('artifact-schriftrolle-bild');
         if (schriftrolleBild) schriftrolleBild.style.display = a.name.includes('Alien-Schriftrolle') ? 'block' : 'none';
-        const logbuchBild = document.getElementById('artifact-logbuch-bild');
-        if (logbuchBild) logbuchBild.style.display = a.name.includes('Logbuch eines Zeitschiffs') ? 'block' : 'none';
+        // Artefakte mit eigenem Bild: Teil des Namens -> Datei im Ordner "Audio & Bild"
+        const artefaktBilder = {
+            'Logbuch eines Zeitschiffs': 'Logbuch-Zeitschiff.webp',
+            'Münzstück mit unbekanntem Symbol': 'Muenze-unbekanntes-Symbol.webp'
+        };
+        const bildEl = document.getElementById('artifact-bild');
+        if (bildEl) {
+            const teil = Object.keys(artefaktBilder).find(k => a.name.includes(k));
+            bildEl.style.display = teil ? 'block' : 'none';
+            if (teil) { bildEl.src = 'Audio%20%26%20Bild/' + artefaktBilder[teil]; bildEl.alt = a.name; }
+            else bildEl.removeAttribute('src');
+        }
         const datenkristallVideo = document.getElementById('artifact-datenkristall-video');
         if (datenkristallVideo) {
             datenkristallVideo.pause();
