@@ -683,7 +683,8 @@
             'Münzstück mit unbekanntem Symbol': 'Muenze-unbekanntes-Symbol.webp',
             'Verrostete Taschenuhr': 'Taschenuhr-1887.webp',
             'Quantenverschränkter Kompass': 'Kompass-Zwillinge-2214.webp',
-            'Holo-Sternenkarten-Fragment': 'Sternenkarte-3042.webp'
+            'Holo-Sternenkarten-Fragment': 'Sternenkarte-3042.webp',
+            'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
