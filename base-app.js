@@ -685,7 +685,8 @@
             'Quantenverschränkter Kompass': 'Kompass-Zwillinge-2214.webp',
             'Holo-Sternenkarten-Fragment': 'Sternenkarte-3042.webp',
             'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp',
-            'Legionärs-Plakette': 'Legionaers-Plakette-79.webp'
+            'Legionärs-Plakette': 'Legionaers-Plakette-79.webp',
+            'Nano-Schwarm-Kokon': 'Nano-Kokon-2390.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
