@@ -188,6 +188,10 @@ async function stelleRegistrierungszaehlerSicher(db, aktuelleKonten) {
   });
 }
 
+// Startkapital jedes neu registrierten Kontos.
+const START_CREDITS = 2000;
+const START_MATERIEZELLEN = 5;
+
 exports.registrieren = onCall(async (request) => {
   const { name, passwort, agbBestaetigt, kodexVersion } = request.data || {};
   if (typeof name !== "string" || typeof passwort !== "string") {
@@ -247,6 +251,8 @@ exports.registrieren = onCall(async (request) => {
       kodexVersion: Number.isInteger(kodexVersion) ? kodexVersion : 0,
       xp: 0,
       lvl: 1,
+      credits: START_CREDITS,
+      materiezellen: START_MATERIEZELLEN,
       isAdmin: false,
       ownerUid: user.uid
     });
@@ -507,6 +513,11 @@ exports.missionAbschliessen = onCall(async (request) => {
   });
 });
 
+// Dual-Mission: mit demselben Partner nur einmal am Tag (Kalendertag in Deutschland). Der Merker
+// liegt in einer Sammlung, die nur der Server lesen und schreiben kann.
+const heuteInDeutschland = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+const dualTageslimitRef = (db, a, b) => db.collection("dual_tageslimit").doc([a, b].sort().join("+"));
+
 exports.dualMissionAbschliessen = onCall(async (request) => {
   const auth = request.auth;
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
@@ -529,6 +540,15 @@ exports.dualMissionAbschliessen = onCall(async (request) => {
       throw new HttpsError("permission-denied", "Du bist an dieser Mission nicht beteiligt.");
     }
 
+    const limitRef = dualTageslimitRef(db, mission.von, mission.an);
+    const limitSnap = await tx.get(limitRef);
+    const heute = heuteInDeutschland();
+    if (limitSnap.exists && limitSnap.data().tag === heute) {
+      // Zwei Einladungen vor dem ersten Abschluss: die zweite Mission endet ohne Belohnung.
+      tx.set(missionRef, { status: "abgeschlossen", ohneBelohnung: true, pos: admin.firestore.FieldValue.delete() }, { merge: true });
+      return { success: true, schonHeute: true, credits: 0, materiezellen: 0, levelBonus: 0 };
+    }
+
     const loot = MISSION_LOOT_TABLES.dual;
     const ref1 = db.collection("agenten").doc(mission.von);
     const ref2 = db.collection("agenten").doc(mission.an);
@@ -548,6 +568,7 @@ exports.dualMissionAbschliessen = onCall(async (request) => {
       materiezellen: (data2.materiezellen || 0) + loot.materiezellen,
       missionen_dual_erfolgreich: admin.firestore.FieldValue.increment(1)
     }, { merge: true });
+    tx.set(limitRef, { tag: heute, spieler: [mission.von, mission.an] });
     // Die Live-Positionen werden nach der Mission nicht mehr gebraucht.
     tx.set(missionRef, { status: "abgeschlossen", pos: admin.firestore.FieldValue.delete() }, { merge: true });
 
@@ -671,6 +692,10 @@ exports.dualMissionEinladen = onCall(async (request) => {
   ]);
   if (erBlockiertMich.exists || ichBlockiereIhn.exists) {
     throw new HttpsError("permission-denied", "Dieser Spieler ist gerade nicht erreichbar.");
+  }
+  const limit = await dualTageslimitRef(db, mySlug, String(zielSlug)).get();
+  if (limit.exists && limit.data().tag === heuteInDeutschland()) {
+    throw new HttpsError("failed-precondition", "Mit diesem Partner hast du heute schon eine Dual-Mission abgeschlossen. Ab morgen geht es wieder.");
   }
   const docRef = await db.collection("dual_missionen").add({
     von: mySlug, an: zielSlug, typ: typ, status: "offen",

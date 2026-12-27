@@ -352,7 +352,9 @@
                     // Läuft gerade die eigene Rückreise-Animation, übernimmt diese den Abschluss.
                     const rueck = document.getElementById('mission-return-anim');
                     if (rueck && getComputedStyle(rueck).display !== 'none') return;
-                    beendeVonAussen('Dual-Mission abgeschlossen - die Belohnung wurde gutgeschrieben.');
+                    beendeVonAussen(d.ohneBelohnung
+                        ? 'Dual-Mission beendet. Mit diesem Partner gab es heute schon eine Belohnung.'
+                        : 'Dual-Mission abgeschlossen - die Belohnung wurde gutgeschrieben.');
                     if (typeof window.loadProgress === 'function') window.loadProgress().then(() => window.updateUI()).catch(() => {});
                     return;
                 }
@@ -457,6 +459,10 @@
             // BEIDE Konten geschrieben, was theoretisch über die Konsole manipulierbar war.
             const result = await window.callFunction('dualMissionAbschliessen', { missionId });
             const r = result.data;
+            if (r.schonHeute) {
+                window.zeigeInfo('Mit diesem Partner gab es heute schon eine Belohnung. Ab morgen wieder.');
+                return;
+            }
             window.playerLevel = (window.playerLevel || 1) + r.levelBonus;
             window.playerCredits = (window.playerCredits || 0) + r.credits;
             window.playerMateriezellen = (window.playerMateriezellen || 0) + r.materiezellen;
