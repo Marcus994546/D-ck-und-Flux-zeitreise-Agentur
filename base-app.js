@@ -185,6 +185,9 @@
         if (!starter) return 0;
         return 5 + (starter.level - 1) * 0.5;
     }
+    // Räume mit Todesrisiko: Wer einmal drin ist, bleibt die volle Zeit. Kein Umleiten und kein
+    // Zeit-Boost (auch nicht durch das Agenten-Level) - sonst ließe sich das Risiko austricksen.
+    function istGefahrRaum(raum) { return raum === 'IMPULS-KONDENSATOR' || raum === 'HOCHSPANNUNGS-VERTEILER'; }
     function effectiveElapsed(taskStartTs, now) {
         const basis = now - taskStartTs;
         const oszPct = oszillationsBoostPct();
@@ -862,7 +865,9 @@
                         if (agent.location === 'KI-KERNMATRIX') baseHours = scaledKiKernmatrixMinutes(roomLevelOf('KI-KERNMATRIX')) / 60;
                         else if (agent.location === 'SCANNER-PHALANX') baseHours = scaledScannerMinutes(roomLevelOf('SCANNER-PHALANX')) / 60;
                         else if (agent.location === 'FUNK-RELAIS "HORIZONT"') baseHours = scaledHorizonMinutes(roomLevelOf('FUNK-RELAIS "HORIZONT"')) / 60;
-                        agent.taskDurationMs = agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
+                        agent.taskDurationMs = istGefahrRaum(agent.location)
+                            ? Math.round(baseHours * 3600000 * adminTimeFactor())
+                            : agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
                         if (agent.location === 'HOCHSPANNUNGS-VERTEILER') {
                             // Overdrive-Fenster beginnt SOFORT beim Start, nicht erst am Ende.
                             const pct = scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'));
@@ -933,10 +938,9 @@
             } else if (agent.state === 'working') {
                 const task = AGENT_TASK_ROOMS[agent.location];
                 if (!task) { agent.state = 'idle'; agent.taskStartTs = null; agent.taskDurationMs = null; return; }
-                // WICHTIG: Der Hochspannungs-Verteiler bekommt bewusst KEINEN eigenen
-                // Overdrive-Bonus (sonst würde er sich selbst beschleunigen) - alle anderen
-                // Timer (inkl. anderer Agenten hier) nutzen effectiveElapsed().
-                const elapsed = (task.effect === 'overdrive') ? (now - agent.taskStartTs) : effectiveElapsed(agent.taskStartTs, now);
+                // Die Gefahrenräume bekommen bewusst KEINEN Zeit-Boost (siehe istGefahrRaum) - alle
+                // anderen Timer nutzen effectiveElapsed().
+                const elapsed = istGefahrRaum(agent.location) ? (now - agent.taskStartTs) : effectiveElapsed(agent.taskStartTs, now);
                 if (elapsed >= agent.taskDurationMs) {
                     if (task.effect === 'life_risk') {
                         const survived = Math.random() < 0.5;
@@ -1075,6 +1079,10 @@
         }
         if (agent.state === 'journey_mission' || agent.state === 'journey_forge_return' || agent.state === 'journey_dekontam' || agent.state === 'journey_archiv') {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich im Zeitreise-Kreislauf und kann währenddessen nicht umgeleitet werden.');
+            return;
+        }
+        if (agent.state === 'working' && istGefahrRaum(agent.location)) {
+            if (typeof showCustomAlert === 'function') showCustomAlert('Agent ist eingeschlossen und kommt erst am Ende des Zyklus wieder heraus.');
             return;
         }
         if (agent.isStarter && targetType === 'IMPULS-KONDENSATOR') {
@@ -2080,6 +2088,10 @@
             assignBtn.disabled = true;
             assignBtn.innerText = 'Agent schläft';
             assignBtn.onclick = null;
+        } else if (agent.state === 'working' && istGefahrRaum(agent.location)) {
+            assignBtn.disabled = true;
+            assignBtn.innerText = 'Eingeschlossen';
+            assignBtn.onclick = null;
         } else {
             assignBtn.disabled = false;
             assignBtn.innerText = 'AGENT ZUWEISEN';
@@ -2100,10 +2112,10 @@
         'FLUX-REAKTOR': 'Ein einfacher Energiewandler, der einem zugewiesenen Agenten stündlich eine feste Menge Credits abwirft. Die Ausbeute pro Zyklus wächst linear mit dem Raum-Level - ein Level-2-Reaktor liefert doppelt so viel wie auf Level 1, ein Level-3-Reaktor das Dreifache.',
         'MATERIE-DEKOMPRESSOR': 'Zerlegt geborgene Fundstücke in nutzbare Materiezellen. Ein Zyklus dauert 8 Stunden. Die Ausbeute steigt nicht gleichmäßig, sondern in Stufen: bis Level 4 gibt es 1 Materiezelle pro Zyklus, ab Level 5 sind es 2, ab Level 10 schließlich 3.',
         'KINETIK-LABOR': 'Wandelt die Bewegungsenergie eines arbeitenden Agenten in Spieler-Erfahrungspunkte um - hilft also nicht dem Agenten, sondern deinem eigenen Spieler-Fortschritt. Die XP-Ausbeute pro Zyklus wächst linear mit dem Raum-Level.',
-        'IMPULS-KONDENSATOR': 'Ein Hochrisiko-Raum: Der zugewiesene Agent hat nur eine 50/50-Chance, die Entladung zu überstehen. Überlebt er, steigt er im Level auf (ab Raum-Level 5 gleich um zwei Stufen, ab Level 10 um drei) und bringt Credits sowie Materiezellen mit, die ebenfalls mit dem Raum-Level wachsen. Stirbt er, ist er dauerhaft verloren - landet aber im Friedhof des Subraum-Nexus und kann dort gegen Chronos-Zellen wiederbelebt werden. Der Starter-Agent (★) darf diesen Raum aus Sicherheitsgründen nie betreten.',
+        'IMPULS-KONDENSATOR': 'Ein Hochrisiko-Raum: Der zugewiesene Agent hat nur eine 50/50-Chance, die Entladung zu überstehen. Überlebt er, steigt er im Level auf (ab Raum-Level 5 gleich um zwei Stufen, ab Level 10 um drei) und bringt Credits sowie Materiezellen mit, die ebenfalls mit dem Raum-Level wachsen. Stirbt er, ist er dauerhaft verloren - landet aber im Friedhof des Subraum-Nexus und kann dort gegen Chronos-Zellen wiederbelebt werden. Einmal drin, bleibt der Agent die vollen 20 Minuten: kein Abbruch und kein Zeit-Boost. Der Starter-Agent (★) darf diesen Raum aus Sicherheitsgründen nie betreten.',
         'OSZILLATIONS-KAMMER': 'Ein exklusiver Raum, der ausschließlich vom allerersten Agenten (★) betreten werden darf. Ein Zyklus dauert 15 Stunden und liefert Materiezellen nach der generischen Zwei-Level-Formel. Solange der Starter-Agent hier aktiv arbeitet, bekommen ZUSÄTZLICH alle Agenten in der Basis einen Zeit-Boost: 5% auf Level 1, +0,5% pro weiterem Level - unabhängig von einem eventuell laufenden Hochspannungs-Verteiler-Overdrive, beide können gleichzeitig aktiv sein.',
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level. Nach dem Bericht geht der Agent über die Schlafkammer in die TEMPORAL TIME FORGE und wartet dort auf den Start.',
-        'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
+        'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
         'PARADOXON-FILTER': 'Ein instabiler Quanten-Warp-Versuch, der in nur 5 Minuten direkt ein Artefakt ins Archiv holen kann - vorausgesetzt, es liegt gerade ein aktiver Horizont-Auftrag vor (der beim Start sofort verbraucht wird, unabhängig vom Ausgang). Die Erfolgschance ist an das Raum-Level gekoppelt: 30% auf Level 1, steigend bis 75% auf Level 10. Chronos-Zellen gibt es über diesen Weg nie.',
         'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Aus dem Funk-Relais kommt er nach dem Bericht von selbst. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Er muss dafür im Raum ausgebaut sein (1300 Credits).<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
@@ -2487,7 +2499,7 @@
             return 'Pflicht-Zwischenstopp bei jedem Raumwechsel · wartet hier 1h';
         }
         if (roomType === 'IMPULS-KONDENSATOR') {
-            return '⚠ Agent wartet 20 Minuten · 50% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
+            return '⚠ Agent bleibt volle 20 Minuten, kein Abbruch, kein Zeit-Boost · 50% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
         }
         if (isForgeRoom(roomType)) {
             // Gestartet wird nur am Holo-Projektor - ohne ihn keine Zeitreise.
@@ -2513,7 +2525,7 @@
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Agent 30min zugewiesen · erzeugt einen Zeitreise-Auftrag (Ziel-Jahr) für die TEMPORAL TIME FORGE';
         }
         if (roomType === 'HOCHSPANNUNGS-VERTEILER') {
-            return '⚠ Regulärer Agent (nicht #1) · 1h · Alle Timer laufen währenddessen ' + Math.round(scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'))) + '% schneller · 50% Todesrisiko danach';
+            return '⚠ Regulärer Agent (nicht #1) · volle 1h, kein Abbruch · Alle Timer laufen währenddessen ' + Math.round(scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'))) + '% schneller · 50% Todesrisiko danach';
         }
         if (roomType === 'PARADOXON-FILTER') {
             return 'Agent 5min · versucht per Quanten-Warp ein Artefakt direkt ins Archiv zu holen · ' + Math.round(scaledQuantumWarpChancePct(roomLevelOf('PARADOXON-FILTER'))) + '% Erfolgschance';
