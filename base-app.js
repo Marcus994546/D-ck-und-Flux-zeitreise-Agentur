@@ -62,7 +62,7 @@
     };
 
     // --- GAME STATE & RÄUME ---
-    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, codeknacker: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, codeknacker: {}, zeitfunk: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
     // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
     let basisGeladen = false;
 
@@ -435,7 +435,8 @@
         });
         const riss = gameState.pendingRewards.riss || (gameState.pendingRewards.riss = {}); // Zeitriss-Beute
         const code = gameState.pendingRewards.code || (gameState.pendingRewards.code = {}); // Code-Knacker
-        [riss, code].forEach(topf => ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof topf[k] !== 'number' || isNaN(topf[k])) topf[k] = 0; }));
+        const funk = gameState.pendingRewards.funk || (gameState.pendingRewards.funk = {}); // Zeitfunk
+        [riss, code, funk].forEach(topf => ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof topf[k] !== 'number' || isNaN(topf[k])) topf[k] = 0; }));
         if (gameState.pendingRewards.finale !== 1) gameState.pendingRewards.finale = 0;
         if (!Array.isArray(gameState.agents)) gameState.agents = [];
         if (!Array.isArray(gameState.boostFenster)) gameState.boostFenster = [];
@@ -1295,6 +1296,7 @@
                 if (parsed.overdriveEndTs !== undefined) gameState.overdriveEndTs = parsed.overdriveEndTs;
                 if (Array.isArray(parsed.boostFenster)) gameState.boostFenster = parsed.boostFenster;
                 if (parsed.codeknacker) gameState.codeknacker = parsed.codeknacker;
+                if (parsed.zeitfunk) gameState.zeitfunk = parsed.zeitfunk;
                 if (parsed.baseData) gameState.baseData = parsed.baseData;
                 if (Array.isArray(parsed.agents)) gameState.agents = parsed.agents;
                 if (parsed.agentSystemUnlocked) gameState.agentSystemUnlocked = true;
@@ -1370,6 +1372,7 @@
                     if (Array.isArray(data.archivMeilensteineGezeigt)) gameState.archivMeilensteineGezeigt = data.archivMeilensteineGezeigt;
                     if (data.zeitriss) gameState.zeitriss = data.zeitriss;
                     if (data.codeknacker) gameState.codeknacker = data.codeknacker;
+                    if (data.zeitfunk) gameState.zeitfunk = data.zeitfunk;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1455,6 +1458,7 @@
                     pendingRewards: gameState.pendingRewards,
                     zeitriss: gameState.zeitriss || {},
                     codeknacker: gameState.codeknacker || {},
+                    zeitfunk: gameState.zeitfunk || {},
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
@@ -1716,13 +1720,14 @@
     const CK_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
     function sammelSumme() {
         const p = gameState.pendingRewards || {};
-        const toepfe = [p, p.riss || {}, p.code || {}].concat(p.finale ? [CK_FINALE] : []);
+        const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : []);
         const summe = k => toepfe.reduce((s, t) => s + (t[k] || 0), 0);
         return {
             credits: summe('credits'),
             materiezellen: summe('materiezellen'),
             chronoszellen: summe('chronoszellen'),
             rissCredits: (p.riss || {}).credits || 0,
+            funkCredits: (p.funk || {}).credits || 0,
             codeCredits: ((p.code || {}).credits || 0) + (p.finale ? CK_FINALE.credits : 0)
         };
     }
@@ -1741,6 +1746,7 @@
             if (p.materiezellen > 0) html += '<div>🧬 ' + p.materiezellen + ' Materiezellen</div>';
             if (p.chronoszellen > 0) html += '<div>⏳ ' + p.chronoszellen + ' Chronos-Zellen</div>';
             if (p.rissCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">⚡ davon aus Zeitrissen: ' + p.rissCredits.toLocaleString('de-DE') + ' Credits</div>';
+            if (p.funkCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">📡 davon aus dem Zeitfunk: ' + p.funkCredits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.codeCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">🔐 davon aus Nachrichten: ' + p.codeCredits.toLocaleString('de-DE') + ' Credits</div>';
             liste.innerHTML = html;
         }
@@ -1783,7 +1789,7 @@
         gameState.credits += ergebnis.credits;
         gameState.materieZellen += ergebnis.materiezellen;
         gameState.chronosZellen += ergebnis.chronoszellen;
-        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 };
+        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');
@@ -2207,7 +2213,7 @@
     // Ausführliche, mehrsätzige Erklärungen pro Raum für den Info-Button - bewusst eigenständig
     // formuliert, nicht nur aus Flavor-Text + Mechanik-Kurztext zusammengesetzt.
     const ROOM_DETAILED_INFO = {
-        'ZENTRALE': 'Der Ausgangspunkt der gesamten Basis. Von hier aus gehen neu rekrutierte und zurückkehrende Agenten los, und hier warten sie zwischen zwei Einsätzen. Die Zentrale selbst produziert nichts und lässt sich nicht ausbauen - sie ist reine Infrastruktur.',
+        'ZENTRALE': 'Der Ausgangspunkt der gesamten Basis. Von hier aus gehen neu rekrutierte und zurückkehrende Agenten los, und hier warten sie zwischen zwei Einsätzen. Die Zentrale selbst produziert nichts und hat keine Level. Mit dem Smart-Schreibtisch empfängt sie aber den Zeitfunk: Alle 4 Stunden trifft ein Signal aus einer anderen Zeit ein.',
         'FLUX-REAKTOR': 'Ein einfacher Energiewandler, der einem zugewiesenen Agenten stündlich eine feste Menge Credits abwirft. Die Ausbeute pro Zyklus wächst linear mit dem Raum-Level - ein Level-2-Reaktor liefert doppelt so viel wie auf Level 1, ein Level-3-Reaktor das Dreifache.',
         'MATERIE-DEKOMPRESSOR': 'Zerlegt geborgene Fundstücke in nutzbare Materiezellen. Ein Zyklus dauert 8 Stunden. Die Ausbeute steigt nicht gleichmäßig, sondern in Stufen: bis Level 4 gibt es 1 Materiezelle pro Zyklus, ab Level 5 sind es 2, ab Level 10 schließlich 3.',
         'KINETIK-LABOR': 'Wandelt die Bewegungsenergie eines arbeitenden Agenten in Spieler-Erfahrungspunkte um - hilft also nicht dem Agenten, sondern deinem eigenen Spieler-Fortschritt. Die XP-Ausbeute pro Zyklus wächst linear mit dem Raum-Level.',

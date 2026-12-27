@@ -10,7 +10,7 @@
     <title>Dück & Flux | Agency Base</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
     
-    <link rel="stylesheet" href="base-style.css?v=20261227e">
+    <link rel="stylesheet" href="base-style.css?v=20261227f">
 </head>
 <body>
 
@@ -155,6 +155,20 @@
         <h3>[ CHRONIK-SPEICHER ]</h3>
         <div id="chronik-inhalt" class="ck-inhalt"></div>
         <button class="btn-back ck-zu-knopf" onclick="window.closeChronik()">SCHLIESSEN</button>
+    </div>
+</div>
+<div id="zeitfunk-overlay" class="ck-overlay">
+    <div class="ck-fenster">
+        <h3>[ ZEITFUNK ]</h3>
+        <div id="zeitfunk-inhalt" class="ck-inhalt"></div>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeZeitfunk()">SCHLIESSEN</button>
+    </div>
+</div>
+<div id="funkbuch-overlay" class="ck-overlay">
+    <div class="ck-fenster">
+        <h3>[ FUNKBUCH ]</h3>
+        <div id="funkbuch-inhalt" class="ck-inhalt"></div>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeFunkbuch()">SCHLIESSEN</button>
     </div>
 </div>
 <div id="schalter-overlay" class="ck-overlay">
@@ -383,22 +397,22 @@
         <div id="menu-zentrale" style="display:none; flex-direction:column; gap:15px;">
             <div class="upgrade-card" id="card-desk">
                 <b>[ SMART-SCHREIBTISCH ]</b>
-                <p style="font-size: 0.7em; color: #aaa;">Kommando-Pult für Operationen.</p>
+                <p style="font-size: 0.7em; color: #aaa;">Kommando-Pult. Antippen, um den Zeitfunk zu empfangen.</p>
                 <button id="btn-buy-desk" onclick="buyFurniture('desk', 500)" class="btn-upgrade-exec">KAUFEN (500 C)</button>
             </div>
             <div class="upgrade-card" id="card-lampe">
                 <b>[ NEON-DECKENPANEL ]</b>
-                <p style="font-size: 0.7em; color: #aaa;">Optimale Sicht für Sektor-Analysen.</p>
+                <p style="font-size: 0.7em; color: #aaa;">Deckenlicht. Blinkt, wenn ein Signal wartet.</p>
                 <button id="btn-buy-lampe" onclick="buyFurniture('lampe', 150)" class="btn-upgrade-exec">KAUFEN (150 C)</button>
             </div>
             <div class="upgrade-card" id="card-kartograph">
                 <b>[ HOLO-KARTOGRAPH ]</b>
-                <p style="font-size: 0.7em; color: #aaa;">3D-Analyse der Zeitstränge.</p>
+                <p style="font-size: 0.7em; color: #aaa;">Ordnet empfangene Signale nach ihrer Herkunft.</p>
                 <button id="btn-buy-kartograph" onclick="buyFurniture('kartograph', 1500)" class="btn-upgrade-exec">KAUFEN (1500 C)</button>
             </div>
             <div class="upgrade-card" id="card-server">
                 <b>[ ZENTRALER SERVER ]</b>
-                <p style="font-size: 0.7em; color: #aaa;">Datenkern der Agentur. (Max. 2)</p>
+                <p style="font-size: 0.7em; color: #aaa;">Funkbuch. Je Server ein Speicherplatz für Signale mehr. (Max. 2)</p>
                 <button id="btn-buy-server" onclick="buyFurniture('server', 2000)" class="btn-upgrade-exec">KAUFEN (2000 C) [0/2]</button>
             </div>
         </div>
@@ -492,13 +506,16 @@
 <script src="sharecard.js?v=20260828e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261227d"></script>
-<script src="base-app.js?v=20261227zz"></script>
+<script src="base-app.js?v=20261227zza"></script>
 <script src="codeknacker.js?v=20261227b"></script>
+<script src="zeitfunk.js?v=20261227a"></script>
 <script src="backnav.js?v=20260828e"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert alle Raum-/Popup-Paare der Basis.
     if (typeof window.registerBackable === 'function') {
         window.registerBackable('openRoom', 'closeRoom');
+        window.registerBackable('openZeitfunk', 'closeZeitfunk');
+        window.registerBackable('openFunkbuch', 'closeFunkbuch');
         window.registerBackable('showRoomInfoPopup', 'closeRoomInfoPopup');
         window.registerBackable('showRoomLevelPopup', 'closeRoomLevelPopup');
         window.registerBackable('showAgentInfoPopup', 'closeAgentInfoPopup');

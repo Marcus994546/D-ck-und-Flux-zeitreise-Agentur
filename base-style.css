@@ -1744,3 +1744,22 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .ck-eintrag.ck-zu { color: #555; }
 .ck-grosser-schalter { display: block; width: 120px; height: 120px; margin: 14px auto; border-radius: 50%; border: 8px solid #333; background: radial-gradient(circle at 38% 30%, #ff9a9a, #e00 55%, #700); box-shadow: 0 0 35px #f00; cursor: pointer; }
 .ck-grosser-schalter:active { transform: scale(0.93); }
+
+/* === ZENTRALE: Zeitfunk (siehe zeitfunk.js) === */
+.zf-klickbar { cursor: pointer; }
+.item-lampe.zf-dunkel { opacity: 0.12; box-shadow: none; }
+.item-desk.zf-wartet::before { border-color: #0ff; box-shadow: 0 0 16px #0ff; animation-duration: 0.5s; }
+.item-desk.zf-wartet .desk-console { position: relative; }
+.item-desk.zf-wartet .desk-console::after { content: '📡'; position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); font-size: 18px; text-shadow: 0 0 8px #0ff; animation: ck-blink 0.8s ease-in-out infinite alternate; }
+.zf-antenne { position: absolute; left: 6px; top: 6px; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid #456; background: rgba(0,0,0,0.65); font-size: 17px; line-height: 1; cursor: pointer; z-index: 55; }
+.zf-antenne.zf-wartet { border-color: #0ff; box-shadow: 0 0 12px #0ff; animation: ck-blink 0.8s ease-in-out infinite alternate; }
+.zf-bild { display: block; width: 100%; height: 100px; background: #02040a; border: 1px solid rgba(0,255,255,0.3); border-radius: 4px; }
+.zf-regler { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-family: 'Orbitron', monospace; font-size: 0.7em; color: #0ff; }
+.zf-regler span { width: 80px; flex-shrink: 0; }
+.zf-regler input { flex: 1; min-width: 0; height: 30px; accent-color: #0ff; }
+.zf-balken { height: 6px; margin-bottom: 10px; background: #15151c; border-radius: 3px; overflow: hidden; }
+.zf-balken div { height: 100%; background: linear-gradient(90deg, #c060ff, #0ff); }
+.ck-text.zf-text { min-height: 4.5em; }
+.zf-herkunft { margin-bottom: 4px; font-family: 'Orbitron', monospace; font-size: 0.7em; color: #c060ff; }
+.zf-eintrag { padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+#zeitfunk-inhalt > .btn-back, #funkbuch-inhalt > .btn-back { display: block; box-sizing: border-box; width: 100%; margin: 6px 0; }

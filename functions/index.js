@@ -189,7 +189,7 @@ async function stelleRegistrierungszaehlerSicher(db, aktuelleKonten) {
 }
 
 // Startkapital jedes neu registrierten Kontos.
-const START_CREDITS = 2000;
+const START_CREDITS = 6500; // reicht für den vollen Ausbau der Zentrale (6150)
 const START_MATERIEZELLEN = 5;
 
 exports.registrieren = onCall(async (request) => {
@@ -602,6 +602,7 @@ const SAMMEL_MAX_CHRONOSZELLEN_STUNDE = 10; // nicht pro Agent, da nur Subraum-N
 const SAMMEL_MAX_NACHHOL_STUNDEN = 14 * 24; // Deckel bei max. 14 Tagen, auch bei sehr langer Abwesenheit
 const SAMMEL_MAX_CREDITS_PRO_ZEITRISS = 1900; // Anomalie-Detektor Level 10 (rissWerte in base-app.js)
 const SAMMEL_MAX_CREDITS_PRO_CODE = 1100; // Server-Hub Level 10 (ckWerte in codeknacker.js)
+const SAMMEL_MAX_CREDITS_PRO_FUNKSIGNAL = 150; // zeitfunk.js
 // Einmal je Konto für den roten Schalter (CK_FINALE in base-app.js)
 const SAMMEL_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
 
@@ -625,11 +626,12 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     // Beute aus Zeitrissen liegt getrennt: Sie hängt nicht an Agenten und Zeit, sondern an der Zahl der Risse.
     const riss = beansprucht.riss || {};
     const code = beansprucht.code || {};
+    const funk = beansprucht.funk || {};
     // Die Abschlussbelohnung gibt es erst nach allen 30 Nachrichten und nur ein einziges Mal.
     const finaleOffen = beansprucht.finale === 1 && !baseData.finaleAusgezahlt
       && ((baseData.codeknacker || {}).geloest || 0) >= 30;
     const finale = finaleOffen ? SAMMEL_FINALE : { credits: 0, materiezellen: 0, chronoszellen: 0 };
-    if (!finaleOffen && [beansprucht, riss, code].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
+    if (!finaleOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
       return { credits: 0, materiezellen: 0, chronoszellen: 0, gekappt: false };
     }
 
@@ -654,10 +656,15 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const codeMaterie = Math.min(code.materiezellen || 0, maxCodes);
     const codeChronos = Math.min(code.chronoszellen || 0, maxCodes);
 
-    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + finale.credits;
-    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + finale.materiezellen;
+    // Zeitfunk: ein Signal alle 4 Stunden, dazu bis zu 5 gespeicherte, plus Puffer.
+    const maxSignale = Math.floor(vergangeneStunden / 4) + 6;
+    const funkCredits = Math.min(funk.credits || 0, maxSignale * SAMMEL_MAX_CREDITS_PRO_FUNKSIGNAL);
+    const funkMaterie = Math.min(funk.materiezellen || 0, maxSignale);
+
+    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + funkCredits + finale.credits;
+    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + funkMaterie + finale.materiezellen;
     const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos + codeChronos + finale.chronoszellen;
-    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + finale[k];
+    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + (funk[k] || 0) + finale[k];
     const gekappt = gutgeschriebenCredits < verlangt('credits')
       || gutgeschriebenMaterie < verlangt('materiezellen')
       || gutgeschriebenChronos < verlangt('chronoszellen');
@@ -670,7 +677,8 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
 
     tx.set(baseRef, {
       pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 },
-        code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 },
+        code: { credits: 0, materiezellen: 0, chronoszellen: 0 },
+        funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 },
       ...(finaleOffen ? { finaleAusgezahlt: true } : {}),
       letzteSammlung: jetzt
     }, { merge: true });
