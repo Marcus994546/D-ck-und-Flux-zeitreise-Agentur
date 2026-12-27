@@ -61,6 +61,8 @@
 
     // --- GAME STATE & RÄUME ---
     let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, deadAgents: [], pendingDrop: null, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
+    let basisGeladen = false;
 
     // Diagnose-Helfer für den Offline-Fortschritt-Bug (Agenten, die scheinbar nicht weiterarbeiten):
     // in der Browser-Konsole auf der Base-Seite "window._debugAgents()" aufrufen, um den echten
@@ -1135,7 +1137,35 @@
     ];
 
     // --- CLOUD SYNCHRONISATION (FOOLPROOF LEVEL CHECK) ---
+    // Sperrbildschirm, solange die Basis nicht geladen ist. Bei "fehler" wartet er auf "Erneut versuchen".
+    function ladeSperre(zustand) {
+        let sperre = document.getElementById('basis-lade-sperre');
+        if (zustand === 'fertig') { if (sperre) sperre.remove(); return Promise.resolve(); }
+        if (!sperre) {
+            sperre = document.createElement('div');
+            sperre.id = 'basis-lade-sperre';
+            sperre.style.cssText = 'position:fixed; inset:0; z-index:100000; background:#000; color:#0f8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:28px; text-align:center; font-family:monospace; line-height:1.6;';
+            document.body.appendChild(sperre);
+        }
+        sperre.textContent = '';
+        const element = (art, text, stil) => {
+            const el = document.createElement(art);
+            el.textContent = text;
+            if (stil) el.style.cssText = stil;
+            sperre.appendChild(el);
+            return el;
+        };
+        const knopfStil = 'background:none; color:#0f8; border:1px solid #0f8; border-radius:4px; padding:12px 22px; font-family:inherit; cursor:pointer;';
+        element('div', zustand === 'fehler'
+            ? 'Keine Verbindung. Deine Basis konnte nicht geladen werden. Es wird nichts gespeichert, dein Stand bleibt erhalten.'
+            : 'Basis wird geladen …', 'max-width:420px;');
+        const erneut = zustand === 'fehler' ? element('button', 'ERNEUT VERSUCHEN', knopfStil) : null;
+        element('button', 'ZURÜCK ZUM TERMINAL', knopfStil + ' color:#888; border-color:#555;').onclick = () => { window.location.href = 'index.html'; };
+        return new Promise(weiter => { if (erneut) erneut.onclick = () => weiter(); else weiter(); });
+    }
+
     async function loadGameState() {
+        basisGeladen = false;
         const localKey = 'flux_base_cache_' + currentAgentName.toLowerCase();
         const saved = localStorage.getItem(localKey);
         
@@ -1161,27 +1191,31 @@
         ensureAgentsInitialized();
         updateUI(); renderGrid();
 
-        if (window.db && window.getDoc) {
+        // Alle Lesevorgänge müssen klappen, bevor irgendetwas weitergeht. Früher wurde ein Fehler
+        // verschluckt - die Basis galt dann als leer und überschrieb beim nächsten Speichern die echte.
+        ladeSperre('laden');
+        let snap1, snap2, baseSnap;
+        for (;;) {
             try {
+                if (!window.db || !window.getDoc) throw new Error('Datenbank noch nicht bereit');
+                [snap1, snap2, baseSnap] = await Promise.all([
+                    window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName))),
+                    window.getDoc(window.doc(window.db, "SLAs Agent", window.agentSlug(currentAgentName))),
+                    window.getDoc(window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName)))
+                ]);
+                break;
+            } catch (e) {
+                console.error("Cloud-Ladefehler:", e);
+                await ladeSperre('fehler'); // wartet auf "Erneut versuchen"
+                ladeSperre('laden');
+            }
+        }
+
+        try {
                 // Firestore ist die alleinige Quelle der Wahrheit für das Level.
-                // localStorage wird NICHT mehr herangezogen, da es beliebig manipulierbar ist
-                // (das war zuvor eine Anti-Cheat-Lücke: der jeweils höchste gefundene Wert
-                // wurde übernommen, auch wenn er nur lokal im Browser verändert wurde).
+                // localStorage wird NICHT mehr herangezogen, da es beliebig manipulierbar ist.
                 let maxLevel = 1;
 
-                // WICHTIG (Performance): Die drei Lesevorgänge sind voneinander unabhängig und
-                // liefen vorher NACHEINANDER (je ein await) - bei jedem einzelnen Netzwerk-
-                // Roundtrip von z.B. 300ms macht das spürbar langsame ~0,9s+ nur fürs Laden aus,
-                // bevor die Basis überhaupt anzeigbar ist. Jetzt parallel per Promise.all, plus:
-                // "agenten" wurde vorher SOGAR ZWEIMAL nacheinander gelesen (einmal fürs Level,
-                // einmal für die Credits-Fusion) - beide nutzen jetzt denselben snap1-Lesevorgang.
-                // .catch(() => null) pro Promise erhält das bisherige Verhalten, dass ein
-                // fehlschlagender Lesevorgang die anderen nicht mit reißt.
-                const [snap1, snap2, baseSnap] = await Promise.all([
-                    window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName))).catch(() => null),
-                    window.getDoc(window.doc(window.db, "SLAs Agent", window.agentSlug(currentAgentName))).catch(() => null),
-                    window.getDoc(window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName))).catch(() => null)
-                ]);
 
                 if (snap1 && snap1.exists() && snap1.data().lvl) maxLevel = Math.max(maxLevel, snap1.data().lvl);
                 if (snap2 && snap2.exists() && snap2.data().lvl) maxLevel = Math.max(maxLevel, snap2.data().lvl);
@@ -1224,6 +1258,8 @@
                 gameState.materieZellen = fusedMz;
                 gameState.chronosZellen = fusedChronos;
                 ensureAgentsInitialized();
+                basisGeladen = true; // ab hier darf gespeichert werden
+                ladeSperre('fertig');
                 // Reale, seit dem letzten Speichern vergangene Zeit sofort nachholen (auch wenn
                 // die Seite zwischenzeitlich Stunden geschlossen war). Ein ungewolltes Herumspringen
                 // der Ansicht beim bloßen Laden passiert dabei nicht mehr von selbst, weil das
@@ -1248,12 +1284,15 @@
                 updateUI(); renderGrid();
                 // Inventar erst NACH abgeschlossener Credits-Fusion nachladen (nicht mehr per
                 // festem 1s-Timer, der bei langsameren Verbindungen zu früh feuern konnte).
-                if (typeof window.loadInventoryFromCloud === 'function') window.loadInventoryFromCloud();
-            } catch (e) { console.error("Cloud-Ladefehler:", e); }
-        } else { setTimeout(loadGameState, 300); }
+                if (typeof window.loadInventoryFromCloud === 'function') window.loadInventoryFromCloud(baseSnap && baseSnap.exists() ? baseSnap.data().inventory : null);
+        } catch (e) {
+            console.error("Fehler beim Übernehmen der Basis:", e);
+            if (!basisGeladen) { await ladeSperre('fehler'); window.location.reload(); }
+        }
     }
 
     async function saveGameState() {
+        if (!basisGeladen) return; // sonst würde ein leerer Stand den echten überschreiben
         const localKey = 'flux_base_cache_' + currentAgentName.toLowerCase();
         localStorage.setItem(localKey, JSON.stringify(gameState));
 
@@ -2583,7 +2622,7 @@
 
     window.syncInventory = async function() {
         const ag = currentAgentName || ""; // zuverlässige Auth-Session statt evtl. fehlendem/veraltetem localStorage
-        if (!ag) return;
+        if (!ag || !basisGeladen) return;
         localStorage.setItem('flux_base_inventory_' + ag, JSON.stringify(inventory));
         const mainPKey = 'flux_agent_' + ag.toLowerCase();
         let d = {}; const mainP = localStorage.getItem(mainPKey);
@@ -2599,22 +2638,15 @@
         }
     };
 
-    window.loadInventoryFromCloud = async function() {
-        const ag = currentAgentName || ""; // zuverlässige Auth-Session statt evtl. fehlendem/veraltetem localStorage
-        if (!ag || !window.db || !window.getDoc) return;
-        try {
-            const bRef = window.doc(window.db, "Agent - Base", window.agentSlug(ag));
-            const bSnap = await window.getDoc(bRef);
-            if (bSnap.exists() && bSnap.data().inventory) {
-                let dInv = bSnap.data().inventory;
-                for (let k in dInv) inventory[k] = dInv[k];
-                
-                const titleEl = document.getElementById('room-title-detail');
-                if (titleEl && document.getElementById('interior-screen').style.display === 'flex') {
-                    if (typeof window.reloadFurniture === 'function') window.reloadFurniture(titleEl.innerText);
-                }
-            }
-        } catch(e) {}
+    // Übernimmt das Inventar aus dem Basis-Dokument, das loadGameState schon gelesen hat.
+    window.loadInventoryFromCloud = function(dInv) {
+        if (!dInv) return;
+        for (let k in dInv) inventory[k] = dInv[k];
+
+        const titleEl = document.getElementById('room-title-detail');
+        if (titleEl && document.getElementById('interior-screen').style.display === 'flex') {
+            if (typeof window.reloadFurniture === 'function') window.reloadFurniture(titleEl.innerText);
+        }
     }; // Ende window.loadInventoryFromCloud
     // Hinweis: wird jetzt direkt am Ende von loadGameState() aufgerufen (s.o.), nicht mehr per
     // festem setTimeout - das eliminiert den Wettlauf mit der Credits-Fusion.

@@ -692,8 +692,15 @@ window.startGlobalNotification = function() {
     // Es dient nur noch als reiner Komfort-Hinweis (z.B. Login-Feld vorausfüllen).
     window.lastKnownAgentHint = localStorage.getItem('flux_last_agent') || "";
 
+    // Name, dessen Fortschritt wirklich geladen wurde. Vorher wird NICHT gespeichert, sonst
+    // könnten nach einem Netzaussetzer Nullwerte die echten Credits und Level überschreiben.
+    let fortschrittVon = '';
+    let offeneXP = 0;
+    let neuLadenTimer = null;
+
     window.saveProgress = async function() {
         if (!window.agentName || window.agentName === "") return;
+        if (fortschrittVon !== window.agentName) return;
         
         const uploadIcon = document.getElementById('upload-indicator');
         if(uploadIcon) uploadIcon.style.display = 'block';
@@ -706,9 +713,11 @@ window.startGlobalNotification = function() {
         // Fortschritt gegenüber dem ältesten verfügbaren Snapshot verglichen.
         let activeDays = [];
         let dailyHistory = [];
+        let verlaufGelesen = false;
         try {
             if (window.db && window.getDoc) {
                 const existingSnap = await window.getDoc(window.doc(window.db, "agenten", window.agentSlug(window.agentName)));
+                verlaufGelesen = true;
                 if (existingSnap.exists()) {
                     const ex = existingSnap.data();
                     if (Array.isArray(ex.activeDays)) activeDays = ex.activeDays;
@@ -743,6 +752,9 @@ window.startGlobalNotification = function() {
             activeDays: activeDays
         };
         
+        // Ließ sich der Verlauf nicht lesen, bleibt er in der Cloud unangetastet.
+        if (!verlaufGelesen) { delete data.activeDays; delete data.dailyHistory; }
+
         localStorage.setItem('flux_agent_' + window.agentName.toLowerCase(), JSON.stringify(data));
         localStorage.setItem('flux_last_agent', window.agentName);
 
@@ -785,7 +797,15 @@ window.startGlobalNotification = function() {
                     else bgMusic.pause();
                 }
             }
-        } catch (e) { console.error("Cloud-Ladefehler:", e); }
+            fortschrittVon = window.agentName;
+            if (offeneXP) { const xp = offeneXP; offeneXP = 0; window.updateXP(xp); }
+        } catch (e) {
+            console.error("Cloud-Ladefehler:", e);
+            if (!neuLadenTimer) {
+                if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Keine Verbindung: Dein Fortschritt wird noch geladen. Bis dahin wird nichts gespeichert.');
+                neuLadenTimer = setTimeout(() => { neuLadenTimer = null; window.loadProgress(); }, 5000);
+            }
+        }
         window.updateUI();
     };
 
@@ -793,6 +813,8 @@ window.startGlobalNotification = function() {
     // Seite ist, die app.js nie lädt.
 
     window.updateXP = function(val) {
+        // Noch nicht geladen: merken und nach dem Laden gutschreiben.
+        if (window.agentName && fortschrittVon !== window.agentName) { offeneXP += val; return; }
         // Quanten-Labor-Bonus gilt nur für tatsächliche Belohnungen (val > 0), nicht für
         // XP-Abzüge/Strafen - sonst würden Strafen durch denselben Faktor verschlimmert.
         if (val > 0 && window.passiveRoomEffects && window.passiveRoomEffects.quantenLabor > 0) {
@@ -1550,6 +1572,7 @@ document.addEventListener('click', () => {
             window.agentName = nameInput;
             window.isAgentVerified = true;
             window.adminMerkerAktiv = false; // Admin-Rechte werden NIE beim Registrieren vergeben, sondern nur manuell in der Firestore-Konsole gesetzt.
+            await window.loadProgress(); // Startwerte des neuen Kontos vom Server holen
 
             if (typeof window.activateFullscreen === 'function') window.activateFullscreen();
             
