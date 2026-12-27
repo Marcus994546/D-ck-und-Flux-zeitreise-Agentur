@@ -201,11 +201,26 @@ service cloud.firestore {
     // die im App-Code verwendet werden (base-app.js: window.doc(window.db, "Agent - Base", ...)
     // bzw. "SLAs Agent"). NICHT verändern/Leerzeichen entfernen, sonst greifen die Regeln nicht
     // mehr auf die tatsächlich genutzten Sammlungen und alles fällt auf "allow ...: if false;" zurück.
+    // Schutz vor veralteten oder leeren Spielständen: Räume und Artefakte werden im Spiel nie
+    // weniger, also darf kein Speichern ihre Anzahl verringern. Gilt bewusst auch für die
+    // Spielleitung (sie spielt auf demselben Konto). Die Wiederherstellung und die
+    // Kontolöschung laufen über Cloud Functions und sind davon nicht betroffen.
+    function nichtWeniger(feld) {
+      return !(resource.data.get(feld, []) is list)
+        || (request.resource.data.get(feld, []) is list
+            && request.resource.data.get(feld, []).size() >= resource.data.get(feld, []).size());
+    }
+
     match /{coll}/{agentId} {
       allow read: if isSignedIn() && (coll == 'Agent - Base' || coll == 'SLAs Agent');
 
-      allow write: if (coll == 'Agent - Base' && (isOwner(agentId) || isAdminUser()))
-                   || (coll == 'SLAs Agent' && isOwner(agentId)
+      allow create: if coll == 'Agent - Base' && (isOwner(agentId) || isAdminUser());
+      allow update: if coll == 'Agent - Base' && (isOwner(agentId) || isAdminUser())
+                    && nichtWeniger('baseData') && nichtWeniger('collectedArtifacts');
+      // Sonst ließe sich der Schutz durch Löschen und Neuanlegen umgehen.
+      allow delete: if coll == 'Agent - Base' && isAdminUser();
+
+      allow write: if (coll == 'SLAs Agent' && isOwner(agentId)
                        && (!('lvl' in request.resource.data) ||
                            (request.resource.data.lvl is int && request.resource.data.lvl >= 1)));
     }

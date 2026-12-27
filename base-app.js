@@ -1158,8 +1158,11 @@
         const knopfStil = 'background:none; color:#0f8; border:1px solid #0f8; border-radius:4px; padding:12px 22px; font-family:inherit; cursor:pointer;';
         element('div', zustand === 'fehler'
             ? 'Keine Verbindung. Deine Basis konnte nicht geladen werden. Es wird nichts gespeichert, dein Stand bleibt erhalten.'
+            : zustand === 'abgelehnt'
+            ? 'Nicht gespeichert: Der Stand auf diesem Gerät ist veraltet. Dabei wären Räume oder Artefakte verloren gegangen. Auf dem Server ist alles unverändert.'
             : 'Basis wird geladen …', 'max-width:420px;');
-        const erneut = zustand === 'fehler' ? element('button', 'ERNEUT VERSUCHEN', knopfStil) : null;
+        const erneut = zustand === 'fehler' ? element('button', 'ERNEUT VERSUCHEN', knopfStil)
+            : zustand === 'abgelehnt' ? element('button', 'BASIS NEU LADEN', knopfStil) : null;
         element('button', 'ZURÜCK ZUM TERMINAL', knopfStil + ' color:#888; border-color:#555;').onclick = () => { window.location.href = 'index.html'; };
         return new Promise(weiter => { if (erneut) erneut.onclick = () => weiter(); else weiter(); });
     }
@@ -1320,11 +1323,9 @@
         // (fusioniert, s.o.). "Agent - Base" speichert nur noch die Raum-/Grid-Daten (keine
         // Währungen mehr).
         if (window.db && window.setDoc) {
+            // Zuerst die Basis: Lehnt die Datenbank sie ab, wird auch sonst nichts überschrieben.
+            let basisGespeichert = false;
             try {
-                await window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
-                    credits: gameState.credits, materiezellen: gameState.materieZellen, chronoszellen: gameState.chronosZellen
-                }, { merge: true });
-
                 const baseRef = window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName));
                 await window.setDoc(baseRef, {
                     baseData: gameState.baseData,
@@ -1340,7 +1341,19 @@
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
-            } catch (e) { console.error("Cloud-Speicherfehler:", e); }
+                basisGespeichert = true;
+
+                await window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
+                    credits: gameState.credits, materiezellen: gameState.materieZellen, chronoszellen: gameState.chronosZellen
+                }, { merge: true });
+            } catch (e) {
+                console.error("Cloud-Speicherfehler:", e);
+                if (!basisGespeichert && e && e.code === 'permission-denied') {
+                    basisGeladen = false; // nichts mehr speichern, bis neu geladen wurde
+                    localStorage.removeItem(localKey);
+                    ladeSperre('abgelehnt').then(() => window.location.reload());
+                }
+            }
         }
     }
 
