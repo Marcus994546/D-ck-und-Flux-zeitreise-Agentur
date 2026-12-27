@@ -2090,7 +2090,7 @@
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level.',
         'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
         'PARADOXON-FILTER': 'Ein instabiler Quanten-Warp-Versuch, der in nur 5 Minuten direkt ein Artefakt ins Archiv holen kann - vorausgesetzt, es liegt gerade ein aktiver Horizont-Auftrag vor (der beim Start sofort verbraucht wird, unabhängig vom Ausgang). Die Erfolgschance ist an das Raum-Level gekoppelt: 30% auf Level 1, steigend bis 75% auf Level 10. Chronos-Zellen gibt es über diesen Weg nie.',
-        'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Ohne Projektor gibt es den Start-Button neben dem Raum in der Basis-Übersicht.<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
+        'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Er muss dafür im Raum ausgebaut sein (1300 Credits).<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
         'AGENTEN-QUARTIERE': 'Die Schlafkammer, durch die jeder reguläre Raumwechsel eines Agenten zwingend läuft. Die Wartezeit hier beträgt auf Level 1 eine volle Stunde und sinkt mit jedem weiteren Level um 3 Minuten (Untergrenze 15 Minuten), zusätzlich zur normalen Agenten-Level-Beschleunigung.',
         'DEKONTAMINATIONS-SCHLEUSE': 'Pflichtstation im Zeitreise-Kreislauf nach der Rückkehr aus der Forge. Reinigt den Agenten von temporaler Kontamination. Die Grunddauer von 60 Minuten sinkt mit dem Raum-Level um 2 Minuten pro Stufe.',
@@ -2472,10 +2472,10 @@
             return '⚠ Agent wartet 20 Minuten · 50% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
         }
         if (isForgeRoom(roomType)) {
-            // Ersatz-Button nur, solange der Holo-Projektor (sonst im Raum anklickbar) fehlt.
+            // Gestartet wird nur am Holo-Projektor - ohne ihn keine Zeitreise.
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Agent wartet ohne Zeitlimit · 8h-Zeitreise → Dekontamination (1h) → Archiv (30min)' +
                 (hatHoloProjektor() ? ' <span style="opacity:0.7;">(Holo-Projektor im Raum anklicken)</span>'
-                    : ' <button onclick="event.stopPropagation(); window.aktiviereForge();" style="margin-left:6px; padding:1px 8px; font-size:0.85em; background:#c060ff; color:#000; border:1px solid #c060ff; border-radius:3px; cursor:pointer; font-family:inherit;">⏳ ZEITREISE STARTEN</button>');
+                    : ' <span style="color:#ffcc00;">(Zum Starten fehlt der Holo-Projektor)</span>');
         }
         if (roomType === 'DEKONTAMINATIONS-SCHLEUSE') {
             return 'Zwischenstation im Zeitreise-Kreislauf · Agent verbleibt hier genau 1h zur temporalen Reinigung';
@@ -4790,7 +4790,7 @@ function spawnForgeLightning(svgEl) {
 
 function hatHoloProjektor() { return typeof inventory !== 'undefined' && (parseInt(inventory.holo_projektor) || 0) > 0; }
 
-// Holo-Projektor (bzw. Ersatz-Button): Terminal für den wartenden Agenten öffnen.
+// Holo-Projektor angetippt: Terminal für den wartenden Agenten öffnen.
 window.aktiviereForge = function() {
     const readyAgent = gameState.agents.find(a => isForgeRoom(a.location) && a.state === 'forge_ready');
     if (readyAgent) { window.openForgeTerminal(readyAgent.id); return; }
@@ -4809,7 +4809,7 @@ function renderForgeStatus() {
     if (readyAgent) {
         box.innerHTML = 'Agent (Lvl ' + readyAgent.level + ') wartet bereit.<br><span style="color:#c060ff;">' +
             (hatHoloProjektor() ? 'Tippe im Raum auf den Holo-Projektor, um die Zeitreise zu starten.'
-                : 'Start über den Button neben der Forge in der Basis-Übersicht.') + '</span>';
+                : 'Zum Starten fehlt der Holo-Projektor. Du kannst ihn hier im Ausbau kaufen.') + '</span>';
     } else {
         const busyAgent = gameState.agents.find(a => a.state === 'journey_mission' && isForgeRoom(a.location));
         const returnAgent = gameState.agents.find(a => a.state === 'journey_forge_return');
