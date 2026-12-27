@@ -91,6 +91,8 @@
   .map-tiles-dark {
     filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(1.05) saturate(0.85);
   }
+  .spieler-punkt { box-sizing: border-box; border: 2px solid #00ffcc; background: rgba(0,255,204,0.6); border-radius: 50%; }
+  .spieler-punkt.admin { border-color: #ff8800; background: rgba(255,136,0,0.6); }
   .leaflet-popup-content-wrapper { background: #0b0e14; color: var(--neon); border: 1px solid var(--neon); }
   .leaflet-popup-tip { background: #0b0e14; }
 
@@ -112,7 +114,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227u</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227z</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -826,6 +828,8 @@
       attribution: '&copy; OpenStreetMap-Mitwirkende',
       className: 'map-tiles-dark'
     }).addTo(leafletMap);
+    // Ob sich Punkte überdecken, hängt vom Zoom ab: danach neu anordnen.
+    leafletMap.on('zoomend', plotMap);
   }
 
   let mapMarkers = [];
@@ -834,18 +838,46 @@
     mapMarkers.forEach(m => leafletMap.removeLayer(m));
     mapMarkers = [];
 
-    agentsCache.forEach(a => {
-      if (typeof a.lat === 'number' && typeof a.lon === 'number' && (a.lat !== 0 || a.lon !== 0)) {
-        const marker = L.circleMarker([a.lat, a.lon], {
-          radius: 7, color: a.isAdmin ? '#ff8800' : '#00ffcc',
-          fillColor: a.isAdmin ? '#ff8800' : '#00ffcc', fillOpacity: 0.6, weight: 2
-        }).addTo(leafletMap);
+    // Spieler, deren Punkte sich überdecken würden (gleicher Standort oder beim Herauszoomen
+    // sehr nah beieinander), stehen nebeneinander - höchstens 6 pro Reihe.
+    const zoom = leafletMap.getZoom();
+    const gruppen = agentsCache
+      .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number' && (a.lat !== 0 || a.lon !== 0))
+      .map(a => ({ pixel: leafletMap.project([a.lat, a.lon], zoom), ort: [a.lat, a.lon], agenten: [a] }));
+
+    // Zusammenlegen, solange sich die Flächen zweier Gruppen noch überlappen.
+    const halb = g => ({ x: Math.min(g.agenten.length, 6) * 8.5, y: Math.ceil(g.agenten.length / 6) * 8.5 });
+    const ueberlappt = (a, b) => Math.abs(a.pixel.x - b.pixel.x) < halb(a).x + halb(b).x &&
+                                 Math.abs(a.pixel.y - b.pixel.y) < halb(a).y + halb(b).y;
+    for (let gemischt = true; gemischt;) {
+      gemischt = false;
+      for (let i = 0; i < gruppen.length; i++) {
+        for (let j = gruppen.length - 1; j > i; j--) {
+          if (!ueberlappt(gruppen[i], gruppen[j])) continue;
+          // Die größere Gruppe bestimmt, wo die Reihe steht.
+          const [gross, klein] = gruppen[j].agenten.length > gruppen[i].agenten.length ? [gruppen[j], gruppen[i]] : [gruppen[i], gruppen[j]];
+          gruppen[i] = { pixel: gross.pixel, ort: gross.ort, agenten: gross.agenten.concat(klein.agenten) };
+          gruppen.splice(j, 1);
+          gemischt = true;
+        }
+      }
+    }
+
+    gruppen.forEach(({ ort, agenten }) => {
+      const spalten = Math.min(agenten.length, 6), reihen = Math.ceil(agenten.length / 6);
+      agenten.forEach((a, i) => {
+        const dx = (i % 6 - (spalten - 1) / 2) * 17;
+        const dy = (Math.floor(i / 6) - (reihen - 1) / 2) * 17;
+        const marker = L.marker(ort, { icon: L.divIcon({
+          className: 'spieler-punkt' + (a.isAdmin ? ' admin' : ''),
+          iconSize: [16, 16], iconAnchor: [8 - dx, 8 - dy], popupAnchor: [dx, dy - 8]
+        }) }).addTo(leafletMap);
         marker.bindPopup(
           `<b>${escapeHtml(a.id)}</b><br>${escapeHtml(a.agentOrigin || 'Unbekannt')}<br>` +
           `<span style="opacity:.7;font-size:.85em;">Letzter Login: ${escapeHtml(a.lastSeen || '—')}</span>`
         );
         mapMarkers.push(marker);
-      }
+      });
     });
   }
 </script>
