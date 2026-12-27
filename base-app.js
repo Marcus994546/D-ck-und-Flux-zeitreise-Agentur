@@ -62,7 +62,7 @@
     };
 
     // --- GAME STATE & RÄUME ---
-    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, deadAgents: [], pendingDrop: null, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, deadAgents: [], pendingDrop: null, zeitriss: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
     // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
     let basisGeladen = false;
 
@@ -128,7 +128,6 @@
     function scaledKybernetikMeters(lvl) { return 2 + Math.floor((lvl - 1) / 2); }
     function scaledScannerMinutes(lvl) { return Math.max(60, 1440 - (lvl - 1) * 30); }
     function scaledDekontamMinutes(lvl) { return Math.max(5, 60 - (lvl - 1) * 2); }
-    function scaledAnomaliePct(lvl) { return 5 + (lvl - 1) * 1.5; }
     function scaledKryoDepotBonus(lvl) { return 3 + Math.floor((lvl - 1) / 2); }
     function scaledHorizonMinutes(lvl) { return Math.max(5, 30 - (lvl - 1) * 1); }
     function scaledKiKernmatrixMinutes(lvl) { return Math.max(30, 480 - (lvl - 1) * 6); }
@@ -365,7 +364,7 @@
     const PASSIVE_ROOMS = {
         'THERMO-KOPPLER':          { text: 'Erzeugt automatisch 1 Credit alle 2 Stunden' },
         'TRANSFORMATOREN-STATION': { text: 'Tauschfunktion: Credits gegen Materiezelle' },
-        'ANOMALIE-DETEKTOR':       { text: 'Verlangsamt den Kohärenz-Abfall bei Warnung/Instabil um 5%' },
+        'ANOMALIE-DETEKTOR':       { text: 'Größere Funde aus Zeitrissen' },
         'QUANTEN-LABOR':           { text: '+2% Bonus auf alle XP-Belohnungen' },
         'KYBERNETIK-STATION':      { text: '+2 m GPS-Ankunftsradius, dauerhaft' },
         'RESONANZ-KAMMER':         { text: '5% Chance auf doppelten Missions-Loot' },
@@ -1144,7 +1143,7 @@
         { n: 'MATERIE-DEKOMPRESSOR', d: 'Zerlegt Fundstücke in Rohstoffe.' }, { n: 'TEMPORAL TIME FORGE', d: 'Schickt Agenten auf Zeitreise - Start am Holo-Projektor.' },
         { n: 'RESONANZ-KAMMER', d: 'Testet übernatürliche Fähigkeiten.' }, { n: 'KYBERNETIK-STATION', d: 'Einbau von Verstärkern.' },
         { n: 'SCANNER-PHALANX', d: 'Überwacht das Gelände.' }, { n: 'DEKONTAMINATIONS-SCHLEUSE', d: 'Reinigt von Strahlung.' },
-        { n: 'ANOMALIE-DETEKTOR', d: 'Warnt vor Zeitrissen.' }, { n: 'KRYO-DEPOT', d: 'Lagert seltene Proben.' },
+        { n: 'ANOMALIE-DETEKTOR', d: 'Größere Funde aus Zeitrissen.' }, { n: 'KRYO-DEPOT', d: 'Lagert seltene Proben.' },
         { n: 'FUNK-RELAIS "HORIZONT"', d: 'Erhöht die Funk-Reichweite.' }, { n: 'KI-KERNMATRIX', d: 'Zentraler künstlicher Verstand.' },
         { n: 'SUBRAUM-NEXUS', d: 'VIP-Schnittstelle - Direktkanal zur Administration.' }
     ];
@@ -1269,6 +1268,7 @@
                     if (data.overdriveEndTs !== undefined) gameState.overdriveEndTs = data.overdriveEndTs;
                     if (data.pendingRewards) gameState.pendingRewards = data.pendingRewards;
                     if (Array.isArray(data.archivMeilensteineGezeigt)) gameState.archivMeilensteineGezeigt = data.archivMeilensteineGezeigt;
+                    if (data.zeitriss) gameState.zeitriss = data.zeitriss;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1351,6 +1351,7 @@
                     overdrivePct: gameState.overdrivePct,
                     overdriveEndTs: gameState.overdriveEndTs,
                     pendingRewards: gameState.pendingRewards,
+                    zeitriss: gameState.zeitriss || {},
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
@@ -2100,7 +2101,7 @@
         'THERMO-KOPPLER': 'Nutzt die Erdwärme der Ödnis und produziert vollkommen automatisch, ganz ohne zugewiesenen Agenten, alle 2 Stunden Credits. Die Ausbeute pro Tick steigt um 4 Credits pro Level.',
         'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat: Credits gegen Materiezellen, jederzeit nutzbar. Die Kosten pro Materiezelle sinken mit dem Raum-Level um 200 Credits pro Stufe.',
         'RENAISSANCE-GENERATOR': 'Verkauft Chronos-Zellen gegen Credits - ein reiner Verkaufsautomat, hier lassen sich keine Chronos-Zellen kaufen. Der Auszahlungsbetrag pro verkaufter Chronos-Zelle steigt mit dem Raum-Level um 500 Credits pro Stufe.',
-        'ANOMALIE-DETEKTOR': 'Verlangsamt automatisch den Kohärenz-Abfall während WARNUNG- und INSTABIL-Phasen im Hauptterminal. Die Verlangsamung wächst mit dem Raum-Level von 5% auf 1,5%-Schritten weiter.',
+        'ANOMALIE-DETEKTOR': 'Der Detektor macht aus kleinen Zeitrissen große Funde.<br><br>Zeitrisse tauchen ab und zu in deiner Basis auf, auch ohne diesen Raum - dann bringen sie nur 10 bis 100 Credits. Tippe einen Riss an, bevor er sich nach 2 Minuten schließt.<br><br><b style="color:#c060ff;">Mit dem Detektor:</b> 100 bis 1000 Credits, pro Raum-Level 100 mehr. Ab Level 5 gibt es die Chance auf eine Materiezelle (5%, je Level 1% mehr), ab Level 10 zusätzlich 5% auf eine Chronos-Zelle.<br><br>Mit dem Holo-Zeitriss-Scanner öffnest du einmal am Tag selbst einen Riss: im Raum antippen. Ab 0 Uhr geht es wieder.',
         'QUANTEN-LABOR': 'Gibt einen passiven Bonus auf JEDE positive XP-Belohnung im Hauptterminal (nicht auf Abzüge/Strafen). Der Bonus wächst mit dem Raum-Level von 2% um jeweils 1 Prozentpunkt weiter.',
         'KYBERNETIK-STATION': 'Vergrößert den GPS-Ankunftsradius bei Missionen im Hauptterminal, was das Erreichen eines Zielpunkts erleichtert. Der Bonus wächst alle zwei Level um einen weiteren Meter.',
         'RESONANZ-KAMMER': 'Gibt bei jedem abgeschlossenen Mission-Loot im Hauptterminal eine Zufallschance auf komplett verdoppelte Belohnung (Credits, Materiezellen und XP gleichermaßen). Die Chance wächst mit dem Raum-Level von 5% um jeweils 1 Prozentpunkt weiter.',
@@ -2118,7 +2119,7 @@
         if (!titleEl || !bodyEl) return;
         titleEl.innerText = '[ ' + roomDisplayName(roomType) + (roomType !== 'ZENTRALE' ? ' · LVL ' + level : '') + ' ]';
         const category = roomEffectCategory(roomType);
-        const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[category] || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
+        const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[roomType === 'ANOMALIE-DETEKTOR' ? '' : category] || (roomType === 'ANOMALIE-DETEKTOR' && 'Interaktiver Raum') || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
         const detail = ROOM_DETAILED_INFO[roomDisplayName(roomType)] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
         bodyEl.innerHTML =
             '<div style="margin-bottom:8px;"><b style="color:#0ff;">Kategorie:</b> ' + categoryLabel + '</div>' +
@@ -2203,7 +2204,9 @@
         } else if (roomType === 'SERVER-HUB') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledServerHubPct(level), scaledServerHubPct(nextLevel), '% Abfangchance');
         } else if (roomType === 'ANOMALIE-DETEKTOR') {
-            productionHtml = roomLevelCompareHtml(level, nextLevel, scaledAnomaliePct(level), scaledAnomaliePct(nextLevel), '% langsamerer Kohärenz-Abfall', 1);
+            productionHtml = level === nextLevel
+                ? '<div style="color:#0f8;">Zeitrisse (Maximallevel)</div><div>' + rissText(level) + '</div>'
+                : '<div style="color:#aaa;">Zeitrisse jetzt: ' + rissText(level) + '</div><div style="color:#0f8;">Level ' + nextLevel + ': ' + rissText(nextLevel) + '</div>';
         } else if (roomType === 'QUANTEN-LABOR') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledQuantenLaborBonusPct(level), scaledQuantenLaborBonusPct(nextLevel), '% Bonus auf alle XP');
         } else if (roomType === 'KYBERNETIK-STATION') {
@@ -2344,6 +2347,7 @@
         playBeepBase(900, 0.05);
         document.getElementById('view-ausbaumenu').style.display = 'none';
         document.getElementById('view-aktive-basis').style.display = 'flex';
+        const titel = document.getElementById('main-title'); if (titel) titel.innerText = 'AKTIVE BASIS'; // sonst bliebe "RAUM-ANSICHT" stehen
         updateUI();
         renderBunkerView();
     };
@@ -2517,6 +2521,12 @@
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · ' + PASSIVE_ROOMS[roomType].text +
                 (hatCluster ? ' <span style="opacity:0.7;">(Cluster im Raum anklicken)</span>'
                     : ' <button onclick="event.stopPropagation(); window.openRenaissancePopup();" style="margin-left:6px; padding:1px 8px; font-size:0.85em; background:#4dd0ff; color:#000; border:1px solid #4dd0ff; border-radius:3px; cursor:pointer; font-family:inherit;">⇄ TAUSCHEN</button>');
+        }
+        if (roomType === 'ANOMALIE-DETEKTOR') {
+            const hatScanner = typeof inventory !== 'undefined' && (parseInt(inventory.risz_scanner) || 0) > 0;
+            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Zeitrisse bringen ' + rissText(roomLevelOf(roomType)) +
+                (hatScanner ? ' <span style="opacity:0.7;">(Scanner im Raum anklicken: 1× täglich ein Riss)</span>'
+                    : ' <span style="color:#ffcc00;">(Für den täglichen Riss fehlt der Zeitriss-Scanner)</span>');
         }
         if (PASSIVE_ROOMS[roomType]) {
             return PASSIVE_ROOMS[roomType].text;
@@ -5250,7 +5260,7 @@ window.spawnFurniture = (type, count) => {
 const menuAnomalie = `
 <div id="menu-anomalie-detektor" style="display:none; flex-direction:column; gap:15px;">
     <div class="upgrade-card"><b>[ TEMPORAL-WARNLEUCHTE ]</b><p style="font-size:0.7em; color:#aaa;">Rotierendes violettes Warnlicht bei Riss-Detektion.</p><button id="btn-buy-lampe-anomalie" onclick="window.buyFurniture('lampe_anomalie', 140)" class="btn-upgrade-exec">KAUFEN (140 C)</button></div>
-    <div class="upgrade-card"><b>[ HOLO-ZEITRISS-SCANNER ]</b><p style="font-size:0.7em; color:#aaa;">Rotierende Radarschale mit Hologramm-Sweep.</p><button id="btn-buy-risz-scanner" onclick="window.buyFurniture('risz_scanner', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
+    <div class="upgrade-card"><b>[ HOLO-ZEITRISS-SCANNER ]</b><p style="font-size:0.7em; color:#aaa;">Rotierende Radarschale mit Hologramm-Sweep. Antippen öffnet einmal am Tag einen Zeitriss.</p><button id="btn-buy-risz-scanner" onclick="window.buyFurniture('risz_scanner', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
     <div class="upgrade-card"><b>[ CHRONON-RESONANZKRISTALL ]</b><p style="font-size:0.7em; color:#aaa;">Schwebender Kristall mit umlaufenden Chronon-Partikeln.</p><button id="btn-buy-chronon-kristall" onclick="window.buyFurniture('chronon_kristall', 3000)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (3000 C + 40 MZ)</button></div>
     <div class="upgrade-card"><b>[ TACHYONEN-RESONATOR ]</b><p style="font-size:0.7em; color:#aaa;">Lokalisiert Zeitverzerrungen - pulsierende Antennenspitze mit Funkenschlag.</p><button id="btn-buy-tachyonen-resonator" onclick="window.buyFurniture('tachyonen_resonator', 1400)" class="btn-upgrade-exec">KAUFEN (1400 C)</button></div>
     <div class="upgrade-card"><b>[ GRAVITATIONS-KOMPASS ]</b><p style="font-size:0.7em; color:#aaa;">Zeigt Anomalien im Schwerefeld an - eine Nadel dreht sich unruhig auf einer Bodenplatte.</p><button id="btn-buy-gravitations-kompass" onclick="window.buyFurniture('gravitations_kompass', 1100)" class="btn-upgrade-exec">KAUFEN (1100 C)</button></div>
@@ -5318,6 +5328,11 @@ window.spawnFurniture = (type, count) => {
         item.innerHTML = '<div class="la-mount"></div><div class="la-beacon"></div><div class="la-sweep"></div>';
     } else if (type === 'risz_scanner') {
         item.classList.add('item-risz-scanner');
+        if (!window._roomAreaTargetId || window._roomAreaTargetId === 'room-area') {
+            item.style.cursor = 'pointer';
+            item.title = 'Zeitriss öffnen';
+            item.onclick = (ev) => { ev.stopPropagation(); playBeepBase(1200, 0.05); window.beschwoereZeitriss(); };
+        }
         item.innerHTML = '<div class="rs-dish"><div class="rs-sweep-line"></div><div class="rs-blip"></div></div><div class="rs-stand"></div>';
     } else if (type === 'chronon_kristall') {
         item.classList.add('item-chronon-kristall');
@@ -6329,7 +6344,7 @@ function sammleBoosts() {
     raum('RESONANZ-KAMMER', l => scaledResonanzPct(l) + '% Chance auf doppelten Missions-Loot');
     raum('KYBERNETIK-STATION', l => '+' + scaledKybernetikMeters(l) + ' m GPS-Ankunftsradius');
     raum('SERVER-HUB', l => scaledServerHubPct(l) + '% Chance, eine Warnung sofort abzufangen');
-    raum('ANOMALIE-DETEKTOR', l => 'Kohärenz fällt bei Warnung/Instabil ' + boostZahl(scaledAnomaliePct(l)) + '% langsamer');
+    raum('ANOMALIE-DETEKTOR', l => 'Zeitrisse bringen ' + rissText(l));
     raum('TECHNIK-DECK', l => scaledTechnikDeckDiscountPct(l) + '% Rabatt auf Materiezellen beim Raumbau');
     raum('KRYO-DEPOT', l => '+' + scaledKryoDepotBonus(l) + ' Agenten-Plätze');
     raum('THERMO-KOPPLER', l => scaledThermoCredits(l) + ' Credits alle 2 Stunden');
@@ -6376,3 +6391,137 @@ window.closeBoostUebersicht = function() {
     clearInterval(boostUhr);
     document.getElementById('boost-overlay').style.display = 'none';
 };
+
+/* ==== next block ==== */
+
+
+// === ZEITRISSE ===
+// Ab und zu reißt in einem Raum ein Zeitriss auf - auch ohne Anomalie-Detektor. Mit dem Raum
+// fällt deutlich mehr heraus, und der Holo-Zeitriss-Scanner öffnet einmal am Tag selbst einen.
+const RISS_OFFEN_MS = 2 * 60000;                   // so lange bleibt ein zufälliger Riss offen
+const RISS_ERSTER_MS = [60000, 4 * 60000];         // erster Riss überhaupt
+const RISS_ABSTAND_MS = [3600000, 3 * 3600000];    // danach alle 1 bis 3 Stunden
+let zufallsRiss = null;   // { raum, bisTs }; gespeichert wird nur, ab wann der nächste fällig ist
+let offenerRaum = null;   // Raum, der gerade in der Detailansicht offen ist
+
+function rissWerte(lvl) { // lvl 0 = kein Anomalie-Detektor gebaut
+    return {
+        von: lvl ? 100 * lvl : 10,
+        bis: lvl ? 1000 + 100 * (lvl - 1) : 100,
+        mzPct: lvl >= 5 ? lvl : 0,   // 5% auf Level 5, +1% je Level
+        czPct: lvl >= 10 ? 5 : 0
+    };
+}
+function rissText(lvl) {
+    const w = rissWerte(lvl);
+    return w.von + '–' + w.bis + ' Credits' + (w.mzPct ? ', ' + w.mzPct + '% Materiezelle' : '') + (w.czPct ? ', ' + w.czPct + '% Chronos-Zelle' : '');
+}
+function rissZufall([von, bis]) { return von + Math.floor(Math.random() * (bis - von + 1)); }
+function rissHeute() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); }
+function rissStand() { return gameState.zeitriss || (gameState.zeitriss = {}); }
+
+function baueRiss(art) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'zeitriss zeitriss-' + art;
+    el.title = 'Zeitriss schließen';
+    el.innerHTML = '<svg viewBox="0 0 40 60"><path d="M24 1 L17 17 L22 22 L13 35 L18 38 L14 59 L27 36 L22 32 L30 19 L24 15 Z"/></svg>';
+    el.onclick = (ev) => { ev.stopPropagation(); schliesseZeitriss(art); };
+    return el;
+}
+
+// Zeigt offene Risse in der Basis-Übersicht und, falls offen, im Raum selbst.
+function renderRisse() {
+    const risse = [];
+    if (zufallsRiss) risse.push({ art: 'zufall', raum: zufallsRiss.raum });
+    if (rissStand().beschworen) risse.push({ art: 'beschworen', raum: 'ANOMALIE-DETEKTOR' });
+
+    const vorhanden = new Map(Array.from(document.querySelectorAll('.zeitriss'), el => [el.dataset.ort, el]));
+    const gewollt = new Set();
+    risse.forEach(riss => {
+        const ziele = [];
+        const idx = bunkerFloorIndexForType(riss.raum);
+        const vorschau = document.getElementById('bunker-room-' + idx);
+        if (vorschau) ziele.push(['basis', vorschau.parentElement]);
+        if (offenerRaum === riss.raum) ziele.push(['raum', document.getElementById('room-area')]);
+        ziele.forEach(([ort, ziel]) => {
+            const schluessel = riss.art + '-' + ort;
+            let el = vorhanden.get(schluessel);
+            if (!el || el.parentElement !== ziel) {
+                if (el) el.remove();
+                el = baueRiss(riss.art);
+                el.dataset.ort = schluessel;
+                ziel.appendChild(el);
+            }
+            gewollt.add(schluessel);
+        });
+    });
+    vorhanden.forEach((el, schluessel) => { if (!gewollt.has(schluessel)) el.remove(); });
+}
+
+function schliesseZeitriss(art) {
+    const stand = rissStand();
+    if (art === 'zufall') {
+        if (!zufallsRiss) return;
+        zufallsRiss = null;
+        stand.naechsterTs = Date.now() + rissZufall(RISS_ABSTAND_MS);
+    } else {
+        if (!stand.beschworen) return;
+        stand.beschworen = false;
+    }
+    const detektor = gameState.baseData.find(r => r.type === 'ANOMALIE-DETEKTOR');
+    const w = rissWerte(detektor ? (detektor.lvl || 1) : 0);
+    const credits = rissZufall([w.von, w.bis]);
+    const mz = Math.random() * 100 < w.mzPct ? 1 : 0;
+    const cz = Math.random() * 100 < w.czPct ? 1 : 0;
+    gameState.credits += credits;
+    gameState.materieZellen += mz;
+    gameState.chronosZellen += cz;
+    updateUI();
+    saveGameState();
+    renderRisse();
+    playBeepBase(1600, 0.1);
+    const teile = ['+' + credits + ' Credits'];
+    if (mz) teile.push('+1 Materiezelle');
+    if (cz) teile.push('+1 Chronos-Zelle');
+    showInfoToast('Zeitriss geschlossen: ' + teile.join(', '));
+    if (typeof window.logEreignis === 'function') window.logEreignis('Zeitriss geschlossen: ' + teile.join(', ') + '.');
+}
+
+window.beschwoereZeitriss = function() {
+    if (!basisGeladen) return;
+    const stand = rissStand();
+    if (stand.beschworen) { showInfoToast('Dein Zeitriss ist schon offen - tippe ihn an.'); return; }
+    if (stand.tag === rissHeute()) { showInfoToast('Heute hat der Scanner schon einen Riss geöffnet. Ab 0 Uhr wieder.'); return; }
+    stand.tag = rissHeute();
+    stand.beschworen = true;
+    saveGameState();
+    renderRisse();
+    showInfoToast('Der Scanner reißt einen Zeitriss auf - tippe ihn an!');
+};
+
+function rissTick() {
+    if (!basisGeladen) return;
+    const stand = rissStand(), jetzt = Date.now();
+    if (!stand.naechsterTs) { stand.naechsterTs = jetzt + rissZufall(RISS_ERSTER_MS); saveGameState(); }
+    if (zufallsRiss && jetzt >= zufallsRiss.bisTs) { // nicht rechtzeitig angetippt
+        zufallsRiss = null;
+        stand.naechsterTs = jetzt + rissZufall(RISS_ABSTAND_MS);
+        saveGameState();
+    }
+    const basisSichtbar = bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none';
+    const raumSichtbar = offenerRaum && document.getElementById('interior-screen').style.display !== 'none';
+    // Ein fälliger Riss wartet, bis du wirklich in der Basis bist.
+    if (!zufallsRiss && jetzt >= stand.naechsterTs && document.visibilityState === 'visible' && (basisSichtbar || raumSichtbar)) {
+        const raum = gameState.baseData[Math.floor(Math.random() * gameState.baseData.length)].type;
+        zufallsRiss = { raum, bisTs: jetzt + RISS_OFFEN_MS };
+        showInfoToast('⚡ Ein Zeitriss ist aufgerissen: ' + roomDisplayName(raum));
+    }
+    renderRisse();
+}
+setInterval(rissTick, 1000);
+
+const rissOpenRoom = window.openRoom;
+window.openRoom = (type) => { rissOpenRoom(type); offenerRaum = type; renderRisse(); };
+const rissCloseRoom = window.closeRoom;
+window.closeRoom = () => { offenerRaum = null; rissCloseRoom(); renderRisse(); };

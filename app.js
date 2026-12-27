@@ -44,7 +44,6 @@
     // auswirken (Kohärenz, XP-Bonus, GPS-Ankunftsradius, Loot-Chance, Server-Hub-Abfangen), jetzt
     // jeweils mit dem Raum-Level skaliert statt einem festen Wert.
     window.passiveRoomEffects = {
-        anomalieDetektor: 0,
         quantenLabor: 0,
         kybernetikStation: 0,
         resonanzKammer: 0,
@@ -60,7 +59,6 @@
             if (!Array.isArray(rooms)) return;
             const levelOf = (name) => { const r = rooms.find(r => r.type === name); return r ? (r.lvl || 1) : 0; };
             window.passiveRoomEffects = {
-                anomalieDetektor: levelOf('ANOMALIE-DETEKTOR'),
                 quantenLabor: levelOf('QUANTEN-LABOR'),
                 kybernetikStation: levelOf('KYBERNETIK-STATION'),
                 resonanzKammer: levelOf('RESONANZ-KAMMER'),
@@ -71,7 +69,6 @@
 
     // --- Level-Formeln für die passiven Raum-Effekte im Hauptterminal (müssen exakt zu den
     // gleichnamigen Formeln in base-app.js passen) ---
-    function scaledAnomaliePct(lvl) { return 5 + (lvl - 1) * 1.5; }
     function scaledQuantenLaborBonusPct(lvl) { return 2 + (lvl - 1) * 1; }
     function scaledKybernetikMeters(lvl) { return 2 + Math.floor((lvl - 1) / 2); }
     function scaledResonanzPct(lvl) { return 5 + (lvl - 1) * 1; }
@@ -160,11 +157,7 @@
                 currentCoherence = parseFloat(currentCoherence.toFixed(1));
                 if (display) display.innerText = currentCoherence.toFixed(1) + "%";
             } else if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
-                let drop = 0.5 + Math.random() * 1.0;
-                if (window.passiveRoomEffects && window.passiveRoomEffects.anomalieDetektor > 0) {
-                    const pct = scaledAnomaliePct(window.passiveRoomEffects.anomalieDetektor);
-                    drop *= (1 - pct / 100);
-                }
+                const drop = 0.5 + Math.random() * 1.0;
                 currentCoherence = Math.max(0, currentCoherence - drop);
                 currentCoherence = parseFloat(currentCoherence.toFixed(1));
                 if (display) display.innerText = currentCoherence.toFixed(1) + "%";

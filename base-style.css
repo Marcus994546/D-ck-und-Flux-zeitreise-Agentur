@@ -1685,3 +1685,17 @@
 body.vip-post .room-slot.vip-raum,
 body.vip-post [id^="bunker-room-"]:has(.item-sn-holoprojektor) { outline: 3px solid transparent; animation: vip-blink-raum 0.9s infinite !important; }
 body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !important; }
+
+/* === ZEITRISSE (siehe base-app.js) === */
+.bunker-room-preview-wrap { position: relative; }
+.zeitriss {
+    position: absolute; left: 50%; top: 42%; width: 48px; height: 68px; margin: -34px 0 0 -24px; padding: 0; border: 0;
+    background: radial-gradient(ellipse, rgba(170,80,255,0.6), transparent 70%); cursor: pointer; z-index: 60;
+    animation: zeitriss-puls 0.7s ease-in-out infinite alternate;
+}
+.zeitriss svg { width: 100%; height: 100%; overflow: visible; }
+.zeitriss path { fill: #fff; stroke: #b060ff; stroke-width: 2; filter: drop-shadow(0 0 5px #b060ff) drop-shadow(0 0 10px #0ff); }
+.zeitriss-beschworen { left: 74%; }
+@keyframes zeitriss-puls { from { transform: scale(0.85) rotate(-5deg); opacity: 0.8; } to { transform: scale(1.12) rotate(5deg); opacity: 1; } }
+/* Der Chronon-Kristall steht vor dem Zeitriss-Scanner: Tipps sollen den Scanner erreichen. */
+.item-chronon-kristall, .item-chronon-kristall * { pointer-events: none; }
