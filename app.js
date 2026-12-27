@@ -2333,7 +2333,7 @@ window.f_showDescription = function(withVoice) {
 
     window.missionLootTables = {
         normal:       { level: 1,  xp: 50,    credits: 700,  materiezellen: 1 },
-        fortgeschritten: { level: 3, xp: 0,     credits: 1200,  materiezellen: 2 },
+        fortgeschritten: { level: 3, xp: 0,     credits: 1200,  materiezellen: 4 },
         weit:         { level: 6,  xp: 50,    credits: 3000,  materiezellen: 8 },
         galaktisch:   { level: 25, xp: 0,     credits: 2000, materiezellen: 15 },
         dual:         { level: 8,  xp: 0,     credits: 4000, materiezellen: 10 },
