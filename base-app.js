@@ -1571,27 +1571,16 @@
     // (gameState.agents) gerade ist - keine eigenständige Zufalls-Animation mehr. Der Aufzug
     // fährt nur, wenn ein Agent tatsächlich per Befehl unterwegs ist (state=waiting_in_quartiere),
     // ansonsten steht er dort, wo der zuletzt aktive Agent sich gerade befindet.
-    let bunkerElevatorAnimating = false;
-    // Verfolgt, WELCHE Agenten gerade eine Aufzug-Animation durchlaufen (nicht nur EIN globales
-    // Ja/Nein) - nur diese werden beim Neu-Rendern übersprungen, alle anderen Agenten bleiben
-    // normal sichtbar. Vorher hat ein einziges globales Flag ALLE Agenten ausgeblendet, sobald
-    // irgendeiner unterwegs war.
-    let bunkerAnimatingAgentIds = new Set();
-    // Nur der EINE Agent, der GERADE aktiv die Aufzug-Animation durchläuft (nicht die, die noch
-    // in der Warteschlange stehen) - wichtig, um wartende Agenten weiterhin sichtbar an ihrem
-    // ALTEN Standort darzustellen, statt sie komplett verschwinden zu lassen.
-    let currentlyRidingAgentId = null;
-    // Warteschlange für Aufzug-Fahrten: es gibt nur EINEN Aufzug im DOM - schickt man zwei
-    // Agenten kurz hintereinander los, haben sich bisher beide Animationen denselben Aufzug
-    // geteilt und sich gegenseitig überschrieben (der zweite Agent wirkte dadurch, als wäre er
-    // in einen "nicht existierenden" Aufzug gestiegen). Jetzt wartet eine zweite Anfrage in der
-    // Warteschlange, bis die laufende Fahrt komplett abgeschlossen ist.
+    // Es gibt nur EINEN Aufzug: weitere Fahrten warten in der Schlange. Wer unterwegs ist, bleibt
+    // durchgehend als Figur zu sehen - er geht vom Stehplatz in den Aufzug, fährt darin mit und
+    // geht am Ziel an seinen neuen Platz.
+    let aktuelleFahrt = null;   // { oldLocation, newLocation, agentId, phase }
     let elevatorQueue = [];
+    // Jeder Agent behält seinen Stehplatz, solange er im selben Raum ist - sonst sprängen die
+    // anderen zur Seite, sobald einer geht.
+    const agentPlatz = {};
+    const MS_PRO_PIXEL = 35;    // Gehtempo
 
-    // Wiederverwendbare Aufzug-Fahrt-Animation - Ablauf: (1) Aufzug fährt zur AKTUELLEN Position
-    // des Agenten, (2) steht dort GENAU 10s lang, während (3) das Männchen sichtbar aus der
-    // Raummitte in den Aufzug hineinläuft (dauert 5s, läuft innerhalb der 10s Standzeit ab),
-    // (4) erst nach den vollen 10s fährt der Aufzug weiter. Kein Countdown/Timer wird angezeigt.
     // Kleine anklickbare Lampe im Aufzug - steuert NICHTS an der Spiel-Mechanik selbst (keine
     // Agenten-Logik), bestimmt aber, ob die Ansicht der aktuellen Aufzug-Fahrt folgt: Lampe an ->
     // jede Aufzugbewegung scrollt mit, Lampe aus -> keine (siehe folgeAufzugScroll).
@@ -1738,179 +1727,209 @@
     }
 
     function playElevatorAnimation(oldLocation, newLocation, isStarter, agentId) {
-        if (!bunkerActive || typeof bunkerFloorIndexForType !== 'function') return;
-        if (bunkerElevatorAnimating) {
-            // Aufzug gerade beschäftigt - Anfrage einreihen, wird automatisch gestartet, sobald
-            // die aktuell laufende Fahrt fertig ist (siehe finish() unten). WICHTIG: der Agent
-            // wird SOFORT beim Einreihen von der normalen Anzeige ausgenommen, nicht erst wenn
-            // seine Fahrt tatsächlich beginnt - sonst würde er in der Wartezeit fälschlich ganz
-            // normal an seinem (im Datenmodell schon aktualisierten) Zielort mitgerendert, obwohl
-            // er "eigentlich" noch auf den Aufzug wartet. Das war die Ursache für gemeldete
-            // Kopien/falsch wandernde Agenten, sobald der Aufzug schon unterwegs war.
-            if (agentId) bunkerAnimatingAgentIds.add(agentId);
-            elevatorQueue.push({ oldLocation, newLocation, isStarter, agentId });
-            if (typeof renderBunkerAgentVisuals === 'function') renderBunkerAgentVisuals();
-            return;
-        }
-        runElevatorRide(oldLocation, newLocation, isStarter, agentId);
+        if (!bunkerActive || oldLocation === newLocation) return;
+        elevatorQueue.push({ oldLocation, newLocation, isStarter, agentId });
+        if (aktuelleFahrt) renderBunkerAgentVisuals(); // wartet sichtbar, bis der Aufzug frei ist
+        else naechsteFahrt();
     }
 
-    function runElevatorRide(oldLocation, newLocation, isStarter, agentId) {
+    // --- Laufwege. Alle Punkte sind Fußpunkte in Pixeln relativ zu #bunker-view. ---
+    function agentFigur(agentId) {
+        return Array.from(document.querySelectorAll('#bunker-floors .bunker-agent-figure'))
+            .find(el => el.dataset.agent === String(agentId)) || null;
+    }
+
+    function fussPunkt(figur) {
+        const ansicht = document.getElementById('bunker-view');
+        const koerper = figur && figur.querySelector('.bunker-figure');
+        if (!ansicht || !koerper) return null;
+        const r = koerper.getBoundingClientRect(), a = ansicht.getBoundingClientRect();
+        if (!r.width) return null; // Ansicht ist gerade ausgeblendet
+        return { x: r.left + r.width / 2 - a.left, y: r.bottom - a.top };
+    }
+
+    // Die Seite des Raums, die zum Aufzug zeigt.
+    function raumTuerX(idx) {
+        const raum = document.getElementById('bunker-room-' + idx);
+        const ansicht = document.getElementById('bunker-view');
+        if (!raum || !ansicht) return null;
+        return raum.parentElement.getBoundingClientRect().left - ansicht.getBoundingClientRect().left + 8;
+    }
+
+    function platzImAufzug(idx) {
+        const schacht = document.getElementById('bunker-shaft');
         const car = document.getElementById('bunker-elevator-car');
-        const riderSlot = document.getElementById('bunker-elevator-rider-slot');
-        const newIdx = bunkerFloorIndexForType(newLocation);
-        const oldIdx = bunkerFloorIndexForType(oldLocation);
-        if (!car || newIdx < 0) {
-            // Auch bei einem übersprungenen Versuch weiter mit der nächsten Warteschlangen-
-            // Anfrage, sonst bliebe die Schlange stecken.
-            if (elevatorQueue.length > 0) { const next = elevatorQueue.shift(); runElevatorRide(next.oldLocation, next.newLocation, next.isStarter, next.agentId); }
-            return;
-        }
-        const starterClass = isStarter ? ' bunker-agent-starter' : '';
+        return {
+            x: schacht.offsetLeft + schacht.offsetWidth / 2,
+            y: schacht.offsetTop + idx * BUNKER_FLOOR_HEIGHT + 8 + car.offsetHeight - 8
+        };
+    }
+
+    // Der Läufer ist eine Kopie der Raumfigur (ohne Zeitanzeige) und damit genauso groß.
+    function baueLaeufer(figur) {
+        const laeufer = document.createElement('div');
+        laeufer.className = 'bunker-laeufer';
+        const kopie = figur.cloneNode(true);
+        kopie.querySelectorAll('.bunker-agent-wait, .bunker-agent-timer').forEach(el => el.remove());
+        kopie.removeAttribute('style');
+        kopie.removeAttribute('data-agent');
+        laeufer.appendChild(kopie);
+        document.getElementById('bunker-view').appendChild(laeufer);
+        return laeufer;
+    }
+
+    // Geht die Punkte mit gleichbleibendem Tempo ab und liefert die Dauer in Millisekunden.
+    function gehe(laeufer, punkte) {
+        const strecken = punkte.map((p, i) => i ? Math.hypot(p.x - punkte[i - 1].x, p.y - punkte[i - 1].y) : 0);
+        const gesamt = strecken.reduce((s, l) => s + l, 0) || 1;
+        const dauer = Math.round(gesamt * MS_PRO_PIXEL);
+        let bisher = 0;
+        const bilder = punkte.map((p, i) => {
+            bisher += strecken[i];
+            return { left: p.x + 'px', top: p.y + 'px', offset: Math.min(1, bisher / gesamt) };
+        });
+        bilder[bilder.length - 1].offset = 1;
+        const ende = punkte[punkte.length - 1];
+        laeufer.style.left = ende.x + 'px';
+        laeufer.style.top = ende.y + 'px';
+        laeufer.animate(bilder, { duration: dauer, easing: 'linear' });
+        return dauer;
+    }
+
+    function naechsteFahrt() {
+        const fahrt = elevatorQueue.shift();
+        if (!fahrt) return;
+        const car = document.getElementById('bunker-elevator-car');
+        const newIdx = bunkerFloorIndexForType(fahrt.newLocation);
+        const oldIdx = bunkerFloorIndexForType(fahrt.oldLocation);
+        if (!car || newIdx < 0) { naechsteFahrt(); renderBunkerAgentVisuals(); return; }
 
         const PICKUP_MS = 1800;   // Anfahrt zur Abholung
-        const STAND_MS = 7000;    // Aufzug steht am Zielfloor - genau 7s
-        const WALK_MS = 5000;     // Männchen braucht 5s von der Raummitte bis zum Aufzug
-        const DEPART_MS = 2600;   // Fahrt zum eigentlichen Ziel
-        const ARRIVE_MS = 500;    // kurze Pause nach Ankunft, bevor neu gerendert wird
+        const DEPART_MS = 2600;   // Fahrt zum Ziel
+        const PAUSE_MS = 500;     // kurz stehen, bevor sich die Tür-Seite bewegt
 
-        bunkerElevatorAnimating = true;
-        if (agentId) bunkerAnimatingAgentIds.add(agentId);
-        currentlyRidingAgentId = agentId || null;
-        document.querySelectorAll('.bunker-agent-figure').forEach(el => el.remove());
-        if (riderSlot) riderSlot.innerHTML = '';
+        aktuelleFahrt = fahrt;
+        fahrt.phase = 'abholen';  // Agent wartet sichtbar in seinem Raum
+        let laeufer = null;
 
-        function setDuration(ms) { car.style.transitionDuration = (ms / 1000) + 's'; }
-
-        function finish() {
-            bunkerElevatorAnimating = false;
-            if (agentId) bunkerAnimatingAgentIds.delete(agentId);
-            currentlyRidingAgentId = null;
-            if (typeof renderBunkerAgentVisuals === 'function') renderBunkerAgentVisuals();
-            // Nächste wartende Fahrt automatisch starten, falls vorhanden.
-            if (elevatorQueue.length > 0) {
-                const next = elevatorQueue.shift();
-                runElevatorRide(next.oldLocation, next.newLocation, next.isStarter, next.agentId);
-            }
-        }
-
-        function disembark() {
-            // Männchen läuft sichtbar vom Aufzug in die Raummitte hinein - Spiegelbild des
-            // Einsteigens. Der Aufzug bleibt die vollen 10s stehen (wie beim Einsteigen), auch
-            // wenn der Laufweg selbst nur 5s dauert.
-            const roomPreview = document.getElementById('bunker-room-' + newIdx);
-            if (roomPreview && riderSlot) {
-                riderSlot.innerHTML = '';
-                const walker = document.createElement('div');
-                walker.className = 'bunker-walking-figure' + starterClass;
-                walker.style.left = '0%';
-                walker.innerHTML = '<div class="bunker-figure"></div>';
-                roomPreview.appendChild(walker);
-                requestAnimationFrame(() => { walker.style.left = '50%'; });
-                setTimeout(() => { walker.remove(); }, WALK_MS);
-            }
-            setTimeout(finish, STAND_MS);
-        }
-
-        function depart() {
-            setDuration(DEPART_MS);
+        function fahre(idx, ms) {
+            car.style.transitionDuration = (ms / 1000) + 's';
             requestAnimationFrame(() => {
-                car.style.top = (newIdx * BUNKER_FLOOR_HEIGHT + 8) + 'px';
-                folgeAufzugScroll(DEPART_MS);
+                car.style.top = (idx * BUNKER_FLOOR_HEIGHT + 8) + 'px';
+                folgeAufzugScroll(ms);
             });
-            setTimeout(() => setTimeout(disembark, ARRIVE_MS), DEPART_MS);
         }
 
-        function boardAndWait() {
-            // Laufanimation: das Männchen wandert sichtbar von der Raummitte zum Aufzug.
-            const roomPreview = (oldIdx >= 0) ? document.getElementById('bunker-room-' + oldIdx) : null;
-            if (roomPreview) {
-                const walker = document.createElement('div');
-                walker.className = 'bunker-walking-figure' + starterClass;
-                walker.innerHTML = '<div class="bunker-figure"></div>';
-                roomPreview.appendChild(walker);
-                requestAnimationFrame(() => { walker.style.left = '0%'; });
-                setTimeout(() => {
-                    walker.remove();
-                    if (riderSlot) riderSlot.innerHTML = '<div class="bunker-figure bunker-rider' + starterClass + '"></div>';
-                }, WALK_MS);
-            } else {
-                // Raum nicht auffindbar - Männchen erscheint direkt im Aufzug, ohne Lauf-Animation.
-                if (riderSlot) riderSlot.innerHTML = '<div class="bunker-figure bunker-rider' + starterClass + '"></div>';
+        function fertig() {
+            if (laeufer) laeufer.remove();
+            aktuelleFahrt = null;
+            // Im selben Schritt wieder als Raumfigur zeichnen - so entsteht keine Lücke.
+            renderBunkerAgentVisuals();
+            naechsteFahrt();
+        }
+
+        function einsteigen() {
+            const figur = agentFigur(fahrt.agentId);
+            const start = fussPunkt(figur);
+            const tuer = oldIdx >= 0 ? raumTuerX(oldIdx) : null;
+            let dauer = 0;
+            if (start && tuer !== null) {
+                laeufer = baueLaeufer(figur);
+                dauer = gehe(laeufer, [start, { x: tuer, y: start.y }, platzImAufzug(oldIdx)]);
             }
-            // Unabhängig vom Laufweg steht der Aufzug in jedem Fall die vollen 10s, bevor er
-            // weiterfährt (die 5s Laufzeit passen locker hinein).
-            setTimeout(depart, STAND_MS);
+            fahrt.phase = 'unterwegs';
+            renderBunkerAgentVisuals();
+            setTimeout(() => {
+                if (laeufer) { // ab jetzt fährt die Figur im Aufzug mit
+                    car.appendChild(laeufer);
+                    laeufer.style.left = '50%';
+                    laeufer.style.top = (car.offsetHeight - 10) + 'px';
+                }
+                setTimeout(abfahren, PAUSE_MS);
+            }, dauer);
+        }
+
+        function abfahren() {
+            fahre(newIdx, DEPART_MS);
+            setTimeout(aussteigen, DEPART_MS + PAUSE_MS);
+        }
+
+        function aussteigen() {
+            fahrt.phase = 'aussteigen';
+            renderBunkerAgentVisuals(); // Zielplatz wird unsichtbar gezeichnet, um ihn zu vermessen
+            const figur = agentFigur(fahrt.agentId);
+            const ziel = fussPunkt(figur);
+            const tuer = raumTuerX(newIdx);
+            if (!ziel || tuer === null) { fertig(); return; }
+            if (laeufer) laeufer.remove();
+            laeufer = baueLaeufer(figur);
+            setTimeout(fertig, gehe(laeufer, [platzImAufzug(newIdx), { x: tuer, y: ziel.y }, ziel]));
         }
 
         if (oldIdx >= 0) {
-            // Alte Position bekannt - erst dorthin fahren und sichtbar anhalten, bevor
-            // eingestiegen wird.
-            setDuration(PICKUP_MS);
-            requestAnimationFrame(() => {
-                car.style.top = (oldIdx * BUNKER_FLOOR_HEIGHT + 8) + 'px';
-                folgeAufzugScroll(PICKUP_MS);
-            });
-            setTimeout(boardAndWait, PICKUP_MS);
+            renderBunkerAgentVisuals();
+            fahre(oldIdx, PICKUP_MS);
+            setTimeout(einsteigen, PICKUP_MS + 100);
         } else {
-            // Alte Position unbekannt - Aufzug bleibt einfach stehen, wo er gerade ist
-            // (keine falsche Rückkehr zur Zentrale), Männchen steigt direkt dort ein.
-            boardAndWait();
+            einsteigen();
         }
     }
 
     function renderBunkerAgentVisuals() {
         const car = document.getElementById('bunker-elevator-car');
         const riderSlot = document.getElementById('bunker-elevator-rider-slot');
-        if (!car || !gameState.agentSystemUnlocked) { if (riderSlot) riderSlot.innerHTML = ''; return; }
+        if (riderSlot) riderSlot.innerHTML = '';
+        if (!car || !gameState.agentSystemUnlocked) return;
 
-        document.querySelectorAll('.bunker-agent-figure').forEach(el => el.remove());
+        document.querySelectorAll('#bunker-floors .bunker-agent-figure').forEach(el => el.remove());
+        // Es gibt nur einen Aufzug - während einer Fahrt wird er hier nicht angefasst.
+        if (!aktuelleFahrt) car.style.top = '8px';
 
-        // Den Aufzug/Rider-Slot selbst nur anfassen, wenn GERADE KEINE Fahrt läuft (es gibt nur
-        // einen Aufzug) - sonst würde eine laufende Animation mittendrin abgeschnitten.
-        if (!bunkerElevatorAnimating) {
-            if (riderSlot) riderSlot.innerHTML = '';
-            car.style.top = '8px';
-        }
-
-        const agentsPerRoomCount = {};
+        // Wer wird wo gezeichnet?
+        const sichtbare = [];
         gameState.agents.forEach(agent => {
-            // Nur der GERADE aktiv fahrende Agent wird hier komplett übersprungen - seine
-            // Darstellung übernimmt vollständig die laufende Aufzug-Animation. Agenten, die noch
-            // in der Warteschlange auf den Aufzug warten, bleiben dagegen sichtbar - an ihrem
-            // ALTEN Standort (nicht am bereits im Datenmodell gesetzten Zielort), mit einem
-            // Warte-Hinweis. Vorher wurden alle wartenden Agenten komplett unsichtbar, sobald der
-            // Aufzug mit jemand anderem beschäftigt war.
-            if (agent.id === currentlyRidingAgentId) return;
-
-            const wartetInSchlange = bunkerAnimatingAgentIds.has(agent.id) && agent.id !== currentlyRidingAgentId;
-            let anzeigeOrt = agent.location;
-            let wartetAufAufzug = false;
-            if (wartetInSchlange) {
-                const queueEintrag = elevatorQueue.find(q => q.agentId === agent.id);
-                if (queueEintrag) { anzeigeOrt = queueEintrag.oldLocation; wartetAufAufzug = true; }
-                // WICHTIG: Vorher wurde der Agent hier komplett unsichtbar (return), wenn sein
-                // Warteschlangen-Eintrag aus irgendeinem Grund nicht mehr auffindbar war (z.B.
-                // knapper zeitlicher Übergang zwischen Warteschlange und Fahrtstart). Jetzt gibt
-                // es KEINEN Fall mehr, in dem ein Agent komplett spurlos verschwindet - im
-                // Zweifel wird er an seinem aktuellen bekannten Standort gezeigt, mit demselben
-                // Warte-Hinweis, statt gar nicht.
-                else { wartetAufAufzug = true; }
+            let ort = agent.location, wartetAufAufzug = false, versteckt = false;
+            if (aktuelleFahrt && aktuelleFahrt.agentId === agent.id) {
+                // Zwischen Ein- und Aussteigen übernimmt der Läufer die Darstellung.
+                if (aktuelleFahrt.phase === 'unterwegs') { delete agentPlatz[agent.id]; return; }
+                versteckt = aktuelleFahrt.phase === 'aussteigen';
+                wartetAufAufzug = !versteckt;
+                ort = versteckt ? aktuelleFahrt.newLocation : aktuelleFahrt.oldLocation;
+            } else {
+                const eintrag = elevatorQueue.find(q => q.agentId === agent.id);
+                if (eintrag) { ort = eintrag.oldLocation; wartetAufAufzug = true; }
             }
+            sichtbare.push({ agent, ort, wartetAufAufzug, versteckt });
+        });
 
-            const idx = bunkerFloorIndexForType(anzeigeOrt);
+        // Stehplätze: erst die behalten, die schon vergeben sind, dann den Rest verteilen.
+        const belegt = {};
+        const plaetze = ort => belegt[ort] || (belegt[ort] = new Set());
+        sichtbare.forEach(({ agent, ort }) => {
+            const p = agentPlatz[agent.id];
+            if (p && p.ort === ort && !plaetze(ort).has(p.platz)) plaetze(ort).add(p.platz);
+            else delete agentPlatz[agent.id];
+        });
+        sichtbare.forEach(({ agent, ort }) => {
+            if (agentPlatz[agent.id]) return;
+            let platz = 0;
+            while (plaetze(ort).has(platz)) platz++;
+            plaetze(ort).add(platz);
+            agentPlatz[agent.id] = { ort, platz };
+        });
+
+        sichtbare.forEach(({ agent, ort, wartetAufAufzug, versteckt }) => {
+            const idx = bunkerFloorIndexForType(ort);
             if (idx < 0) return;
             const preview = document.getElementById('bunker-room-' + idx);
             if (!preview) return;
 
             const wrap = document.createElement('div');
             wrap.className = 'bunker-agent-figure';
-            // Mehrere Agenten im selben Raum lagen bisher exakt übereinander (identische
-            // bottom/left-Position) - dadurch konnte ein frisch rekrutierter Agent komplett
-            // unsichtbar hinter einem bereits dort stehenden verschwinden. Jetzt werden sie
-            // nebeneinander versetzt aufgereiht.
-            const slot = agentsPerRoomCount[idx] || 0;
-            agentsPerRoomCount[idx] = slot + 1;
+            wrap.dataset.agent = agent.id;
+            if (versteckt) wrap.style.visibility = 'hidden';
+            // Mehrere Agenten im selben Raum stehen nebeneinander.
+            const slot = agentPlatz[agent.id].platz;
             let offsetPx = 0;
             if (slot > 0) {
                 const direction = (slot % 2 === 1) ? -1 : 1;
