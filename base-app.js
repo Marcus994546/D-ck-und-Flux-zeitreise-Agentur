@@ -688,7 +688,8 @@
             'Legionärs-Plakette': 'Legionaers-Plakette-79.webp',
             'Nano-Schwarm-Kokon': 'Nano-Kokon-2390.webp',
             'Kanopen-Fragment': 'Kanopen-Fragment-1300vChr.webp',
-            'Sternennebel-Probe': 'Sternennebel-2800.webp'
+            'Sternennebel-Probe': 'Sternennebel-2800.webp',
+            'Selbstschreibende Feder': 'Selbstschreibende-Feder-1921.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
