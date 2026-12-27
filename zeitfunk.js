@@ -6,77 +6,12 @@
 
 const ZF_ABSTAND_MS = 4 * 3600000;
 const ZF_START_SIGNALE = 3;
-const ZF_REIHE_MULT = 37, ZF_REIHE_START = 34; // Reihenfolge des Eintreffens (teilerfremd zur Anzahl)
-
-// [Herkunftsjahr, Absender, Text] - nach Jahr geordnet. Reihenfolge und Anfänge NICHT ändern.
-const ZF_SIGNALE = [
-    [-11800, 'Unbekannt', 'Das Feuer ist fast aus. Jemand hat uns gesagt, wir sollen trotzdem weiterzählen.'],
-    [-2560, 'Ein Steinmetz', 'Unter dem dritten Stein liegt nichts. Noch nicht.'],
-    [-1300, 'Tempelschreiber', 'Wer diese Zeichen liest, möge sie nicht laut aussprechen.'],
-    [-480, 'Ein Bote', 'Am Morgen waren Spuren im Sand. Sie führten nur in eine Richtung: zurück.'],
-    [-44, 'Unbekannt', 'Ruhig bleiben. Der Apparat summt nur, wenn jemand zuhört.'],
-    [79, 'Ein Händler', 'Staub überall. Sag deinen Leuten, sie sollen früher aufbrechen.'],
-    [410, 'Die Vermittlung', 'Teilnehmer nicht erreichbar. Bitte versuchen Sie es vor Ihrem letzten Anruf noch einmal.'],
-    [802, 'Ein Türmer', 'Sieben Glocken haben geschlagen. Im Turm hängen sechs.'],
-    [1066, 'Ein Chronist', 'Chronist hier. Ich habe das Ende der Schlacht aufgeschrieben, bevor sie begann. Verzeiht.'],
-    [1350, 'Ein Mönch', 'Hört ihr das auch? Das Kloster ist abgebrannt, aber die Kerzen brennen weiter.'],
-    [1492, 'Schiffslogbuch', 'Osten ist heute dort, wo gestern Westen war. Der Kompass lacht mich aus.'],
-    [1600, 'Ein Schmied', 'Niemand hat die Klinge geschliffen. Sie ist trotzdem schärfer als gestern.'],
-    [1715, 'Schiffslogbuch', 'Ebbe. Wir haben eine Münze gefunden, auf der das Jahr noch nicht stimmt.'],
-    [1740, 'Ein Bauer', 'Im Himmel stand eine zweite Sonne. Ein Mann darunter hat gewinkt.'],
-    [1790, 'Ein Nachtwächter', 'Notiere: Die Standuhr schlägt dreizehnmal, sobald du wegsiehst.'],
-    [1843, 'Eine Mathematikerin', 'Meine Rechenmaschine druckt eine Zeile, die ich nie eingegeben habe. Sie grüßt jemanden namens {NAME}.'],
-    [1863, 'Ein Erfinder', 'Auf meinem Dampfautomaten klebt ein Zettel in meiner Handschrift: Nicht erschrecken.'],
-    [1876, 'Die Vermittlung', 'Leitung steht. Ich höre Sie schlecht. Oder sehr früh.'],
-    [1889, 'Ein Uhrmacher', 'Heute lief ein Zahnrad rückwärts, und zum ersten Mal ging alles auf.'],
-    [1903, 'Eine Reporterin', 'Ich habe Menschen fliegen sehen. Der Junge neben mir sagte: schon wieder.'],
-    [1912, 'Ein Funker', 'Eisberg voraus, sagt der Empfänger. Wir sind in der Wüste.'],
-    [1921, 'Ein Medium', 'Ruf nicht zurück. Die Feder schreibt sonst weiter und hört nicht mehr auf.'],
-    [1928, 'Eine Nachbarin', 'Der Fahrstuhl in unserem Haus hält in einem Stockwerk, das wir nicht haben.'],
-    [1937, 'Ein Kind', 'Unser Radio sendet die Nachrichten von morgen. Sonntags schalten wir es aus.'],
-    [1945, 'Unbekannt', 'Haltet die Lampe an. Wer im Dunkeln wartet, verliert das Zählen.'],
-    [1958, 'Eine Maschine', 'Anfrage: Wie lang ist ein Augenblick, wenn man ihn zweimal erlebt?'],
-    [1969, 'Eine Stimme von oben', 'Schöne Aussicht hier. Man sieht, dass eure Zeitlinie eine Delle hat.'],
-    [1977, 'Tonband', 'Tonband läuft. Falls ich mich wiederhole, hat es funktioniert.'],
-    [1984, 'Ein Hausmeister', 'Es hat dreimal geklopft. Die Tür führt in den Aufzugschacht.'],
-    [1991, 'Unbekannt', 'Speichern nicht vergessen. Das ist wichtiger, als du jetzt glaubst.'],
-    [1999, 'Ein Kind', 'Neujahr, Mitternacht. Alle Uhren sind stehen geblieben, außer deiner.'],
-    [2004, 'Unbekannt', 'Unter deinem Bett ist nichts. Unter der Basis schon.'],
-    [2011, 'Die Vermittlung', 'Rauschen nicht wegdrehen. Darin sitzt die zweite Stimme.'],
-    [2019, 'Unbekannt', 'Nimm die Treppe. Nein, Unsinn, ihr habt gar keine.'],
-    [2026, 'Unbekannt', 'Ob du gerade im Bett liegst? Ich wette, ja.'],
-    [2033, 'Automatik', 'Code angenommen. Absender: Empfänger.'],
-    [2041, 'Bergungstrupp', 'Heute haben wir die alte Zentrale gefunden. Auf dem Schreibtisch stand noch eine warme Tasse.'],
-    [2055, 'Nachtschicht', 'Nachtschicht hier. Ein Raum, den wir nie gebaut haben, zieht Strom.'],
-    [2071, 'Eine Astronautin', 'In meinem Visier spiegelt sich jemand, der hinter mir stehen müsste. Dieser Flug hat nie stattgefunden.'],
-    [2088, 'Uhrendienst', 'Chronometer vier geht nach. Genau um die Zeit, die du für dieses Signal gebraucht hast.'],
-    [2101, 'Niemand', 'Hier spricht niemand. Bitte nicht antworten.'],
-    [2140, 'Werksfunk', 'Tausend Tage ohne Vorfall. Gezählt wird rückwärts.'],
-    [2186, 'Eine müde Stimme', 'Gute Nachricht: Das Licht brennt noch. Schlechte: Wir wissen nicht, wer es anlässt.'],
-    [2214, 'Expedition Zwilling', 'Eine Kompassnadel zeigt auf dich, seit du diese Zeile liest.'],
-    [2240, 'Bordärztin', 'Trink Wasser. Zeitreisende vergessen das immer.'],
-    [2280, 'Ein Verlobter', 'Am Ring zählt es weiter. Frag bitte nicht, worauf.'],
-    [2340, 'Trümmerfeld', 'Neue Schallplatte gefunden. Die Stimme klingt wie deine, nur müder.'],
-    [2390, 'Laborprotokoll', 'Schwarm bleibt ruhig, solange niemand seinen Namen sagt. Also sag ihn nicht. Du kennst ihn.'],
-    [2455, 'Notsignal', 'Unser Notruf läuft seit Jahrzehnten. Schön, dass endlich jemand abnimmt.'],
-    [2500, 'Kurierdienst', 'Code Violett: Die Visitenkarte, die wir gefunden haben, trägt deine Handschrift.'],
-    [2530, 'Unbekannt', 'Haut, Metall, Erinnerung. Das Amulett unterscheidet nicht mehr.'],
-    [2610, 'Festkomitee', 'Die Sonne, die wir feiern, stirbt erst noch. Wir wollten früh gratulieren.'],
-    [2690, 'Observatorium', 'Ein Lichtstrahl ist bei uns angekommen, den du noch gar nicht angemacht hast.'],
-    [2760, 'Orchester', 'Noten liegen vor, Instrumente fehlen. Summ du.'],
-    [2777, 'Laborwarnung', 'Achtung, der Korridor hat sich wieder gefaltet. Wer links reingeht, kommt gestern raus.'],
-    [2900, 'Rechenzentrum', 'Nach allem, was wir berechnet haben, gibt es genau eine Person, die das zusammensetzen kann.'],
-    [3042, 'Kolonieschiff', 'Falls die Sterne auf eurer Karte nicht passen: Sie passen später.'],
-    [3500, 'Archiv', 'Archiv an Archiv: Letzter Eintrag erhalten. Der erste fehlt noch.'],
-    [4000, 'Die Vermittlung', 'Nur noch wenig Strom. Lies uns nicht in der Reihenfolge, in der wir ankommen.'],
-    [10000, 'Unbekannt', 'Gleich ist es so weit. Oder es war schon.']
-];
+const ZF_FASSUNG = 2; // Erhöhen setzt Zähler und Funkbuch aller Spieler zurück
+// Die Funksprüche selbst stehen in zeitfunk-texte.js und treffen in fester Reihenfolge ein.
 
 function zfStand() {
     const s = gameState.zeitfunk || (gameState.zeitfunk = {});
-    if (typeof s.bereit !== 'number') s.bereit = ZF_START_SIGNALE;
-    if (typeof s.seit !== 'number') s.seit = Date.now();
-    if (typeof s.anzahl !== 'number') s.anzahl = 0;
+    if (s.fassung !== ZF_FASSUNG) Object.assign(s, { fassung: ZF_FASSUNG, bereit: ZF_START_SIGNALE, seit: Date.now(), anzahl: 0 });
     return s;
 }
 function zfSpeicher() { return 3 + Math.min(2, inventory.server || 0); }
@@ -92,10 +27,12 @@ function zfRestText() {
     const min = Math.max(1, Math.ceil((zfStand().seit + ZF_ABSTAND_MS - Date.now()) / 60000));
     return min >= 60 ? Math.floor(min / 60) + ' Std. ' + (min % 60) + ' Min.' : min + ' Min.';
 }
-function zfSignal(nr) { // nr = wievieltes Signal (ab 0); nach dem letzten kommen Echos
-    const n = ZF_SIGNALE.length;
-    const [jahr, absender, text] = ZF_SIGNALE[(nr * ZF_REIHE_MULT + ZF_REIHE_START) % n];
-    return { jahr, absender, text: text.replace('{NAME}', currentAgentName), echo: nr >= n };
+function zfSignal(nr) { // nr = wievieltes Signal (ab 0); nach dem letzten beginnt es als Echo von vorn
+    const n = ZF_TEXT.length, i = nr % n;
+    const [stimme, text] = ZF_TEXT[i];
+    const teil = Math.floor(i / 30);
+    const [absender, jahre] = ZF_STIMMEN[stimme];
+    return { nr: i + 1, teil, jahr: jahre[teil], absender, text: text.replace('{NAME}', currentAgentName), echo: nr >= n };
 }
 function zfJahr(jahr) {
     if (jahr === 10000) return 'Jahr unbekannt';
@@ -266,7 +203,7 @@ function zfEmpfange() {
     const box = document.getElementById('zeitfunk-inhalt');
     box.textContent = '';
     zfKopf(box);
-    box.appendChild(zfEl('div', 'zf-herkunft', (signal.echo ? 'Echo · ' : '') + zfJahr(signal.jahr) + ' · ' + signal.absender));
+    box.appendChild(zfEl('div', 'zf-herkunft', (signal.echo ? 'Echo · ' : '') + 'Nr. ' + signal.nr + ' · ' + zfJahr(signal.jahr) + ' · ' + signal.absender));
     box.appendChild(zfEl('div', 'ck-text ck-klar', signal.text));
     box.appendChild(zfEl('div', 'ck-info ck-gut', '+' + credits + ' Credits' + (mz ? ' + 1 Materiezelle' : '') + ' → Sammel-System'));
     if (s.bereit > 0) box.appendChild(zfKnopf('NÄCHSTES SIGNAL', 'btn-back', renderZeitfunk));
@@ -292,21 +229,27 @@ window.openFunkbuch = function(nachHerkunft) {
     const box = document.getElementById('funkbuch-inhalt'), s = zfStand();
     box.textContent = '';
     const eintraege = [];
-    for (let i = 0; i < Math.min(s.anzahl, ZF_SIGNALE.length); i++) eintraege.push(Object.assign({ nr: i + 1 }, zfSignal(i)));
+    for (let i = 0; i < Math.min(s.anzahl, ZF_TEXT.length); i++) eintraege.push(zfSignal(i));
     const karte = (inventory.kartograph || 0) > 0;
-    box.appendChild(zfEl('div', 'ck-kopf', eintraege.length + ' von ' + ZF_SIGNALE.length + ' Signalen'));
+    box.appendChild(zfEl('div', 'ck-kopf', eintraege.length + ' von ' + ZF_TEXT.length + ' Signalen'));
     if (karte && eintraege.length > 1) {
         box.appendChild(zfKnopf(nachHerkunft ? '🕓 NACH EMPFANG ORDNEN' : '🌐 NACH HERKUNFT ORDNEN', 'btn-back', () => (window.openFunkbuch_roh || window.openFunkbuch)(!nachHerkunft)));
     }
     if (!eintraege.length) box.appendChild(zfEl('div', 'ck-info', 'Noch nichts empfangen.'));
     if (nachHerkunft && karte) eintraege.sort((a, b) => a.jahr - b.jahr);
+    let teil = -1;
     eintraege.forEach(e => {
+        if (!(nachHerkunft && karte) && e.teil !== teil) {
+            teil = e.teil;
+            box.appendChild(zfEl('div', 'ck-kapitel', 'Teil ' + (teil + 1) + ': ' + ZF_TEILE[teil]));
+        }
         const zeile = zfEl('div', 'ck-eintrag zf-eintrag');
-        zeile.appendChild(zfEl('div', 'zf-herkunft', zfJahr(e.jahr) + ' · ' + e.absender));
+        zeile.appendChild(zfEl('div', 'zf-herkunft', 'Nr. ' + e.nr + ' · ' + zfJahr(e.jahr) + ' · ' + e.absender));
         zeile.appendChild(zfEl('div', '', e.text));
         box.appendChild(zeile);
     });
     document.getElementById('funkbuch-overlay').style.display = 'flex';
+    box.scrollTop = nachHerkunft ? 0 : box.scrollHeight; // beim Empfang steht das Neueste unten
 };
 window.closeFunkbuch = function() { document.getElementById('funkbuch-overlay').style.display = 'none'; };
 
