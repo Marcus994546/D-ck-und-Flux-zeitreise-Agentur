@@ -412,6 +412,8 @@
         ['credits', 'materiezellen', 'chronoszellen'].forEach(k => {
             if (typeof gameState.pendingRewards[k] !== 'number' || isNaN(gameState.pendingRewards[k])) gameState.pendingRewards[k] = 0;
         });
+        const riss = gameState.pendingRewards.riss || (gameState.pendingRewards.riss = {}); // Zeitriss-Beute
+        ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof riss[k] !== 'number' || isNaN(riss[k])) riss[k] = 0; });
         if (!Array.isArray(gameState.agents)) gameState.agents = [];
         // Ohne Freischaltung existiert das gesamte Agenten-System nicht - kein automatisches Spawnen.
         if (!gameState.agentSystemUnlocked) return;
@@ -1608,12 +1610,22 @@
     // --- SAMMEL-SYSTEM: Boni aus Agenten/passiver Raumproduktion sammeln sich hier an und
     // werden erst auf Knopfdruck gutgeschrieben. Artefakte sind ausdrücklich ausgenommen und
     // landen weiterhin direkt im Lager.
+    // Alles, was zum Einsammeln bereitliegt: Raum-Produktion plus Zeitriss-Beute.
+    function sammelSumme() {
+        const p = gameState.pendingRewards || {}, r = p.riss || {};
+        return {
+            credits: (p.credits || 0) + (r.credits || 0),
+            materiezellen: (p.materiezellen || 0) + (r.materiezellen || 0),
+            chronoszellen: (p.chronoszellen || 0) + (r.chronoszellen || 0),
+            rissCredits: r.credits || 0
+        };
+    }
     window.openSammelSystem = function() {
         const overlay = document.getElementById('sammel-system-overlay');
         const liste = document.getElementById('sammel-system-liste');
         const btn = document.getElementById('btn-sammel-einsammeln');
         if (!overlay || !liste) return;
-        const p = gameState.pendingRewards || { credits: 0, materiezellen: 0, chronoszellen: 0 };
+        const p = sammelSumme();
         const hatEtwas = (p.credits > 0 || p.materiezellen > 0 || p.chronoszellen > 0);
         if (!hatEtwas) {
             liste.innerHTML = '<div style="opacity:0.6;">Noch keine Boni angesammelt.</div>';
@@ -1622,6 +1634,7 @@
             if (p.credits > 0) html += '<div>💰 ' + p.credits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.materiezellen > 0) html += '<div>🧬 ' + p.materiezellen + ' Materiezellen</div>';
             if (p.chronoszellen > 0) html += '<div>⏳ ' + p.chronoszellen + ' Chronos-Zellen</div>';
+            if (p.rissCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">⚡ davon aus Zeitrissen: ' + p.rissCredits.toLocaleString('de-DE') + ' Credits</div>';
             liste.innerHTML = html;
         }
         if (btn) btn.disabled = !hatEtwas;
@@ -1632,7 +1645,7 @@
         if (overlay) overlay.style.display = 'none';
     };
     window.belohnungEinsammeln = async function() {
-        const p = gameState.pendingRewards || { credits: 0, materiezellen: 0, chronoszellen: 0 };
+        const p = sammelSumme();
         if (p.credits <= 0 && p.materiezellen <= 0 && p.chronoszellen <= 0) return;
         // WICHTIG: Statt den behaupteten Betrag direkt selbst zu schreiben, meldet der Client
         // jetzt nur noch "ich will einsammeln" - die Cloud Function "sammelBelohnungEinsammeln"
@@ -1663,7 +1676,7 @@
         gameState.credits += ergebnis.credits;
         gameState.materieZellen += ergebnis.materiezellen;
         gameState.chronosZellen += ergebnis.chronoszellen;
-        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0 };
+        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');
@@ -2101,7 +2114,7 @@
         'THERMO-KOPPLER': 'Nutzt die Erdwärme der Ödnis und produziert vollkommen automatisch, ganz ohne zugewiesenen Agenten, alle 2 Stunden Credits. Die Ausbeute pro Tick steigt um 4 Credits pro Level.',
         'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat: Credits gegen Materiezellen, jederzeit nutzbar. Die Kosten pro Materiezelle sinken mit dem Raum-Level um 200 Credits pro Stufe.',
         'RENAISSANCE-GENERATOR': 'Verkauft Chronos-Zellen gegen Credits - ein reiner Verkaufsautomat, hier lassen sich keine Chronos-Zellen kaufen. Der Auszahlungsbetrag pro verkaufter Chronos-Zelle steigt mit dem Raum-Level um 500 Credits pro Stufe.',
-        'ANOMALIE-DETEKTOR': 'Der Detektor macht aus kleinen Zeitrissen große Funde.<br><br>Zeitrisse tauchen ab und zu in deiner Basis auf, auch ohne diesen Raum - dann bringen sie nur 10 bis 100 Credits. Tippe einen Riss an, bevor er sich nach 2 Minuten schließt.<br><br><b style="color:#c060ff;">Mit dem Detektor:</b> 100 bis 1000 Credits, pro Raum-Level 100 mehr. Ab Level 5 gibt es die Chance auf eine Materiezelle (5%, je Level 1% mehr), ab Level 10 zusätzlich 5% auf eine Chronos-Zelle.<br><br>Mit dem Holo-Zeitriss-Scanner öffnest du einmal am Tag selbst einen Riss: im Raum antippen. Ab 0 Uhr geht es wieder.',
+        'ANOMALIE-DETEKTOR': 'Der Detektor macht aus kleinen Zeitrissen große Funde.<br><br>Zeitrisse tauchen ab und zu in deiner Basis auf, auch ohne diesen Raum - dann bringen sie nur 10 bis 100 Credits. Tippe einen Riss an, bevor er sich nach 2 Minuten schließt. Die Beute landet im Sammel-System.<br><br><b style="color:#c060ff;">Mit dem Detektor:</b> 100 bis 1000 Credits, pro Raum-Level 100 mehr. Ab Level 5 gibt es die Chance auf eine Materiezelle (5%, je Level 1% mehr), ab Level 10 zusätzlich 5% auf eine Chronos-Zelle.<br><br>Mit dem Holo-Zeitriss-Scanner öffnest du einmal am Tag selbst einen Riss: im Raum antippen. Ab 0 Uhr geht es wieder.',
         'QUANTEN-LABOR': 'Gibt einen passiven Bonus auf JEDE positive XP-Belohnung im Hauptterminal (nicht auf Abzüge/Strafen). Der Bonus wächst mit dem Raum-Level von 2% um jeweils 1 Prozentpunkt weiter.',
         'KYBERNETIK-STATION': 'Vergrößert den GPS-Ankunftsradius bei Missionen im Hauptterminal, was das Erreichen eines Zielpunkts erleichtert. Der Bonus wächst alle zwei Level um einen weiteren Meter.',
         'RESONANZ-KAMMER': 'Gibt bei jedem abgeschlossenen Mission-Loot im Hauptterminal eine Zufallschance auf komplett verdoppelte Belohnung (Credits, Materiezellen und XP gleichermaßen). Die Chance wächst mit dem Raum-Level von 5% um jeweils 1 Prozentpunkt weiter.',
@@ -6474,18 +6487,19 @@ function schliesseZeitriss(art) {
     const credits = rissZufall([w.von, w.bis]);
     const mz = Math.random() * 100 < w.mzPct ? 1 : 0;
     const cz = Math.random() * 100 < w.czPct ? 1 : 0;
-    gameState.credits += credits;
-    gameState.materieZellen += mz;
-    gameState.chronosZellen += cz;
-    updateUI();
+    ensureAgentsInitialized();
+    const beute = gameState.pendingRewards.riss;
+    beute.credits += credits;
+    beute.materiezellen += mz;
+    beute.chronoszellen += cz;
     saveGameState();
     renderRisse();
     playBeepBase(1600, 0.1);
     const teile = ['+' + credits + ' Credits'];
     if (mz) teile.push('+1 Materiezelle');
     if (cz) teile.push('+1 Chronos-Zelle');
-    showInfoToast('Zeitriss geschlossen: ' + teile.join(', '));
-    if (typeof window.logEreignis === 'function') window.logEreignis('Zeitriss geschlossen: ' + teile.join(', ') + '.');
+    showInfoToast('Zeitriss geschlossen: ' + teile.join(', ') + ' → Sammel-System');
+    if (typeof window.logEreignis === 'function') window.logEreignis('Zeitriss geschlossen: ' + teile.join(', ') + ' (liegt im Sammel-System).');
 }
 
 window.beschwoereZeitriss = function() {

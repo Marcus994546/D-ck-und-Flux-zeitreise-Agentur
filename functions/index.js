@@ -600,6 +600,7 @@ const SAMMEL_MAX_CREDITS_PRO_AGENT_STUNDE = 2000;
 const SAMMEL_MAX_MATERIEZELLEN_PRO_AGENT_STUNDE = 20;
 const SAMMEL_MAX_CHRONOSZELLEN_STUNDE = 10; // nicht pro Agent, da nur Subraum-Nexus Chronos liefert
 const SAMMEL_MAX_NACHHOL_STUNDEN = 14 * 24; // Deckel bei max. 14 Tagen, auch bei sehr langer Abwesenheit
+const SAMMEL_MAX_CREDITS_PRO_ZEITRISS = 1900; // Anomalie-Detektor Level 10 (rissWerte in base-app.js)
 
 exports.sammelBelohnungEinsammeln = onCall(async (request) => {
   const auth = request.auth;
@@ -618,7 +619,9 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const agentData = agentSnap.exists ? agentSnap.data() : {};
 
     const beansprucht = baseData.pendingRewards || { credits: 0, materiezellen: 0, chronoszellen: 0 };
-    if ((beansprucht.credits || 0) <= 0 && (beansprucht.materiezellen || 0) <= 0 && (beansprucht.chronoszellen || 0) <= 0) {
+    // Beute aus Zeitrissen liegt getrennt: Sie hängt nicht an Agenten und Zeit, sondern an der Zahl der Risse.
+    const riss = beansprucht.riss || {};
+    if ([beansprucht, riss].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
       return { credits: 0, materiezellen: 0, chronoszellen: 0, gekappt: false };
     }
 
@@ -631,12 +634,18 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const deckelMaterie = SAMMEL_MAX_MATERIEZELLEN_PRO_AGENT_STUNDE * agentAnzahl * vergangeneStunden;
     const deckelChronos = SAMMEL_MAX_CHRONOSZELLEN_STUNDE * vergangeneStunden;
 
-    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits);
-    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie);
-    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos);
-    const gekappt = gutgeschriebenCredits < (beansprucht.credits || 0)
-      || gutgeschriebenMaterie < (beansprucht.materiezellen || 0)
-      || gutgeschriebenChronos < (beansprucht.chronoszellen || 0);
+    // Höchstens ein zufälliger Riss pro Stunde und ein selbst geöffneter pro Tag, plus Puffer.
+    const maxRisse = Math.floor(vergangeneStunden * (1 + 1 / 24)) + 3;
+    const rissCredits = Math.min(riss.credits || 0, maxRisse * SAMMEL_MAX_CREDITS_PRO_ZEITRISS);
+    const rissMaterie = Math.min(riss.materiezellen || 0, maxRisse);
+    const rissChronos = Math.min(riss.chronoszellen || 0, maxRisse);
+
+    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits;
+    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie;
+    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos;
+    const gekappt = gutgeschriebenCredits < (beansprucht.credits || 0) + (riss.credits || 0)
+      || gutgeschriebenMaterie < (beansprucht.materiezellen || 0) + (riss.materiezellen || 0)
+      || gutgeschriebenChronos < (beansprucht.chronoszellen || 0) + (riss.chronoszellen || 0);
 
     tx.set(agentRef, {
       credits: (agentData.credits || 0) + Math.round(gutgeschriebenCredits),
@@ -645,7 +654,7 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     }, { merge: true });
 
     tx.set(baseRef, {
-      pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 },
+      pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 } },
       letzteSammlung: jetzt
     }, { merge: true });
 
