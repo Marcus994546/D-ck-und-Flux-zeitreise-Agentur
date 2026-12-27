@@ -9,24 +9,10 @@ const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9Hsx
 const GERAETE_SCHLUESSEL = 'flux_push_token';
 const kennung = (user) => (user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
 
-// Aus der Android-App gestartet? Das steht nur beim allerersten Seitenaufruf im Verweis.
-try { if (String(document.referrer).startsWith('android-app://')) sessionStorage.setItem('flux_aus_app', '1'); } catch (e) {}
-
-// Kurze Angaben zur Fehlersuche: welcher Browser führt das Spiel aus, und läuft es als App?
-const technik = () => {
-    const ua = String(navigator.userAgent);
-    const browser = (ua.match(/(SamsungBrowser|EdgA|OPR|Firefox|Chrome|CriOS|Version)\/(\d+)/) || []).slice(1).join(' ') || 'unbekannt';
-    const alsApp = window.matchMedia && ['standalone', 'fullscreen'].some(a => window.matchMedia('(display-mode: ' + a + ')').matches);
-    let ausApp = false;
-    try { ausApp = sessionStorage.getItem('flux_aus_app') === '1'; } catch (e) {}
-    return 'Technik: ' + Notification.permission + ' · ' + browser + ' · Anzeige ' + (alsApp ? 'App' : 'Browser') + ' · Start aus App: ' + (ausApp ? 'ja' : 'nein');
-};
-
 // Statuszeile unten im Netzwerk (Element "push-status"): sagt, ob dieses Gerät angemeldet ist.
 const zeigeZeile = (text, farbe, antippen) => {
     const zeile = document.getElementById('push-status');
     if (!zeile) return;
-    zeile.style.whiteSpace = 'pre-line';
     zeile.textContent = text;
     zeile.style.color = farbe;
     zeile.style.cursor = antippen ? 'pointer' : 'default';
@@ -46,9 +32,9 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
             const hilfe = /iPhone|iPad|iPod/.test(navigator.userAgent)
                 ? 'Einschalten: iPhone-Einstellungen → Mitteilungen → Dück & Flux.'
                 : 'In den Android-Einstellungen für "Dück & Flux" erlauben, dann unter Apps → Chrome "Beenden erzwingen" und das Spiel neu öffnen.';
-            zeigeZeile('🔕 Benachrichtigungen sind blockiert. ' + hilfe + '\n\n' + technik(), '#f99');
+            zeigeZeile('🔕 Benachrichtigungen sind blockiert. ' + hilfe, '#f99');
         } else if (Notification.permission === 'default') {
-            zeigeZeile('🔕 Benachrichtigungen noch nicht erlaubt. Hier antippen.\n\n' + technik(), '#ffcc00', () => window.registriereFuerPushBenachrichtigungen(true));
+            zeigeZeile('🔕 Benachrichtigungen noch nicht erlaubt. Hier antippen.', '#ffcc00', () => window.registriereFuerPushBenachrichtigungen(true));
         } else if (angemeldet) {
             zeigeZeile('🔔 Benachrichtigungen aktiv auf diesem Gerät.', '#0f8');
         } else if (fehler) {
