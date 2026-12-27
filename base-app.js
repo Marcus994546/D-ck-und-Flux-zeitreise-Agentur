@@ -693,7 +693,8 @@
             'Wurmloch-Generator': 'Wurmloch-Generator-2777.webp',
             'Samurai-Klingenscherbe': 'Samurai-Klinge-1600.webp',
             'Insekt in Bernstein': 'Bernstein-Insekt.webp',
-            'Feuerstein-Werkzeug': 'Feuerstein-Werkzeug-12000vChr.webp'
+            'Feuerstein-Werkzeug': 'Feuerstein-Werkzeug-12000vChr.webp',
+            'Gravitations-Linsen-Splitter': 'Gravitationslinse-2690.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
