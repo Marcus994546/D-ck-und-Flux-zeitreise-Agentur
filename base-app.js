@@ -1571,11 +1571,13 @@
     // (gameState.agents) gerade ist - keine eigenständige Zufalls-Animation mehr. Der Aufzug
     // fährt nur, wenn ein Agent tatsächlich per Befehl unterwegs ist (state=waiting_in_quartiere),
     // ansonsten steht er dort, wo der zuletzt aktive Agent sich gerade befindet.
-    // Es gibt nur EINEN Aufzug: weitere Fahrten warten in der Schlange. Wer unterwegs ist, bleibt
-    // durchgehend als Figur zu sehen - er geht vom Stehplatz in den Aufzug, fährt darin mit und
-    // geht am Ziel an seinen neuen Platz.
-    let aktuelleFahrt = null;   // { oldLocation, newLocation, agentId, phase }
-    let elevatorQueue = [];
+    // Es gibt nur EINEN Aufzug mit zwei Plätzen. Wer unterwegs ist, bleibt durchgehend als Figur
+    // zu sehen - er geht vom Stehplatz in den Aufzug, fährt darin mit und geht am Ziel an seinen
+    // neuen Platz.
+    const AUFZUG_PLAETZE = 2;
+    let elevatorQueue = [];          // { oldLocation, newLocation, agentId }, älteste zuerst
+    const fahrgaeste = new Map();    // agentId -> { auftrag, platz, phase, laeufer }
+    let aufzugLaeuft = false, aufzugEtage = 0, aufzugRichtung = 1;
     // Jeder Agent behält seinen Stehplatz, solange er im selben Raum ist - sonst sprängen die
     // anderen zur Seite, sobald einer geht.
     const agentPlatz = {};
@@ -1729,8 +1731,12 @@
     function playElevatorAnimation(oldLocation, newLocation, isStarter, agentId) {
         if (!bunkerActive || oldLocation === newLocation) return;
         elevatorQueue.push({ oldLocation, newLocation, isStarter, agentId });
-        if (aktuelleFahrt) renderBunkerAgentVisuals(); // wartet sichtbar, bis der Aufzug frei ist
-        else naechsteFahrt();
+        renderBunkerAgentVisuals(); // wartet sichtbar auf den Aufzug
+        if (!aufzugLaeuft) {
+            aufzugLaeuft = true;
+            // Erst im nächsten Schritt losfahren: so sind alle bekannt, die gleichzeitig warten.
+            setTimeout(aufzugBetrieb, 0);
+        }
     }
 
     // --- Laufwege. Alle Punkte sind Fußpunkte in Pixeln relativ zu #bunker-view. ---
@@ -1756,11 +1762,14 @@
         return raum.parentElement.getBoundingClientRect().left - ansicht.getBoundingClientRect().left + 8;
     }
 
-    function platzImAufzug(idx) {
+    // Zwei Stehplätze nebeneinander (platz 0 links, 1 rechts).
+    const versatzImAufzug = platz => platz ? 10 : -10;
+
+    function platzImAufzug(idx, platz) {
         const schacht = document.getElementById('bunker-shaft');
         const car = document.getElementById('bunker-elevator-car');
         return {
-            x: schacht.offsetLeft + schacht.offsetWidth / 2,
+            x: schacht.offsetLeft + schacht.offsetWidth / 2 + versatzImAufzug(platz),
             y: schacht.offsetTop + idx * BUNKER_FLOOR_HEIGHT + 8 + car.offsetHeight - 8
         };
     }
@@ -1796,83 +1805,118 @@
         return dauer;
     }
 
-    function naechsteFahrt() {
-        const fahrt = elevatorQueue.shift();
-        if (!fahrt) return;
-        const car = document.getElementById('bunker-elevator-car');
-        const newIdx = bunkerFloorIndexForType(fahrt.newLocation);
-        const oldIdx = bunkerFloorIndexForType(fahrt.oldLocation);
-        if (!car || newIdx < 0) { naechsteFahrt(); renderBunkerAgentVisuals(); return; }
+    // --- Fahrstuhl-Steuerung ---
+    const warteKurz = ms => new Promise(fertig => setTimeout(fertig, ms));
+    const NACHEINANDER_MS = 700; // Abstand, wenn zwei durch dieselbe Tür gehen
 
-        const PICKUP_MS = 1800;   // Anfahrt zur Abholung
-        const DEPART_MS = 2600;   // Fahrt zum Ziel
-        const PAUSE_MS = 500;     // kurz stehen, bevor sich die Tür-Seite bewegt
+    // Je Agent zählt nur sein ältester Auftrag; wer schon im Aufzug ist, wartet nicht.
+    function wartendeAuftraege() {
+        const gesehen = new Set(fahrgaeste.keys());
+        return elevatorQueue.filter(q => {
+            if (gesehen.has(q.agentId)) return false;
+            gesehen.add(q.agentId);
+            return true;
+        });
+    }
 
-        aktuelleFahrt = fahrt;
-        fahrt.phase = 'abholen';  // Agent wartet sichtbar in seinem Raum
-        let laeufer = null;
+    function startEtage(auftrag) {
+        const idx = bunkerFloorIndexForType(auftrag.oldLocation);
+        return idx >= 0 ? idx : aufzugEtage;
+    }
 
-        function fahre(idx, ms) {
-            car.style.transitionDuration = (ms / 1000) + 's';
-            requestAnimationFrame(() => {
-                car.style.top = (idx * BUNKER_FLOOR_HEIGHT + 8) + 'px';
-                folgeAufzugScroll(ms);
-            });
-        }
-
-        function fertig() {
-            if (laeufer) laeufer.remove();
-            aktuelleFahrt = null;
-            // Im selben Schritt wieder als Raumfigur zeichnen - so entsteht keine Lücke.
+    // Wie ein echter Fahrstuhl: in eine Richtung weiterfahren, solange dort noch jemand
+    // aussteigen will oder (bei freiem Platz) wartet - erst dann umkehren.
+    async function aufzugBetrieb() {
+        try {
+            const erster = wartendeAuftraege()[0];
+            if (erster && !fahrgaeste.size) aufzugRichtung = startEtage(erster) < aufzugEtage ? -1 : 1;
+            while (true) {
+                elevatorQueue = elevatorQueue.filter(q => bunkerFloorIndexForType(q.newLocation) >= 0 && gameState.agents.some(a => a.id === q.agentId));
+                const halte = Array.from(fahrgaeste.values(), g => bunkerFloorIndexForType(g.auftrag.newLocation));
+                if (fahrgaeste.size < AUFZUG_PLAETZE) halte.push(...wartendeAuftraege().map(startEtage));
+                if (!halte.length) break;
+                const voraus = () => halte.filter(h => (h - aufzugEtage) * aufzugRichtung >= 0);
+                if (!voraus().length) aufzugRichtung = -aufzugRichtung;
+                const ziel = voraus().reduce((a, b) => Math.abs(b - aufzugEtage) < Math.abs(a - aufzugEtage) ? b : a);
+                if (ziel !== aufzugEtage) await fahreNach(ziel);
+                await aussteigen(ziel);
+                await einsteigen(ziel);
+            }
+        } catch (e) {
+            console.error('Aufzug:', e);
+            document.querySelectorAll('.bunker-laeufer').forEach(el => el.remove());
+            fahrgaeste.clear();
+            elevatorQueue = [];
+        } finally {
+            aufzugLaeuft = false;
             renderBunkerAgentVisuals();
-            naechsteFahrt();
         }
+    }
 
-        function einsteigen() {
-            const figur = agentFigur(fahrt.agentId);
+    async function fahreNach(idx) {
+        const car = document.getElementById('bunker-elevator-car');
+        const dauer = 900 + 600 * Math.abs(idx - aufzugEtage);
+        car.style.transitionDuration = (dauer / 1000) + 's';
+        await warteKurz(30);
+        car.style.top = (idx * BUNKER_FLOOR_HEIGHT + 8) + 'px';
+        aufzugEtage = idx;
+        folgeAufzugScroll(dauer);
+        await warteKurz(dauer + 200);
+    }
+
+    async function einsteigen(idx) {
+        const neue = wartendeAuftraege().filter(q => startEtage(q) === idx).slice(0, AUFZUG_PLAETZE - fahrgaeste.size);
+        if (!neue.length) return;
+        const car = document.getElementById('bunker-elevator-car');
+        await Promise.all(neue.map(async (auftrag, nr) => {
+            const platz = Array.from(fahrgaeste.values()).some(g => g.platz === 0) ? 1 : 0;
+            const gast = { auftrag, platz, phase: 'bereit', laeufer: null };
+            fahrgaeste.set(auftrag.agentId, gast);
+            elevatorQueue.splice(elevatorQueue.indexOf(auftrag), 1);
+            await warteKurz(nr * NACHEINANDER_MS);
+
+            const figur = agentFigur(auftrag.agentId);
             const start = fussPunkt(figur);
-            const tuer = oldIdx >= 0 ? raumTuerX(oldIdx) : null;
+            const tuer = raumTuerX(idx);
             let dauer = 0;
             if (start && tuer !== null) {
-                laeufer = baueLaeufer(figur);
-                dauer = gehe(laeufer, [start, { x: tuer, y: start.y }, platzImAufzug(oldIdx)]);
+                gast.laeufer = baueLaeufer(figur);
+                dauer = gehe(gast.laeufer, [start, { x: tuer, y: start.y }, platzImAufzug(idx, platz)]);
             }
-            fahrt.phase = 'unterwegs';
+            gast.phase = 'unterwegs';
             renderBunkerAgentVisuals();
-            setTimeout(() => {
-                if (laeufer) { // ab jetzt fährt die Figur im Aufzug mit
-                    car.appendChild(laeufer);
-                    laeufer.style.left = '50%';
-                    laeufer.style.top = (car.offsetHeight - 10) + 'px';
-                }
-                setTimeout(abfahren, PAUSE_MS);
-            }, dauer);
-        }
+            await warteKurz(dauer);
+            if (gast.laeufer) { // ab jetzt fährt die Figur im Aufzug mit
+                gast.laeufer.getAnimations().forEach(a => a.cancel());
+                car.appendChild(gast.laeufer);
+                gast.laeufer.style.left = 'calc(50% + ' + versatzImAufzug(platz) + 'px)';
+                gast.laeufer.style.top = (car.offsetHeight - 10) + 'px';
+            }
+        }));
+        await warteKurz(300);
+    }
 
-        function abfahren() {
-            fahre(newIdx, DEPART_MS);
-            setTimeout(aussteigen, DEPART_MS + PAUSE_MS);
-        }
-
-        function aussteigen() {
-            fahrt.phase = 'aussteigen';
+    async function aussteigen(idx) {
+        const raus = Array.from(fahrgaeste.entries()).filter(([, g]) => bunkerFloorIndexForType(g.auftrag.newLocation) === idx);
+        if (!raus.length) return;
+        await Promise.all(raus.map(async ([agentId, gast], nr) => {
+            await warteKurz(nr * NACHEINANDER_MS);
+            gast.phase = 'aussteigen';
             renderBunkerAgentVisuals(); // Zielplatz wird unsichtbar gezeichnet, um ihn zu vermessen
-            const figur = agentFigur(fahrt.agentId);
+            const figur = agentFigur(agentId);
             const ziel = fussPunkt(figur);
-            const tuer = raumTuerX(newIdx);
-            if (!ziel || tuer === null) { fertig(); return; }
-            if (laeufer) laeufer.remove();
-            laeufer = baueLaeufer(figur);
-            setTimeout(fertig, gehe(laeufer, [platzImAufzug(newIdx), { x: tuer, y: ziel.y }, ziel]));
-        }
-
-        if (oldIdx >= 0) {
+            const tuer = raumTuerX(idx);
+            if (ziel && tuer !== null) {
+                if (gast.laeufer) gast.laeufer.remove();
+                gast.laeufer = baueLaeufer(figur);
+                await warteKurz(gehe(gast.laeufer, [platzImAufzug(idx, gast.platz), { x: tuer, y: ziel.y }, ziel]));
+            }
+            // Läufer weg und Raumfigur zeigen in einem Schritt - so entsteht keine Lücke.
+            if (gast.laeufer) gast.laeufer.remove();
+            fahrgaeste.delete(agentId);
             renderBunkerAgentVisuals();
-            fahre(oldIdx, PICKUP_MS);
-            setTimeout(einsteigen, PICKUP_MS + 100);
-        } else {
-            einsteigen();
-        }
+        }));
+        await warteKurz(300);
     }
 
     function renderBunkerAgentVisuals() {
@@ -1882,19 +1926,18 @@
         if (!car || !gameState.agentSystemUnlocked) return;
 
         document.querySelectorAll('#bunker-floors .bunker-agent-figure').forEach(el => el.remove());
-        // Es gibt nur einen Aufzug - während einer Fahrt wird er hier nicht angefasst.
-        if (!aktuelleFahrt) car.style.top = '8px';
 
         // Wer wird wo gezeichnet?
         const sichtbare = [];
         gameState.agents.forEach(agent => {
             let ort = agent.location, wartetAufAufzug = false, versteckt = false;
-            if (aktuelleFahrt && aktuelleFahrt.agentId === agent.id) {
+            const gast = fahrgaeste.get(agent.id);
+            if (gast) {
                 // Zwischen Ein- und Aussteigen übernimmt der Läufer die Darstellung.
-                if (aktuelleFahrt.phase === 'unterwegs') { delete agentPlatz[agent.id]; return; }
-                versteckt = aktuelleFahrt.phase === 'aussteigen';
+                if (gast.phase === 'unterwegs') { delete agentPlatz[agent.id]; return; }
+                versteckt = gast.phase === 'aussteigen';
                 wartetAufAufzug = !versteckt;
-                ort = versteckt ? aktuelleFahrt.newLocation : aktuelleFahrt.oldLocation;
+                ort = versteckt ? gast.auftrag.newLocation : gast.auftrag.oldLocation;
             } else {
                 const eintrag = elevatorQueue.find(q => q.agentId === agent.id);
                 if (eintrag) { ort = eintrag.oldLocation; wartetAufAufzug = true; }

@@ -1449,7 +1449,7 @@
 .bunker-agent-figure .bunker-figure {
     position: relative; bottom: auto; left: auto; transform: scale(2.174); transform-origin: bottom center;
 }
-/* Figur auf dem Weg zwischen Raum und Aufzug (siehe naechsteFahrt). Der Punkt selbst markiert
+/* Figur auf dem Weg zwischen Raum und Aufzug (siehe aufzugBetrieb). Der Punkt selbst markiert
    die Füße; die Kopie der Raumfigur wird wie die Raumvorschau verkleinert. */
 .bunker-laeufer { position: absolute; width: 0; height: 0; z-index: 40; pointer-events: none; }
 .bunker-laeufer .bunker-agent-figure {
