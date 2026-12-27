@@ -13,13 +13,13 @@
     // (kein Zurückfallen auf Tag 1, aber auch kein unbegrenztes Wachstum). Bewusst OHNE
     // Chronos-Zellen - die bleiben laut Vorgabe Basis-exklusiv.
     const BELOHNUNGS_TABELLE = {
-        1: { credits: 100,  materiezellen: 1 },
-        2: { credits: 250,  materiezellen: 1 },
-        3: { credits: 400,  materiezellen: 2 },
-        4: { credits: 550,  materiezellen: 2 },
-        5: { credits: 700,  materiezellen: 3 },
-        6: { credits: 850,  materiezellen: 4 },
-        7: { credits: 1000, materiezellen: 5 }
+        1: { credits: 600,  materiezellen: 1 },
+        2: { credits: 750,  materiezellen: 1 },
+        3: { credits: 900,  materiezellen: 2 },
+        4: { credits: 1050,  materiezellen: 2 },
+        5: { credits: 1200,  materiezellen: 3 },
+        6: { credits: 1350,  materiezellen: 4 },
+        7: { credits: 1500, materiezellen: 5 }
     };
 
     function heutigesDatum() {

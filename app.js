@@ -2426,11 +2426,11 @@ window.f_showDescription = function(withVoice) {
 
 
     window.missionLootTables = {
-        normal:       { level: 1,  xp: 50,    credits: 100,  materiezellen: 0 },
-        fortgeschritten: { level: 3, xp: 0,     credits: 200,  materiezellen: 2 },
-        weit:         { level: 6,  xp: 50,    credits: 500,  materiezellen: 8 },
+        normal:       { level: 1,  xp: 50,    credits: 700,  materiezellen: 0 },
+        fortgeschritten: { level: 3, xp: 0,     credits: 1200,  materiezellen: 2 },
+        weit:         { level: 6,  xp: 50,    credits: 3000,  materiezellen: 8 },
         galaktisch:   { level: 25, xp: 0,     credits: 2000, materiezellen: 15 },
-        dual:         { level: 8,  xp: 0,     credits: 1500, materiezellen: 10 },
+        dual:         { level: 8,  xp: 0,     credits: 4000, materiezellen: 10 },
         // Wird täglich dynamisch von dailyanomaly.js befüllt (Belohnung steigt mit der Streak) -
         // dieser Platzhalter verhindert nur, dass ein Zugriff vor dem ersten Setzen crasht.
         taeglich:     { level: 0,  xp: 0,     credits: 0,    materiezellen: 0 }
