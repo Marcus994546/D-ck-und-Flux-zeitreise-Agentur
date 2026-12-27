@@ -687,7 +687,8 @@
             'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp',
             'Legionärs-Plakette': 'Legionaers-Plakette-79.webp',
             'Nano-Schwarm-Kokon': 'Nano-Kokon-2390.webp',
-            'Kanopen-Fragment': 'Kanopen-Fragment-1300vChr.webp'
+            'Kanopen-Fragment': 'Kanopen-Fragment-1300vChr.webp',
+            'Sternennebel-Probe': 'Sternennebel-2800.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
