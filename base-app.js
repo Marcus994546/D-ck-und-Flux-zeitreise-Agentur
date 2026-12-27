@@ -698,7 +698,8 @@
             'Chronometrischer Ring': 'Chronometrischer-Ring-2280.webp',
             'Dampfbetriebene Taschenmechanik': 'Taschenmechanik-1863.webp',
             'Astronauten-Anstecknadel': 'Astronauten-Nadel-2071.webp',
-            'Interdimensionale Visitenkarte': 'Visitenkarte-2500.webp'
+            'Interdimensionale Visitenkarte': 'Visitenkarte-2500.webp',
+            'Versteinerter Blitzschlag': 'Blitzschlag-1740.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
