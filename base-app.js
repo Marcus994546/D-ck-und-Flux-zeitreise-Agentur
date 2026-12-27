@@ -44,11 +44,19 @@
     // hier lediglich den dort gespeicherten Wert (dieselben localStorage-Schlüssel), hat aber
     // keinen eigenen Einstellungen-Button mehr.
 
+    // EIN gemeinsamer Tonkanal für die ganze Basis: Ein Handy vergibt nur begrenzt viele, danach
+    // bleibt alles stumm. Deshalb nie pro Ton einen neuen anlegen und ihn nie schließen.
+    let klang = null;
+    window.holeKlang = function() {
+        if (!klang || klang.state === 'closed') klang = new (window.AudioContext || window.webkitAudioContext)();
+        if (klang.state !== 'running') klang.resume().catch(() => {});
+        return klang;
+    };
+
     window.playBeepBase = function(freq = 800, duration = 0.05) {
         if (window.klickTonAktiv === false) return; 
         try {
-            const AudioContext = window.AudioContext || window.webkitAudioContext;
-            const audioCtx = new AudioContext();
+            const audioCtx = window.holeKlang();
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = 'square';
@@ -58,6 +66,7 @@
             gain.connect(audioCtx.destination);
             osc.start();
             osc.stop(audioCtx.currentTime + duration);
+            osc.onended = () => gain.disconnect();
         } catch(e) {}
     };
 

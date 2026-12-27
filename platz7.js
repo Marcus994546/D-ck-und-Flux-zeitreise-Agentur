@@ -40,7 +40,7 @@ let p7Zeiten = [], p7Ton = null;
 function p7LampeStopp() {
     p7Zeiten.forEach(clearTimeout);
     p7Zeiten = [];
-    if (p7Ton) { try { p7Ton.close(); } catch (e) { /* schon zu */ } p7Ton = null; }
+    if (p7Ton) { p7Ton.ton.stop(); p7Ton.laut.disconnect(); p7Ton = null; }
     zfLampeBelegt = false;
     p7Dunkel(false);
 }
@@ -59,12 +59,13 @@ function p7Lampe() {
     let ctx = null, laut = null;
     if (window.klickTonAktiv !== false) {
         try {
-            ctx = p7Ton = new (window.AudioContext || window.webkitAudioContext)();
+            ctx = window.holeKlang();
             const ton = ctx.createOscillator();
             laut = ctx.createGain();
             ton.frequency.value = 700; laut.gain.value = 0;
             ton.connect(laut); laut.connect(ctx.destination);
             ton.start();
+            p7Ton = { ton, laut };
         } catch (e) { ctx = null; }
     }
     let t = P7_VORLAUF_MS;

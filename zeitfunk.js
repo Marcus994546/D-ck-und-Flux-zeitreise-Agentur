@@ -58,7 +58,7 @@ function zfTonStart() {
     zfTonStopp();
     if (window.klickTonAktiv === false) return;
     try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = window.holeKlang();
         const puffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const daten = puffer.getChannelData(0);
         for (let i = 0; i < daten.length; i++) daten[i] = Math.random() * 2 - 1;
@@ -70,7 +70,7 @@ function zfTonStart() {
         pfeifen.connect(leisePfeifen); leisePfeifen.connect(ctx.destination);
         leiseRauschen.gain.value = 0.03;
         rauschen.start(); pfeifen.start();
-        zfTon = { ctx, leiseRauschen, leisePfeifen, pfeifen };
+        zfTon = { rauschen, leiseRauschen, leisePfeifen, pfeifen };
     } catch (e) { zfTon = null; }
 }
 function zfTonStelle(guete, frequenz) {
@@ -81,7 +81,8 @@ function zfTonStelle(guete, frequenz) {
 }
 function zfTonStopp() {
     if (!zfTon) return;
-    try { zfTon.ctx.close(); } catch (e) { /* schon zu */ }
+    zfTon.rauschen.stop(); zfTon.pfeifen.stop();
+    zfTon.leiseRauschen.disconnect(); zfTon.leisePfeifen.disconnect();
     zfTon = null;
 }
 
@@ -269,14 +270,14 @@ function zfLampeAntippen() {
     zfVorfuehrung = true;
     if (window.klickTonAktiv === false) return;
     try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = window.holeKlang();
         const ton = ctx.createOscillator(), laut = ctx.createGain();
         ton.frequency.value = 700; laut.gain.value = 0;
         ton.connect(laut); laut.connect(ctx.destination);
         ZF_BLINK.split('').forEach((b, i) => laut.gain.setValueAtTime(b === '1' ? 0.05 : 0, ctx.currentTime + i * ZF_TAKT_MS / 1000));
         const ende = ZF_BLINK.length * ZF_TAKT_MS / 1000;
         ton.start(); ton.stop(ctx.currentTime + ende);
-        ton.onended = () => ctx.close();
+        ton.onended = () => laut.disconnect();
     } catch (e) { /* ohne Ton geht es auch */ }
 }
 
