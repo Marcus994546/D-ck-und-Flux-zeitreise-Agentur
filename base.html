@@ -235,7 +235,7 @@
 </div>
 
 <div id="artifact-detail-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;">
-    <div style="background:#0a0514; border:1px solid #c060ff; box-shadow:0 0 30px rgba(192,96,255,0.5); border-radius:6px; padding:20px; width:min(380px, 90vw); font-family:'Orbitron', monospace;">
+    <div style="background:#0a0514; border:1px solid #c060ff; box-shadow:0 0 30px rgba(192,96,255,0.5); border-radius:6px; padding:20px; width:min(380px, 90vw); max-height:92vh; overflow-y:auto; box-sizing:border-box; font-family:'Orbitron', monospace;">
         <h3 id="artifact-detail-name" style="color:#c060ff; text-shadow:0 0 10px #c060ff; margin-top:0; font-size:1em;">-</h3>
         <p style="font-size:0.75em; color:#aaa; margin-bottom:0;">Jahr: <b id="artifact-detail-year" style="color:#c060ff;">-</b></p>
         <p id="artifact-detail-story" style="font-size:0.85em; color:#e0c0ff; margin-top:10px; line-height:1.5; font-family:sans-serif;">-</p>
@@ -243,6 +243,7 @@
         <div id="schallplatte-status" style="font-size:0.7em; color:#ff8080; margin-top:6px; font-family:sans-serif;"></div>
         <audio id="schallplatte-audio" src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/99%20Luftbalogs.mp3" preload="none" onerror="const s=document.getElementById('schallplatte-status'); if(s) s.innerText='⚠ Audiodatei konnte nicht geladen werden (URL prüfen).';"></audio>
         <img id="artifact-schriftrolle-bild" style="display:none; width:100%; margin-top:12px; border:1px solid #c060ff; border-radius:4px;" src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/AlienSchriftrolle.jpg" alt="Alien-Schriftrolle" onerror="this.style.display='none'; const s=document.getElementById('schallplatte-status'); if(s) s.innerText='⚠ Bild konnte nicht geladen werden (URL prüfen).';">
+        <img id="artifact-logbuch-bild" style="display:none; width:100%; max-height:52vh; object-fit:contain; box-sizing:border-box; margin-top:12px; border:1px solid #c060ff; border-radius:4px;" src="Audio%20%26%20Bild/Logbuch-Zeitschiff.webp" loading="lazy" alt="Verkohltes Logbuch, Jahr 2199">
         <video id="artifact-datenkristall-video" style="display:none; width:100%; margin-top:12px; border:1px solid #c060ff; border-radius:4px;" controls preload="none" src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/%C3%9Cbertragung.mp4" onerror="this.style.display='none'; const s=document.getElementById('schallplatte-status'); if(s) s.innerText='⚠ Video konnte nicht geladen werden (URL prüfen).';"></video>
         <button id="btn-artifact-teilen" style="width:100%; margin-top:16px; background:none; border:1px solid #0ff; color:#0ff; padding:10px; font-family:monospace; cursor:pointer; border-radius:4px;" onclick="window.artefaktTeilen()">📤 KARTE ÖFFNEN</button>
         <button class="btn-back" style="width:100%; margin-top:8px;" onclick="window.closeArtifactDetail()">SCHLIESSEN</button>
@@ -490,7 +491,7 @@
 <script src="sharecard.js?v=20260828e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261227d"></script>
-<script src="base-app.js?v=20261227q"></script>
+<script src="base-app.js?v=20261227r"></script>
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="backnav.js?v=20260828e"></script>
 <script>

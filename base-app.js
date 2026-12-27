@@ -677,6 +677,8 @@
         if (audio) { audio.pause(); audio.currentTime = 0; }
         const schriftrolleBild = document.getElementById('artifact-schriftrolle-bild');
         if (schriftrolleBild) schriftrolleBild.style.display = a.name.includes('Alien-Schriftrolle') ? 'block' : 'none';
+        const logbuchBild = document.getElementById('artifact-logbuch-bild');
+        if (logbuchBild) logbuchBild.style.display = a.name.includes('Logbuch eines Zeitschiffs') ? 'block' : 'none';
         const datenkristallVideo = document.getElementById('artifact-datenkristall-video');
         if (datenkristallVideo) {
             datenkristallVideo.pause();
