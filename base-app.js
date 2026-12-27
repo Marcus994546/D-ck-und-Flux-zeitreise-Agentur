@@ -684,7 +684,8 @@
             'Verrostete Taschenuhr': 'Taschenuhr-1887.webp',
             'Quantenverschränkter Kompass': 'Kompass-Zwillinge-2214.webp',
             'Holo-Sternenkarten-Fragment': 'Sternenkarte-3042.webp',
-            'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp'
+            'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp',
+            'Legionärs-Plakette': 'Legionaers-Plakette-79.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
