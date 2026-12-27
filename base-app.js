@@ -689,6 +689,20 @@
             if (teil) { bildEl.src = 'Audio%20%26%20Bild/' + artefaktBilder[teil]; bildEl.alt = a.name; }
             else bildEl.removeAttribute('src');
         }
+        // Artefakte mit eigenem Video (läuft stumm in Schleife, Ton über die Video-Leiste)
+        const artefaktVideos = {
+            'Antigravitations-Münze': 'Antigravitations-Muenze.mp4'
+        };
+        const videoEl = document.getElementById('artifact-video');
+        if (videoEl) {
+            const teil = Object.keys(artefaktVideos).find(k => a.name.includes(k));
+            videoEl.style.display = teil ? 'block' : 'none';
+            if (teil) {
+                videoEl.src = 'Audio%20%26%20Bild/' + artefaktVideos[teil];
+                videoEl.muted = true;
+                videoEl.play().catch(() => {});
+            } else { videoEl.pause(); videoEl.removeAttribute('src'); }
+        }
         const datenkristallVideo = document.getElementById('artifact-datenkristall-video');
         if (datenkristallVideo) {
             datenkristallVideo.pause();
@@ -731,6 +745,8 @@
         if (audio) audio.pause();
         const video = document.getElementById('artifact-datenkristall-video');
         if (video) video.pause();
+        const artefaktVideo = document.getElementById('artifact-video');
+        if (artefaktVideo) artefaktVideo.pause();
     };
 
     // Platziert die gesammelten Artefakt-Icons grafisch in den Regalfächern (.regal-fach) der
