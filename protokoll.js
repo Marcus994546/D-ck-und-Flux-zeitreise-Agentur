@@ -7,6 +7,13 @@
 // ============================================================
 
 (function() {
+    // Meldungen zu temporaler Kohärenz und Status gehören nicht ins Protokoll. Sie werden nicht
+    // mehr geschrieben; ältere, schon gespeicherte Einträge blendet die Anzeige hiermit aus.
+    const AUSGEBLENDET = /Kohärenz|^Manueller Override|^Override abgelehnt|Stabilität gefährdet|^Server-Hub hat einen Crashout/;
+    const sichtbar = (d) => !AUSGEBLENDET.test(d.data().text || '');
+    // Etwas mehr laden, damit nach dem Ausblenden noch acht Einträge übrig bleiben.
+    const ANZEIGE = 8, LADEN = 60;
+
     // Wartet, bis die jeweilige Seite ihr eigenes Firebase-Auth-Gate durchlaufen und
     // window.agentName gesetzt hat - läuft auf allen drei Seiten unterschiedlich lang, daher
     // hier bewusst per Polling statt eines einzelnen, seitenspezifischen Promise.
@@ -45,14 +52,15 @@
             const q = window.query(
                 window.collection(window.db, "protokolle", mySlug, "eintraege"),
                 window.orderBy("ts", "desc"),
-                window.limit(8)
+                window.limit(LADEN)
             );
             const snapshot = await window.getDocs(q);
-            if (snapshot.empty) {
+            const eintraege = snapshot.docs.filter(sichtbar).slice(0, ANZEIGE);
+            if (!eintraege.length) {
                 logContainer.innerHTML = '<div class="log-entry" style="opacity:0.5;">Noch keine Protokoll-Einträge vorhanden.</div>';
                 return;
             }
-            logContainer.innerHTML = snapshot.docs.map(d => {
+            logContainer.innerHTML = eintraege.map(d => {
                 const data = d.data();
                 return `<div class="log-entry">&gt; ${window.escHtml ? window.escHtml(data.text) : data.text}</div>`;
             }).join('');
@@ -66,16 +74,17 @@
         const q = window.query(
             window.collection(window.db, "protokolle", mySlug, "eintraege"),
             window.orderBy("ts", "desc"),
-            window.limit(8)
+            window.limit(LADEN)
         );
         protokollListener = window.onSnapshot(q, (snapshot) => {
             const logContainer = document.getElementById('log-display');
             if (!logContainer) return;
-            if (snapshot.empty) {
+            const eintraege = snapshot.docs.filter(sichtbar).slice(0, ANZEIGE);
+            if (!eintraege.length) {
                 logContainer.innerHTML = '<div class="log-entry" style="opacity:0.5;">Noch keine Protokoll-Einträge vorhanden.</div>';
                 return;
             }
-            logContainer.innerHTML = snapshot.docs.map(d => {
+            logContainer.innerHTML = eintraege.map(d => {
                 const data = d.data();
                 return `<div class="log-entry">&gt; ${window.escHtml ? window.escHtml(data.text) : data.text}</div>`;
             }).join('');
@@ -159,7 +168,7 @@
             const zeilen = [];
             snapshot.forEach(d => {
                 const data = d.data();
-                if (!data.ts || typeof data.ts.toMillis !== 'function') return;
+                if (!data.ts || typeof data.ts.toMillis !== 'function' || !sichtbar(d)) return;
                 const ms = data.ts.toMillis();
                 if (ms >= startMs && ms <= endeMs) {
                     zeilen.push({ zeit: data.ts.toDate().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), text: data.text });

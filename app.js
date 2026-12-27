@@ -110,7 +110,6 @@
             clearTimeout(activeAlertTimeout);
             if (typeof updateXP === 'function') updateXP(50);
             playBeep(1400, 0.1);
-            window.logEreignis("Manueller Override durchgeführt: +50 XP erhalten.");
             const navBtn = document.getElementById('status-nav-btn');
             if (navBtn) {
                 navBtn.classList.remove('status-warn-pulse');
@@ -119,7 +118,6 @@
             starteSynchronenZyklus();
             if (document.getElementById('log-display')) f_start();
         } else {
-            window.logEreignis("Override abgelehnt - Status bereits stabil.");
             if (document.getElementById('log-display')) f_start();
         }
     };
@@ -138,7 +136,6 @@
         if (currentSystemStatus === "STABIL") {
             clearTimeout(activeAlertTimeout);
             playBeep(400, 0.2); 
-            window.logEreignis("Manueller Eingriff durchgeführt - Stabilität gefährdet.");
             
             erzeugeWarnSequenz(); 
             
@@ -178,7 +175,6 @@
                     if (navBtn) navBtn.classList.remove('status-warn-pulse');
                     erzwingeStatus('INSTABIL', 'status-crit', true);
                     if (navBtn) navBtn.classList.add('alert-pulse');
-                    window.logEreignis("System-Reset: Kohärenz unter 80% gefallen, Status INSTABIL.");
                     if (document.getElementById('log-display')) f_start();
                     playBeep(200, 0.3);
                 }
@@ -244,7 +240,6 @@
                     currentCoherence = 55.0 + Math.random() * 10;
                     const display = document.getElementById('coherence-display');
                     if (display) display.innerText = currentCoherence.toFixed(1) + "%";
-                    window.logEreignis("Server-Hub hat einen Crashout erfolgreich verhindert.");
                     if (document.getElementById('log-display')) f_start();
                     const modal = document.getElementById('crashout-averted-modal');
                     const textEl = document.getElementById('crashout-averted-text');
@@ -256,7 +251,6 @@
                 }
             }
             crashSequenceActive = true;
-            window.logEreignis("System-Crashout ausgeführt: Kohärenz unter 50% gefallen.");
             if (document.getElementById('log-display')) f_start();
             // Vorher fehlte hier komplett die Sound-/Bildeffekt-Sequenz (Crash-Sound, Hum,
             // Flash, Reboot-Bildschirm) - der Crash kam bisher lautlos und ohne Übergang.
@@ -303,7 +297,6 @@
         currentSystemStatus = "WARNUNG";
         erzwingeStatus('WARNUNG', 'status-warn', true);
         if (navBtn) navBtn.classList.add('status-warn-pulse');
-        window.logEreignis("Warnung: Temporale Kohärenz sinkt - System unter Beobachtung.");
         if (document.getElementById('log-display')) f_start();
     }
 
