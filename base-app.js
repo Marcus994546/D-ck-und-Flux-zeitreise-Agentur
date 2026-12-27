@@ -62,7 +62,7 @@
     };
 
     // --- GAME STATE & RÄUME ---
-    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, codeknacker: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
     // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
     let basisGeladen = false;
 
@@ -114,7 +114,6 @@
     function scaledQuantumWarpChancePct(lvl) { return 30 + (lvl - 1) * 5; } // 30% -> 75% bei Lvl10
     function scaledArchivJourneyMinutes(lvl) { return Math.max(5, 30 - (lvl - 1) * 2); }
     function scaledTechnikDeckDiscountPct(lvl) { return 5 + (lvl - 1) * 2; }
-    function scaledServerHubPct(lvl) { return 10 + (lvl - 1) * 2; }
     function scaledImpulsCredits(lvl) { return 1000 + (lvl - 1) * 100; }
     function scaledImpulsMaterie(lvl) { return 2 + Math.floor((lvl - 1) / 2); }
     function scaledImpulsAgentLevelBonus(lvl) { return lvl >= 10 ? 3 : (lvl >= 5 ? 2 : 1); }
@@ -391,7 +390,7 @@
         'KYBERNETIK-STATION':      { text: '+2 m GPS-Ankunftsradius, dauerhaft' },
         'RESONANZ-KAMMER':         { text: '5% Chance auf doppelten Missions-Loot' },
         'TECHNIK-DECK':            { text: '5% Rabatt auf alle Raum-Ausbaukosten' },
-        'SERVER-HUB':              { text: '10% Chance, eine Warnung sofort abzufangen' },
+        'SERVER-HUB':              { text: 'Täglich eine Nachricht aus der Zukunft' },
         'KRYO-DEPOT':              { text: '+3 maximale Agenten-Plätze, dauerhaft (insgesamt 11)' },
         'RENAISSANCE-GENERATOR':   { text: 'Verkauft Chronos-Zellen gegen Credits' }
     };
@@ -435,7 +434,9 @@
             if (typeof gameState.pendingRewards[k] !== 'number' || isNaN(gameState.pendingRewards[k])) gameState.pendingRewards[k] = 0;
         });
         const riss = gameState.pendingRewards.riss || (gameState.pendingRewards.riss = {}); // Zeitriss-Beute
-        ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof riss[k] !== 'number' || isNaN(riss[k])) riss[k] = 0; });
+        const code = gameState.pendingRewards.code || (gameState.pendingRewards.code = {}); // Code-Knacker
+        [riss, code].forEach(topf => ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof topf[k] !== 'number' || isNaN(topf[k])) topf[k] = 0; }));
+        if (gameState.pendingRewards.finale !== 1) gameState.pendingRewards.finale = 0;
         if (!Array.isArray(gameState.agents)) gameState.agents = [];
         if (!Array.isArray(gameState.boostFenster)) gameState.boostFenster = [];
         // Laufende Boosts aus älteren Spielständen als Zeitfenster übernehmen.
@@ -1174,7 +1175,7 @@
         { n: 'FLUX-REAKTOR', d: 'Energieerzeugung für die Basis.' }, { n: 'HOCHSPANNUNGS-VERTEILER', d: 'Stabilisiert das Stromnetz.' },
         { n: 'QUANTEN-LABOR', d: 'Ermöglicht technische Forschung.' }, { n: 'PARADOXON-FILTER', d: 'Riskanter Quanten-Warp zur Artefakt-Bergung.' },
         { n: 'ARTEFAKT-ARCHIV', d: 'Generiert passives Einkommen.' }, { n: 'TECHNIK-DECK', d: 'Rabatte auf neue Flux-Modelle.' },
-        { n: 'AGENTEN-QUARTIERE', d: 'Erhöht das Personal-Limit.' }, { n: 'SERVER-HUB', d: 'Schützt vor Credit-Diebstahl.' },
+        { n: 'AGENTEN-QUARTIERE', d: 'Erhöht das Personal-Limit.' }, { n: 'SERVER-HUB', d: 'Fängt Nachrichten aus der Zukunft ab.' },
         { n: 'IMPULS-KONDENSATOR', d: 'Speichert massive Energiemengen.' }, { n: 'OSZILLATIONS-KAMMER', d: 'Frequenz-Feinabstimmung.' },
         { n: 'TRANSFORMATOREN-STATION', d: 'Wandelt rohe Energie um.' }, { n: 'RENAISSANCE-GENERATOR', d: 'Strom aus Schrott.' },
         { n: 'THERMO-KOPPLER', d: 'Nutzt Erdwärme der Ödnis.' }, { n: 'KINETIK-LABOR', d: 'Erforschung von Bewegungsenergie.' },
@@ -1235,6 +1236,7 @@
                 if (parsed.overdrivePct !== undefined) gameState.overdrivePct = parsed.overdrivePct;
                 if (parsed.overdriveEndTs !== undefined) gameState.overdriveEndTs = parsed.overdriveEndTs;
                 if (Array.isArray(parsed.boostFenster)) gameState.boostFenster = parsed.boostFenster;
+                if (parsed.codeknacker) gameState.codeknacker = parsed.codeknacker;
                 if (parsed.baseData) gameState.baseData = parsed.baseData;
                 if (Array.isArray(parsed.agents)) gameState.agents = parsed.agents;
                 if (parsed.agentSystemUnlocked) gameState.agentSystemUnlocked = true;
@@ -1309,6 +1311,7 @@
                     if (data.pendingRewards) gameState.pendingRewards = data.pendingRewards;
                     if (Array.isArray(data.archivMeilensteineGezeigt)) gameState.archivMeilensteineGezeigt = data.archivMeilensteineGezeigt;
                     if (data.zeitriss) gameState.zeitriss = data.zeitriss;
+                    if (data.codeknacker) gameState.codeknacker = data.codeknacker;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1393,6 +1396,7 @@
                     boostFenster: gameState.boostFenster || [],
                     pendingRewards: gameState.pendingRewards,
                     zeitriss: gameState.zeitriss || {},
+                    codeknacker: gameState.codeknacker || {},
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
@@ -1650,13 +1654,18 @@
     // werden erst auf Knopfdruck gutgeschrieben. Artefakte sind ausdrücklich ausgenommen und
     // landen weiterhin direkt im Lager.
     // Alles, was zum Einsammeln bereitliegt: Raum-Produktion plus Zeitriss-Beute.
+    // Abschlussbelohnung für den roten Schalter - dieselben Werte wie in der Server-Funktion.
+    const CK_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
     function sammelSumme() {
-        const p = gameState.pendingRewards || {}, r = p.riss || {};
+        const p = gameState.pendingRewards || {};
+        const toepfe = [p, p.riss || {}, p.code || {}].concat(p.finale ? [CK_FINALE] : []);
+        const summe = k => toepfe.reduce((s, t) => s + (t[k] || 0), 0);
         return {
-            credits: (p.credits || 0) + (r.credits || 0),
-            materiezellen: (p.materiezellen || 0) + (r.materiezellen || 0),
-            chronoszellen: (p.chronoszellen || 0) + (r.chronoszellen || 0),
-            rissCredits: r.credits || 0
+            credits: summe('credits'),
+            materiezellen: summe('materiezellen'),
+            chronoszellen: summe('chronoszellen'),
+            rissCredits: (p.riss || {}).credits || 0,
+            codeCredits: ((p.code || {}).credits || 0) + (p.finale ? CK_FINALE.credits : 0)
         };
     }
     window.openSammelSystem = function() {
@@ -1674,6 +1683,7 @@
             if (p.materiezellen > 0) html += '<div>🧬 ' + p.materiezellen + ' Materiezellen</div>';
             if (p.chronoszellen > 0) html += '<div>⏳ ' + p.chronoszellen + ' Chronos-Zellen</div>';
             if (p.rissCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">⚡ davon aus Zeitrissen: ' + p.rissCredits.toLocaleString('de-DE') + ' Credits</div>';
+            if (p.codeCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">🔐 davon aus Nachrichten: ' + p.codeCredits.toLocaleString('de-DE') + ' Credits</div>';
             liste.innerHTML = html;
         }
         if (btn) btn.disabled = !hatEtwas;
@@ -1715,7 +1725,7 @@
         gameState.credits += ergebnis.credits;
         gameState.materieZellen += ergebnis.materiezellen;
         gameState.chronosZellen += ergebnis.chronoszellen;
-        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');
@@ -2162,7 +2172,7 @@
         'KYBERNETIK-STATION': 'Vergrößert den GPS-Ankunftsradius bei Missionen im Hauptterminal, was das Erreichen eines Zielpunkts erleichtert. Der Bonus wächst alle zwei Level um einen weiteren Meter.',
         'RESONANZ-KAMMER': 'Gibt bei jedem abgeschlossenen Mission-Loot im Hauptterminal eine Zufallschance auf komplett verdoppelte Belohnung (Credits, Materiezellen und XP gleichermaßen). Die Chance wächst mit dem Raum-Level von 5% um jeweils 1 Prozentpunkt weiter.',
         'TECHNIK-DECK': 'Gewährt einen Rabatt auf die Materiezellen-Kosten beim Bau neuer Räume. Der Rabatt wächst mit dem Raum-Level von 5% um jeweils 2 Prozentpunkte weiter.',
-        'SERVER-HUB': 'Kann im Hauptterminal einen drohenden Übergang zu WARNUNG direkt abfangen, sodass die Kohärenz stabil bleibt. Die Abfangchance wächst mit dem Raum-Level von 10% um jeweils 2 Prozentpunkte weiter.',
+        'SERVER-HUB': 'Der Server-Hub fängt einmal am Tag eine verschlüsselte Nachricht aus der Zukunft ab. Tippe im Raum das Holo-Terminal an und knacke den Code aus 4 Zeichen - dann liest du den nächsten Teil der Geschichte und bekommst Credits.<br><br><b style="color:#c060ff;">Level:</b> 5 Versuche und 200 Credits, je Level 100 Credits mehr. Ab Level 5 ein Versuch mehr und 1 Materiezelle, auf Level 10 7 Versuche und zusätzlich 1 Chronos-Zelle. Alles landet im Sammel-System.<br><br>Schaffst du den Code nicht, kommt dieselbe Nachricht am nächsten Tag mit neuem Code. Im Chronik-Speicher kannst du alles nachlesen.',
         'KRYO-DEPOT': 'Erweitert das globale Agenten-Limit über die Basis von 8 hinaus. Der Bonus wächst alle zwei Level um einen weiteren Platz.',
         'SUBRAUM-NEXUS': 'Der VIP-Raum der Agentur mit fünf eigenständigen Stationen: Holoprojektor (Direktkanal zur Administration, 1 Chronos-Zelle pro Nachricht), Bio-Rekonstruktions-Kapsel (Wiederbelebung gestorbener Agenten für 25 Chronos-Zellen), Schattensyndikat-Terminal (Schwarzmarkt für fehlende Artefakte), Temporale Rohrpost (globale Drops der Administration) und Infostand. Produziert unabhängig von einem Agenten dauerhaft 100 Credits pro Stunde, mit zugewiesenem Agenten zusätzlich alle 3 Stunden 1 Materiezelle. Dieser Raum kann selbst nicht gelevelt werden.'
     };
@@ -2175,7 +2185,7 @@
         if (!titleEl || !bodyEl) return;
         titleEl.innerText = '[ ' + roomDisplayName(roomType) + (roomType !== 'ZENTRALE' ? ' · LVL ' + level : '') + ' ]';
         const category = roomEffectCategory(roomType);
-        const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[roomType === 'ANOMALIE-DETEKTOR' ? '' : category] || (roomType === 'ANOMALIE-DETEKTOR' && 'Interaktiver Raum') || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
+        const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[['ANOMALIE-DETEKTOR', 'SERVER-HUB'].includes(roomType) ? '' : category] || (['ANOMALIE-DETEKTOR', 'SERVER-HUB'].includes(roomType) && 'Interaktiver Raum') || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
         const detail = ROOM_DETAILED_INFO[roomDisplayName(roomType)] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
         bodyEl.innerHTML =
             '<div style="margin-bottom:8px;"><b style="color:#0ff;">Kategorie:</b> ' + categoryLabel + '</div>' +
@@ -2258,7 +2268,9 @@
         } else if (roomType === 'TECHNIK-DECK') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledTechnikDeckDiscountPct(level), scaledTechnikDeckDiscountPct(nextLevel), '% Rabatt auf Raumausbau');
         } else if (roomType === 'SERVER-HUB') {
-            productionHtml = roomLevelCompareHtml(level, nextLevel, scaledServerHubPct(level), scaledServerHubPct(nextLevel), '% Abfangchance');
+            productionHtml = level === nextLevel
+                ? '<div style="color:#0f8;">Code-Knacker (Maximallevel)</div><div>' + ckText(level) + '</div>'
+                : '<div style="color:#aaa;">Code-Knacker jetzt: ' + ckText(level) + '</div><div style="color:#0f8;">Level ' + nextLevel + ': ' + ckText(nextLevel) + '</div>';
         } else if (roomType === 'ANOMALIE-DETEKTOR') {
             productionHtml = level === nextLevel
                 ? '<div style="color:#0f8;">Zeitrisse (Maximallevel)</div><div>' + rissText(level) + '</div>'
@@ -2583,6 +2595,12 @@
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Zeitrisse bringen ' + rissText(roomLevelOf(roomType)) +
                 (hatScanner ? ' <span style="opacity:0.7;">(Scanner im Raum anklicken: 1× täglich ein Riss)</span>'
                     : ' <span style="color:#ffcc00;">(Für den täglichen Riss fehlt der Zeitriss-Scanner)</span>');
+        }
+        if (roomType === 'SERVER-HUB') {
+            const hatTerminal = typeof inventory !== 'undefined' && (parseInt(inventory.hub_terminal) || 0) > 0;
+            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Täglich eine verschlüsselte Nachricht: ' + ckText(roomLevelOf(roomType)) +
+                (hatTerminal ? ' <span style="opacity:0.7;">(Holo-Terminal im Raum anklicken)</span>'
+                    : ' <span style="color:#ffcc00;">(Zum Knacken fehlt das Holo-Terminal)</span>');
         }
         if (PASSIVE_ROOMS[roomType]) {
             return PASSIVE_ROOMS[roomType].text;
@@ -3012,7 +3030,8 @@
 const extensionMenus = `
 <div id="menu-server-hub" style="display:none; flex-direction:column; gap:15px;">
     <div class="upgrade-card"><b>[ NEURO-SERVER CLUSTER ]</b><p style="font-size: 0.7em; color: #aaa;">Rechenknoten. (Max. 4)</p><button id="btn-buy-hub-server" onclick="window.buyFurniture('hub_server', 2500)" class="btn-upgrade-exec">KAUFEN (2500 C)</button></div>
-    <div class="upgrade-card"><b>[ HOLO-TERMINAL ]</b><p style="font-size: 0.7em; color: #aaa;">Zentrales Interface.</p><button id="btn-buy-hub-terminal" onclick="window.buyFurniture('hub_terminal', 1800)" class="btn-upgrade-exec">KAUFEN (1800 C)</button></div>
+    <div class="upgrade-card"><b>[ HOLO-TERMINAL ]</b><p style="font-size: 0.7em; color: #aaa;">Code-Knacker: antippen und die Nachricht des Tages entschlüsseln.</p><button id="btn-buy-hub-terminal" onclick="window.buyFurniture('hub_terminal', 1800)" class="btn-upgrade-exec">KAUFEN (1800 C)</button></div>
+    <div class="upgrade-card"><b>[ CHRONIK-SPEICHER ]</b><p style="font-size: 0.7em; color: #aaa;">Alle entschlüsselten Nachrichten nachlesen.</p><button id="btn-buy-hub-chronik" onclick="window.buyFurniture('hub_chronik', 1200)" class="btn-upgrade-exec">KAUFEN (1200 C)</button></div>
     <div class="upgrade-card"><b>[ PLASMA-KERN LAMPE ]</b><button id="btn-buy-hub-lampe" onclick="window.buyFurniture('hub_lampe', 150)" class="btn-upgrade-exec">KAUFEN (150 C)</button></div>
 </div>
 <div id="menu-technik-deck" style="display:none; flex-direction:column; gap:15px;">
@@ -3156,7 +3175,7 @@ window.spawnFurniture = (type, count) => {
         const allLimits = {
             desk: 1, lampe: 1, kartograph: 1, server: 2,
             regal: 8, lampe_archiv: 1, lampe_quartier: 1, bett: 4,
-            hub_server: 4, hub_terminal: 1, hub_lampe: 1,
+            hub_server: 4, hub_terminal: 1, hub_lampe: 1, hub_chronik: 1,
             werkbank: 1, montagearm: 4, fabricator: 1, teststand: 1, lampe_technik: 1,
             reaktor: 1, hv_leitung: 3, plasma_lampe: 1
         };
@@ -6393,7 +6412,7 @@ function sammleBoosts() {
     raum('QUANTEN-LABOR', l => '+' + scaledQuantenLaborBonusPct(l) + '% auf alle XP-Belohnungen');
     raum('RESONANZ-KAMMER', l => scaledResonanzPct(l) + '% Chance auf doppelten Missions-Loot');
     raum('KYBERNETIK-STATION', l => '+' + scaledKybernetikMeters(l) + ' m GPS-Ankunftsradius');
-    raum('SERVER-HUB', l => scaledServerHubPct(l) + '% Chance, eine Warnung sofort abzufangen');
+    raum('SERVER-HUB', l => 'Code-Knacker: ' + ckText(l));
     raum('ANOMALIE-DETEKTOR', l => 'Zeitrisse bringen ' + rissText(l));
     raum('TECHNIK-DECK', l => scaledTechnikDeckDiscountPct(l) + '% Rabatt auf Materiezellen beim Raumbau');
     raum('KRYO-DEPOT', l => '+' + scaledKryoDepotBonus(l) + ' Agenten-Plätze');

@@ -10,7 +10,7 @@
     <title>Dück & Flux | Agency Base</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
     
-    <link rel="stylesheet" href="base-style.css?v=20261227d">
+    <link rel="stylesheet" href="base-style.css?v=20261227e">
 </head>
 <body>
 
@@ -140,6 +140,28 @@
         <h3 style="color:#0f8; text-shadow:0 0 10px #0f8; margin:0;">[ DEINE BOOSTS ]</h3>
         <div id="boost-liste" style="overflow-y:auto; margin-bottom:12px;"></div>
         <button class="btn-back" style="width:100%; flex-shrink:0;" onclick="window.closeBoostUebersicht()">SCHLIESSEN</button>
+    </div>
+</div>
+
+<div id="code-overlay" class="ck-overlay">
+    <div class="ck-fenster">
+        <h3>[ CODE-KNACKER ]</h3>
+        <div id="code-inhalt" class="ck-inhalt"></div>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeCodeKnacker()">SCHLIESSEN</button>
+    </div>
+</div>
+<div id="chronik-overlay" class="ck-overlay">
+    <div class="ck-fenster">
+        <h3>[ CHRONIK-SPEICHER ]</h3>
+        <div id="chronik-inhalt" class="ck-inhalt"></div>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeChronik()">SCHLIESSEN</button>
+    </div>
+</div>
+<div id="schalter-overlay" class="ck-overlay">
+    <div class="ck-fenster ck-rot">
+        <h3>[ DER ROTE SCHALTER ]</h3>
+        <div id="schalter-inhalt" class="ck-inhalt"></div>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeSchalter()">SCHLIESSEN</button>
     </div>
 </div>
 
@@ -468,7 +490,8 @@
 <script src="sharecard.js?v=20260828e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261227d"></script>
-<script src="base-app.js?v=20261227o"></script>
+<script src="base-app.js?v=20261227p"></script>
+<script src="codeknacker.js?v=20261227a"></script>
 <script src="backnav.js?v=20260828e"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert alle Raum-/Popup-Paare der Basis.
@@ -487,6 +510,9 @@
         window.registerBackable('openRohrpost', 'closeRohrpostAdmin');
         window.registerBackable('openForgeTerminal', 'closeForgeTerminal');
         window.registerBackable('openSammelSystem', 'closeSammelSystem');
+        window.registerBackable('openCodeKnacker', 'closeCodeKnacker');
+        window.registerBackable('openChronik', 'closeChronik');
+        window.registerBackable('openSchalter', 'closeSchalter');
         window.registerBackable('openBoostUebersicht', 'closeBoostUebersicht');
         window.registerBackable('zeigeArchivZeitachse', 'closeArchivZeitachse');
         window.registerBackable('zeigeArchivMeilenstein', 'closeArchivMeilenstein');

@@ -601,6 +601,9 @@ const SAMMEL_MAX_MATERIEZELLEN_PRO_AGENT_STUNDE = 20;
 const SAMMEL_MAX_CHRONOSZELLEN_STUNDE = 10; // nicht pro Agent, da nur Subraum-Nexus Chronos liefert
 const SAMMEL_MAX_NACHHOL_STUNDEN = 14 * 24; // Deckel bei max. 14 Tagen, auch bei sehr langer Abwesenheit
 const SAMMEL_MAX_CREDITS_PRO_ZEITRISS = 1900; // Anomalie-Detektor Level 10 (rissWerte in base-app.js)
+const SAMMEL_MAX_CREDITS_PRO_CODE = 1100; // Server-Hub Level 10 (ckWerte in codeknacker.js)
+// Einmal je Konto für den roten Schalter (CK_FINALE in base-app.js)
+const SAMMEL_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
 
 exports.sammelBelohnungEinsammeln = onCall(async (request) => {
   const auth = request.auth;
@@ -621,7 +624,12 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const beansprucht = baseData.pendingRewards || { credits: 0, materiezellen: 0, chronoszellen: 0 };
     // Beute aus Zeitrissen liegt getrennt: Sie hängt nicht an Agenten und Zeit, sondern an der Zahl der Risse.
     const riss = beansprucht.riss || {};
-    if ([beansprucht, riss].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
+    const code = beansprucht.code || {};
+    // Die Abschlussbelohnung gibt es erst nach allen 30 Nachrichten und nur ein einziges Mal.
+    const finaleOffen = beansprucht.finale === 1 && !baseData.finaleAusgezahlt
+      && ((baseData.codeknacker || {}).geloest || 0) >= 30;
+    const finale = finaleOffen ? SAMMEL_FINALE : { credits: 0, materiezellen: 0, chronoszellen: 0 };
+    if (!finaleOffen && [beansprucht, riss, code].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
       return { credits: 0, materiezellen: 0, chronoszellen: 0, gekappt: false };
     }
 
@@ -640,12 +648,19 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const rissMaterie = Math.min(riss.materiezellen || 0, maxRisse);
     const rissChronos = Math.min(riss.chronoszellen || 0, maxRisse);
 
-    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits;
-    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie;
-    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos;
-    const gekappt = gutgeschriebenCredits < (beansprucht.credits || 0) + (riss.credits || 0)
-      || gutgeschriebenMaterie < (beansprucht.materiezellen || 0) + (riss.materiezellen || 0)
-      || gutgeschriebenChronos < (beansprucht.chronoszellen || 0) + (riss.chronoszellen || 0);
+    // Code-Knacker: höchstens eine Nachricht pro Tag, plus Puffer.
+    const maxCodes = Math.floor(vergangeneStunden / 24) + 2;
+    const codeCredits = Math.min(code.credits || 0, maxCodes * SAMMEL_MAX_CREDITS_PRO_CODE);
+    const codeMaterie = Math.min(code.materiezellen || 0, maxCodes);
+    const codeChronos = Math.min(code.chronoszellen || 0, maxCodes);
+
+    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + finale.credits;
+    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + finale.materiezellen;
+    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos + codeChronos + finale.chronoszellen;
+    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + finale[k];
+    const gekappt = gutgeschriebenCredits < verlangt('credits')
+      || gutgeschriebenMaterie < verlangt('materiezellen')
+      || gutgeschriebenChronos < verlangt('chronoszellen');
 
     tx.set(agentRef, {
       credits: (agentData.credits || 0) + Math.round(gutgeschriebenCredits),
@@ -654,7 +669,9 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     }, { merge: true });
 
     tx.set(baseRef, {
-      pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 } },
+      pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 },
+        code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 },
+      ...(finaleOffen ? { finaleAusgezahlt: true } : {}),
       letzteSammlung: jetzt
     }, { merge: true });
 

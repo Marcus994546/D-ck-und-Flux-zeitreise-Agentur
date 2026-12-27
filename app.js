@@ -46,8 +46,7 @@
     window.passiveRoomEffects = {
         quantenLabor: 0,
         kybernetikStation: 0,
-        resonanzKammer: 0,
-        serverHub: 0
+        resonanzKammer: 0
     };
     window.loadPassiveRoomEffects = async function() {
         if (!window.db || !window.getDoc || !window.agentName) return;
@@ -61,8 +60,7 @@
             window.passiveRoomEffects = {
                 quantenLabor: levelOf('QUANTEN-LABOR'),
                 kybernetikStation: levelOf('KYBERNETIK-STATION'),
-                resonanzKammer: levelOf('RESONANZ-KAMMER'),
-                serverHub: levelOf('SERVER-HUB')
+                resonanzKammer: levelOf('RESONANZ-KAMMER')
             };
         } catch (e) {}
     };
@@ -72,7 +70,6 @@
     function scaledQuantenLaborBonusPct(lvl) { return 2 + (lvl - 1) * 1; }
     function scaledKybernetikMeters(lvl) { return 2 + Math.floor((lvl - 1) / 2); }
     function scaledResonanzPct(lvl) { return 5 + (lvl - 1) * 1; }
-    function scaledServerHubPct(lvl) { return 10 + (lvl - 1) * 2; }
 
     let statusCache = "";
     let isInstabil = false;
@@ -210,32 +207,7 @@
         }, 7000);
     };
 
-    // Kleines, in sich geschlossenes Popup für passive Basis-Effekte, die den Spieler im
-    // Hauptterminal direkt informieren sollen (z.B. Server-Hub) - unabhängig von den
-    // größeren Modal-/Alert-Systemen an anderer Stelle im Code.
-    function showPassiveRoomPopup(msg) {
-        const el = document.createElement('div');
-        el.className = 'top-level';
-        el.style.cssText = 'position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:99999; background:rgba(0,20,25,0.95); color:#0ff; border:1px solid #0ff; box-shadow:0 0 20px rgba(0,255,255,0.4); padding:14px 22px; border-radius:6px; font-family:monospace; font-size:0.85em; text-align:center; max-width:90vw;';
-        el.innerText = msg;
-        document.body.appendChild(el);
-        setTimeout(() => {
-            el.style.transition = 'opacity 1s ease-out';
-            el.style.opacity = '0';
-            setTimeout(() => el.remove(), 1000);
-        }, 3500);
-    }
-
     function erzeugeWarnSequenz() {
-        // Server-Hub: Chance, den Übergang zu WARNUNG direkt abzufangen (skaliert mit
-        // Raum-Level) - Kohärenz bleibt unangetastet, der Status bleibt schlicht auf STABIL stehen.
-        if (window.passiveRoomEffects && window.passiveRoomEffects.serverHub > 0) {
-            const pct = scaledServerHubPct(window.passiveRoomEffects.serverHub);
-            if (Math.random() * 100 < pct) {
-                showPassiveRoomPopup('Server-Hub hat abfallende Kohärenz wieder stabilisiert.');
-                return;
-            }
-        }
         const navBtn = document.getElementById('status-nav-btn');
         currentSystemStatus = "WARNUNG";
         erzwingeStatus('WARNUNG', 'status-warn', true);

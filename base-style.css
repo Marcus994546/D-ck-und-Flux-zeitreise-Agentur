@@ -1699,3 +1699,48 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 @keyframes zeitriss-puls { from { transform: scale(0.85) rotate(-5deg); opacity: 0.8; } to { transform: scale(1.12) rotate(5deg); opacity: 1; } }
 /* Der Chronon-Kristall steht vor dem Zeitriss-Scanner: Tipps sollen den Scanner erreichen. */
 .item-chronon-kristall, .item-chronon-kristall * { pointer-events: none; }
+
+/* === SERVER-HUB: Code-Knacker, Chronik-Speicher, roter Schalter (siehe codeknacker.js) === */
+.item-hub-terminal.ck-neu::after { content: '✉'; position: absolute; bottom: 210%; left: 50%; margin-left: -9px; width: 18px; text-align: center; font-size: 18px; color: #ffd400; text-shadow: 0 0 8px #ffd400; animation: ck-blink 0.8s ease-in-out infinite alternate; }
+@keyframes ck-blink { from { opacity: 0.35; } to { opacity: 1; } }
+.item-hub-chronik { left: 3%; bottom: 10px; width: 50px; height: 76px; z-index: 12; }
+.chr-sockel { position: absolute; bottom: 0; left: 8px; right: 8px; height: 16px; background: #141418; border: 1px solid #0ff; border-radius: 3px; }
+.chr-scheibe { position: absolute; left: 4px; right: 4px; height: 6px; border-radius: 50%; border: 1px solid #0ff; background: rgba(0,255,255,0.15); bottom: 22px; }
+.chr-scheibe + .chr-scheibe { bottom: 31px; left: 9px; right: 9px; }
+.chr-kristall { position: absolute; top: 4px; left: 17px; width: 16px; height: 26px; background: linear-gradient(#fff, #0ff 45%, #60f); clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); animation: chr-schweben 2s ease-in-out infinite alternate; }
+@keyframes chr-schweben { from { transform: translateY(-2px); } to { transform: translateY(4px); } }
+.item-roter-schalter { right: 3%; bottom: 10px; width: 54px; height: 48px; z-index: 12; }
+.rsw-kasten { position: absolute; bottom: 0; left: 0; right: 0; height: 28px; background: #1a1a1a; border: 2px solid #ffcc00; border-radius: 4px; }
+.rsw-knopf { position: absolute; bottom: 24px; left: 11px; width: 32px; height: 20px; border-radius: 16px 16px 4px 4px; background: radial-gradient(circle at 40% 30%, #ff9a9a, #e00 60%, #800); box-shadow: 0 0 14px #f00; animation: ck-blink 0.9s ease-in-out infinite alternate; }
+.ck-overlay { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.88); align-items: center; justify-content: center; }
+.ck-fenster { display: flex; flex-direction: column; box-sizing: border-box; width: min(400px, 94vw); max-height: 92vh; padding: 16px; border-radius: 6px; background: #070a14; border: 1px solid #0ff; box-shadow: 0 0 30px rgba(0,255,255,0.4); font-family: 'Orbitron', monospace; }
+.ck-fenster h3 { margin: 0 0 8px; color: #0ff; text-shadow: 0 0 10px #0ff; }
+.ck-fenster.ck-rot { border-color: #f33; box-shadow: 0 0 30px rgba(255,40,40,0.5); }
+.ck-fenster.ck-rot h3 { color: #f55; text-shadow: 0 0 10px #f00; }
+.ck-inhalt { overflow-y: auto; margin-bottom: 12px; font-family: sans-serif; color: #ddd; }
+.ck-zu-knopf { width: 100%; flex-shrink: 0; }
+.ck-kopf { font-size: 0.75em; color: #888; margin-bottom: 6px; }
+.ck-text { padding: 10px; margin-bottom: 10px; border: 1px dashed rgba(0,255,255,0.4); border-radius: 4px; font-family: monospace; font-size: 0.85em; color: #4a9; line-height: 1.5; white-space: pre-line; word-break: break-word; }
+.ck-text.ck-klar { color: #fff; font-family: sans-serif; font-size: 1em; border-style: solid; animation: ck-auf 1.2s ease-out; }
+@keyframes ck-auf { from { opacity: 0; letter-spacing: 3px; } to { opacity: 1; letter-spacing: 0; } }
+.ck-versuch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.ck-reihe { display: flex; gap: 6px; }
+.ck-feld { width: 30px; height: 30px; box-sizing: border-box; padding: 4px; border: 1px solid #334; border-radius: 4px; background: #000; }
+.ck-wertung { font-size: 0.85em; color: #bbb; }
+.ck-info { font-size: 0.75em; color: #999; line-height: 1.5; margin: 8px 0; }
+.ck-info.ck-gut { color: #0f8; }
+.ck-info.ck-schlecht { color: #f66; }
+.ck-eingabe { justify-content: center; margin: 8px 0; }
+.ck-eingabe .ck-feld { width: 44px; height: 44px; padding: 6px; border-color: #0ff; }
+.ck-tasten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.ck-taste { width: 100%; min-width: 0; height: 46px; margin: 0; box-sizing: border-box; padding: 7px 3px; background: #111827; border: 1px solid #456; border-radius: 6px; cursor: pointer; }
+.ck-taste:disabled { opacity: 0.25; cursor: default; }
+.ck-aktionen { display: flex; gap: 8px; }
+.ck-aktionen button { flex: 1; min-width: 0; }
+.ck-aktionen .ck-pruefen { border-color: #0f8; color: #0f8; }
+.ck-aktionen button:disabled { opacity: 0.35; }
+.ck-kapitel { margin: 12px 0 6px; font-family: 'Orbitron', monospace; font-size: 0.8em; color: #c060ff; }
+.ck-eintrag { font-size: 0.85em; line-height: 1.5; margin-bottom: 8px; white-space: pre-line; }
+.ck-eintrag.ck-zu { color: #555; }
+.ck-grosser-schalter { display: block; width: 120px; height: 120px; margin: 14px auto; border-radius: 50%; border: 8px solid #333; background: radial-gradient(circle at 38% 30%, #ff9a9a, #e00 55%, #700); box-shadow: 0 0 35px #f00; cursor: pointer; }
+.ck-grosser-schalter:active { transform: scale(0.93); }
