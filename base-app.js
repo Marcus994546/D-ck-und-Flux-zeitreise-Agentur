@@ -1140,7 +1140,7 @@
         { n: 'IMPULS-KONDENSATOR', d: 'Speichert massive Energiemengen.' }, { n: 'OSZILLATIONS-KAMMER', d: 'Frequenz-Feinabstimmung.' },
         { n: 'TRANSFORMATOREN-STATION', d: 'Wandelt rohe Energie um.' }, { n: 'RENAISSANCE-GENERATOR', d: 'Strom aus Schrott.' },
         { n: 'THERMO-KOPPLER', d: 'Nutzt Erdwärme der Ödnis.' }, { n: 'KINETIK-LABOR', d: 'Erforschung von Bewegungsenergie.' },
-        { n: 'MATERIE-DEKOMPRESSOR', d: 'Zerlegt Fundstücke in Rohstoffe.' }, { n: 'TEMPORAL TIME FORGE', d: 'Schmiedet die Zeit selbst - Basis für kommende Zeitmaschinen-Missionen.' },
+        { n: 'MATERIE-DEKOMPRESSOR', d: 'Zerlegt Fundstücke in Rohstoffe.' }, { n: 'TEMPORAL TIME FORGE', d: 'Schickt Agenten auf Zeitreise - Start am Holo-Projektor.' },
         { n: 'RESONANZ-KAMMER', d: 'Testet übernatürliche Fähigkeiten.' }, { n: 'KYBERNETIK-STATION', d: 'Einbau von Verstärkern.' },
         { n: 'SCANNER-PHALANX', d: 'Überwacht das Gelände.' }, { n: 'DEKONTAMINATIONS-SCHLEUSE', d: 'Reinigt von Strahlung.' },
         { n: 'ANOMALIE-DETEKTOR', d: 'Warnt vor Zeitrissen.' }, { n: 'KRYO-DEPOT', d: 'Lagert seltene Proben.' },
@@ -2001,7 +2001,7 @@
             } else if (agent.state === 'working' && countdown) {
                 statusLabel = '<div class="bunker-agent-timer">⏱ ' + countdown + '</div>';
             } else if (agent.state === 'forge_ready') {
-                statusLabel = '<div class="bunker-agent-wait" style="color:#c060ff;">bereit · Terminal öffnen</div>';
+                statusLabel = '<div class="bunker-agent-wait" style="color:#c060ff;">bereit für Zeitreise</div>';
             } else if (agent.state === 'journey_mission') {
                 statusLabel = '<div class="bunker-agent-timer" style="color:#c060ff;">🌀 Unterwegs · ' + countdown + '</div>';
             } else if (agent.state === 'journey_forge_return') {
@@ -2090,7 +2090,7 @@
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level.',
         'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
         'PARADOXON-FILTER': 'Ein instabiler Quanten-Warp-Versuch, der in nur 5 Minuten direkt ein Artefakt ins Archiv holen kann - vorausgesetzt, es liegt gerade ein aktiver Horizont-Auftrag vor (der beim Start sofort verbraucht wird, unabhängig vom Ausgang). Die Erfolgschance ist an das Raum-Level gekoppelt: 30% auf Level 1, steigend bis 75% auf Level 10. Chronos-Zellen gibt es über diesen Weg nie.',
-        'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs. Der Agent wartet hier, bis du am Terminal manuell ein Zieljahr einträgst und die Reise startest. Stimmt das Jahr mit einem aktiven Horizont-Auftrag überein, ist die Reise artefakt-berechtigt. Die Grund-Missionsdauer von 8 Stunden sinkt mit dem Raum-Level um 10 Minuten pro Stufe, zusätzlich zur normalen Agenten-Level-Beschleunigung.',
+        'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Ohne Projektor gibt es den Start-Button neben dem Raum in der Basis-Übersicht.<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
         'AGENTEN-QUARTIERE': 'Die Schlafkammer, durch die jeder reguläre Raumwechsel eines Agenten zwingend läuft. Die Wartezeit hier beträgt auf Level 1 eine volle Stunde und sinkt mit jedem weiteren Level um 3 Minuten (Untergrenze 15 Minuten), zusätzlich zur normalen Agenten-Level-Beschleunigung.',
         'DEKONTAMINATIONS-SCHLEUSE': 'Pflichtstation im Zeitreise-Kreislauf nach der Rückkehr aus der Forge. Reinigt den Agenten von temporaler Kontamination. Die Grunddauer von 60 Minuten sinkt mit dem Raum-Level um 2 Minuten pro Stufe.',
@@ -2118,7 +2118,7 @@
         titleEl.innerText = '[ ' + roomDisplayName(roomType) + (roomType !== 'ZENTRALE' ? ' · LVL ' + level : '') + ' ]';
         const category = roomEffectCategory(roomType);
         const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[category] || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
-        const detail = ROOM_DETAILED_INFO[roomType] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
+        const detail = ROOM_DETAILED_INFO[roomDisplayName(roomType)] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
         bodyEl.innerHTML =
             '<div style="margin-bottom:8px;"><b style="color:#0ff;">Kategorie:</b> ' + categoryLabel + '</div>' +
             '<div>' + detail + '</div>';
@@ -2472,7 +2472,10 @@
             return '⚠ Agent wartet 20 Minuten · 50% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
         }
         if (isForgeRoom(roomType)) {
-            return 'Agent wartet ohne Zeitlimit · Terminal starten für 8h-Zeitreise → Dekontamination (1h) → Archiv (30min)';
+            // Ersatz-Button nur, solange der Holo-Projektor (sonst im Raum anklickbar) fehlt.
+            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Agent wartet ohne Zeitlimit · 8h-Zeitreise → Dekontamination (1h) → Archiv (30min)' +
+                (hatHoloProjektor() ? ' <span style="opacity:0.7;">(Holo-Projektor im Raum anklicken)</span>'
+                    : ' <button onclick="event.stopPropagation(); window.aktiviereForge();" style="margin-left:6px; padding:1px 8px; font-size:0.85em; background:#c060ff; color:#000; border:1px solid #c060ff; border-radius:3px; cursor:pointer; font-family:inherit;">⏳ ZEITREISE STARTEN</button>');
         }
         if (roomType === 'DEKONTAMINATIONS-SCHLEUSE') {
             return 'Zwischenstation im Zeitreise-Kreislauf · Agent verbleibt hier genau 1h zur temporalen Reinigung';
@@ -4642,7 +4645,7 @@ const menuForge = `
         <div id="forge-journey-status" style="font-size:0.75em; color:#aaa; margin-top:6px;">Kein Agent anwesend.</div>
     </div>
     <div class="upgrade-card" style="border-color:#0ff;"><b style="color:#0ff;">[ ZEITMASCHINEN-KERN ]</b><p style="font-size:0.7em; color:#aaa;">Rotierender Ringkern mit pulsierendem Energiezentrum - das Herzstück der Schmiede.</p><button id="btn-buy-zeitmaschinen-kern" onclick="window.buyFurniture('zeitmaschinen_kern', 3500)" class="btn-upgrade-exec" style="background:#0ff; color:#000; border:1px solid #0ff;">KAUFEN (3500 C + 50 MZ)</button></div>
-    <div class="upgrade-card"><b>[ HOLO-PROJEKTOR ]</b><p style="font-size:0.7em; color:#aaa;">Projiziert eine flackernde, rotierende Zeitstrom-Sphäre.</p><button id="btn-buy-holo-projektor" onclick="window.buyFurniture('holo_projektor', 1300)" class="btn-upgrade-exec">KAUFEN (1300 C)</button></div>
+    <div class="upgrade-card"><b>[ HOLO-PROJEKTOR ]</b><p style="font-size:0.7em; color:#aaa;">Projiziert eine flackernde, rotierende Zeitstrom-Sphäre. Antippen öffnet das Zeitreise-Terminal.</p><button id="btn-buy-holo-projektor" onclick="window.buyFurniture('holo_projektor', 1300)" class="btn-upgrade-exec">KAUFEN (1300 C)</button></div>
     <div class="upgrade-card"><b>[ ENERGIE-BOGEN-GENERATOR ]</b><p style="font-size:0.7em; color:#aaa;">Zwei Ladeknoten mit ständig überspringenden Energiebögen.</p><button id="btn-buy-energie-bogen" onclick="window.buyFurniture('energie_bogen', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
     <div class="upgrade-card"><b>[ CHRONO-LEUCHTE ]</b><p style="font-size:0.7em; color:#aaa;">Deckenring mit rotierendem Lichtband.</p><button id="btn-buy-chrono-leuchte" onclick="window.buyFurniture('chrono_leuchte', 280)" class="btn-upgrade-exec">KAUFEN (280 C)</button></div>
 </div>`;
@@ -4688,7 +4691,7 @@ window.buyFurniture = async (type, cost) => {
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
-            inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]);
+            inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]); renderForgeStatus();
         } else { let msg = isMZ ? "System: 3500 C + 50 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_VS) oldBuyFurniture_VS(type, cost);
 };
@@ -4719,6 +4722,11 @@ window.spawnFurniture = (type, count) => {
             '<div class="ttf-base"></div>';
     } else if (type === 'holo_projektor') {
         item.classList.add('item-holo-projektor');
+        if (!window._roomAreaTargetId || window._roomAreaTargetId === 'room-area') {
+            item.style.cursor = 'pointer';
+            item.title = 'Zeitreise starten';
+            item.onclick = (ev) => { ev.stopPropagation(); playBeepBase(1200, 0.05); window.aktiviereForge(); };
+        }
         item.innerHTML =
             '<div class="hp-hologram"><div class="hp-globe"></div></div>' +
             '<div class="hp-emitter"></div><div class="hp-base"></div>';
@@ -4780,6 +4788,18 @@ function spawnForgeLightning(svgEl) {
     flash();
 }
 
+function hatHoloProjektor() { return typeof inventory !== 'undefined' && (parseInt(inventory.holo_projektor) || 0) > 0; }
+
+// Holo-Projektor (bzw. Ersatz-Button): Terminal für den wartenden Agenten öffnen.
+window.aktiviereForge = function() {
+    const readyAgent = gameState.agents.find(a => isForgeRoom(a.location) && a.state === 'forge_ready');
+    if (readyAgent) { window.openForgeTerminal(readyAgent.id); return; }
+    const busyAgent = gameState.agents.find(a => a.state === 'journey_mission' && isForgeRoom(a.location));
+    if (typeof showInfoToast === 'function') showInfoToast(busyAgent
+        ? 'Agent ist auf Zeitreise · Rückkehr in ' + formatAgentCountdown(busyAgent) + '.'
+        : 'Kein Agent bereit. Weise der Forge zuerst einen Agenten zu.');
+};
+
 function renderForgeStatus() {
     const box = document.getElementById('forge-journey-status');
     if (!box) return;
@@ -4787,8 +4807,9 @@ function renderForgeStatus() {
     // unterwegs) sollen den Button nicht erneut anzeigen.
     const readyAgent = gameState.agents.find(a => isForgeRoom(a.location) && a.state === 'forge_ready');
     if (readyAgent) {
-        box.innerHTML = 'Agent (Lvl ' + readyAgent.level + ') wartet bereit.<br>' +
-            '<button class="btn-upgrade-exec" style="margin-top:8px; background:#c060ff; color:#000; border:1px solid #c060ff;" onclick="window.openForgeTerminal(\'' + readyAgent.id + '\')">⏳ ZEITREISE-TERMINAL ÖFFNEN</button>';
+        box.innerHTML = 'Agent (Lvl ' + readyAgent.level + ') wartet bereit.<br><span style="color:#c060ff;">' +
+            (hatHoloProjektor() ? 'Tippe im Raum auf den Holo-Projektor, um die Zeitreise zu starten.'
+                : 'Start über den Button neben der Forge in der Basis-Übersicht.') + '</span>';
     } else {
         const busyAgent = gameState.agents.find(a => a.state === 'journey_mission' && isForgeRoom(a.location));
         const returnAgent = gameState.agents.find(a => a.state === 'journey_forge_return');
