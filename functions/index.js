@@ -655,6 +655,8 @@ exports.dualMissionEinladen = onCall(async (request) => {
 
   const { zielSlug, typ, zielArt, zielLat, zielLng } = request.data || {};
   if (!zielSlug || !typ) throw new HttpsError("invalid-argument", "zielSlug und typ erforderlich.");
+  // Nur gezielte Einladungen. Ältere App-Stände kannten noch eine Zufallssuche.
+  if (typ !== "direkt") throw new HttpsError("failed-precondition", "Die Zufallssuche gibt es nicht mehr. Bitte die App neu laden.");
   // Ältere App-Stände schicken noch ihren Standort statt eines Treffpunkts.
   if (typeof zielLat !== "number" || typeof zielLng !== "number") {
     throw new HttpsError("failed-precondition", "Bitte die App neu laden und erneut einladen.");
@@ -686,7 +688,7 @@ exports.dualMissionEinladen = onCall(async (request) => {
         token: zielToken,
         notification: {
           title: "Dual-Mission-Einladung",
-          body: (typ === "direkt") ? ("Direkte Einladung von " + mySlug) : "Zufällige Anfrage aus deiner Nähe"
+          body: "Direkte Einladung von " + mySlug
         }
       });
       console.log("Einladung: an Google zur Zustellung übergeben für", zielSlug);

@@ -1,7 +1,7 @@
 // ============================================================
 // DUAL-MISSION: lokaler GPS-Koop zwischen zwei Spielern.
 // Ersetzt "Galaktische Mission" im Missions-Menü. Zwei Wege, eine Einladung zu starten
-// (direkt per Namenssuche, oder automatisch an den nächstgelegenen Spieler), eine gemeinsame
+// (nur gezielt per Spielername), eine gemeinsame
 // Anomalie an einem echten, öffentlichen Ort. Beide Spieler sehen sich gegenseitig live auf der
 // Karte. "Radar starten" ist erst möglich, wenn BEIDE nah genug am Ziel sind. Die eigentliche
 // Extraktion läuft über dasselbe AR-Kamera-System wie bei normalen Missionen (siehe app.js,
@@ -12,7 +12,6 @@
 
 (function() {
     const SCAN_RADIUS_M = 25;
-    const ONLINE_MS = 120000;
     let dualMissionCheckInterval = null;
     let currentDualMissionId = null;
 
@@ -57,7 +56,6 @@
                 '<input type="text" id="dual-mission-such-name" placeholder="Spielername..." style="flex-grow:1; background:#000; border:1px solid #b0f; color:#e0c0ff; padding:8px; font-family:inherit;">' +
                 '<button class="modell-btn" style="border-color:#b0f; color:#b0f;" onclick="window.dualMissionEinladenDirekt()">EINLADEN</button>' +
             '</div>' +
-            '<button class="modell-btn" style="width:100%; border-color:#b0f; color:#b0f;" onclick="window.dualMissionZufaellig()">🎲 ZUFÄLLIGEN SPIELER IN DER NÄHE FINDEN</button>' +
             '<div id="dual-mission-start-status" style="font-size:0.75em; color:#aaa; margin-top:10px;"></div>';
         modal.style.display = 'flex';
     };
@@ -97,7 +95,7 @@
             if (!snap.exists()) { status.innerText = 'Kein Agent mit diesem Namen gefunden.'; return; }
             const zielArt = gewaehlteZielArt();
             if (zielArt === 'naehe' && !(await wartAufGps())) { status.innerText = KEIN_GPS; return; }
-            const gesendet = await erstelleDualMissionEinladung(zielSlug, 'direkt', zielArt, frischerStandort ? frischerStandort.lat : undefined, frischerStandort ? frischerStandort.lon : undefined);
+            const gesendet = await erstelleDualMissionEinladung(zielSlug, zielArt, frischerStandort ? frischerStandort.lat : undefined, frischerStandort ? frischerStandort.lon : undefined);
             status.innerText = gesendet ? 'Einladung an ' + name + ' gesendet.' : 'Einladung fehlgeschlagen.';
         } catch (e) {
             console.error(e);
@@ -105,74 +103,15 @@
         }
     };
 
-    // --- Einladung: zufälligen, nächstgelegenen Spieler finden ---
-    // Für die EIGENE Position wird jetzt der frische GPS-Ping genutzt (siehe oben), nicht mehr
-    // das ggf. fehlende serverseitige lat/lon. Für ANDERE Spieler bleibt nur deren zuletzt
-    // bekannter Näherungsstandort verfügbar, da keine kontinuierliche Live-GPS-Verfolgung aller
-    // Spieler mitgeführt wird.
-    window.dualMissionZufaellig = async function() {
-        const status = document.getElementById('dual-mission-start-status');
-        status.innerText = 'Suche nächstgelegenen Agenten...';
+    // Sucht den Treffpunkt und schickt die Einladung. Eingeladen wird nur gezielt per Name -
+    // eine Zufallssuche gibt es bewusst nicht, damit niemand an Fremde vermittelt wird.
+    async function erstelleDualMissionEinladung(zielSlug, zielArt, meinLat, meinLon) {
         const mySlug = window.agentSlug(window.agentName);
-        try {
-            const zielArt = gewaehlteZielArt();
-            if (zielArt === 'naehe' && !(await wartAufGps())) { status.innerText = KEIN_GPS; return; }
-            let meinLat, meinLon;
-            if (frischerStandort) {
-                meinLat = frischerStandort.lat; meinLon = frischerStandort.lon;
-            } else {
-                // Frischer Ping noch nicht eingetroffen - kurz nachfragen, dann auf den
-                // serverseitigen Näherungsstandort als letzten Ausweg zurückfallen.
-                await new Promise(r => setTimeout(r, 1500));
-                if (frischerStandort) { meinLat = frischerStandort.lat; meinLon = frischerStandort.lon; }
-                else {
-                    const mySnap = await window.getDoc(window.doc(window.db, "agenten", mySlug));
-                    const myData = mySnap.exists() ? mySnap.data() : {};
-                    meinLat = myData.lat; meinLon = myData.lon;
-                }
-            }
-            if (meinLat === undefined || meinLat === null || meinLon === undefined || meinLon === null) {
-                status.innerText = 'Standort konnte nicht ermittelt werden - bitte GPS-Zugriff erlauben und erneut versuchen.';
-                return;
-            }
-            // Nur Spieler, die gerade online sind (gleiche 2-Minuten-Grenze wie im Sektor-Radar).
-            // Admins bleiben wie im Radar außen vor.
-            const onlineSeit = Date.now() - ONLINE_MS;
-            const allSnap = await window.getDocs(window.query(window.collection(window.db, "agenten"), window.where('last_ping', '>', onlineSeit)));
-            const blockierte = await window.ladeBlockierte();
-            const kandidaten = [];
-            allSnap.forEach(d => {
-                if (d.id === mySlug || blockierte.has(d.id)) return;
-                const data = d.data();
-                if (data.isAdmin || !(data.last_ping > onlineSeit)) return;
-                // Ohne bekannten Standort nur dann nehmen, wenn sonst niemand da ist.
-                const dist = (data.lat || data.lon) ? haversineDM(meinLat, meinLon, data.lat, data.lon) : Infinity;
-                kandidaten.push({ slug: d.id, dist });
-            });
-            if (!kandidaten.length) { status.innerText = 'Gerade ist kein anderer Agent online.'; return; }
-            // Zuerst die Nächsten. (Zwei unbekannte Entfernungen gelten als gleich.)
-            kandidaten.sort((a, b) => a.dist === b.dist ? 0 : a.dist - b.dist);
-            const gesendet = await erstelleDualMissionEinladung(kandidaten.slice(0, 5).map(k => k.slug), 'zufaellig', zielArt, meinLat, meinLon);
-            const besteDist = gesendet ? kandidaten.find(k => k.slug === gesendet).dist : Infinity;
-            status.innerText = gesendet ? 'Anfrage an nächstgelegenen Agenten gesendet' + (besteDist === Infinity ? '.' : ' (ca. ' + Math.round(besteDist/1000) + ' km entfernt).') : 'Einladung fehlgeschlagen.';
-        } catch (e) {
-            console.error(e);
-            status.innerText = 'Suche fehlgeschlagen.';
-        }
-    };
-
-    // "ziele" ist eine Agenten-ID oder eine Liste: gefragt wird der Reihe nach, bis eine Einladung
-    // durchgeht. Liefert die eingeladene ID oder false.
-    async function erstelleDualMissionEinladung(ziele, typ, zielArt, meinLatOverride, meinLonOverride) {
-        const mySlug = window.agentSlug(window.agentName);
-        let vonLat = meinLatOverride, vonLon = meinLonOverride;
+        let vonLat = meinLat, vonLon = meinLon;
         if (vonLat === undefined || vonLat === null) {
-            if (frischerStandort) { vonLat = frischerStandort.lat; vonLon = frischerStandort.lon; }
-            else {
-                const mySnap = await window.getDoc(window.doc(window.db, "agenten", mySlug));
-                const myData = mySnap.exists() ? mySnap.data() : {};
-                vonLat = myData.lat; vonLon = myData.lon;
-            }
+            const mySnap = await window.getDoc(window.doc(window.db, "agenten", mySlug));
+            const myData = mySnap.exists() ? mySnap.data() : {};
+            vonLat = myData.lat; vonLon = myData.lon;
         }
         if (typeof vonLat !== 'number' || typeof vonLon !== 'number') {
             window.zeigeInfo('Standort konnte nicht ermittelt werden - bitte GPS-Zugriff erlauben.');
@@ -191,29 +130,20 @@
                 : 'Konnte keinen geeigneten öffentlichen Zielort finden. Bitte später erneut versuchen.');
             return false;
         }
-        // WICHTIG: Läuft jetzt über eine Cloud Function statt eines direkten Client-Schreibvorgangs
-        // - nicht aus Sicherheitsgründen, sondern weil nur eine Cloud Function (Admin-SDK) dem
-        // eingeladenen Spieler tatsächlich eine Push-Benachrichtigung schicken kann.
-        const liste = [].concat(ziele);
-        for (let i = 0; i < liste.length; i++) {
-            const zielSlug = liste[i];
-            try {
-                await window.callFunction('dualMissionEinladen', {
-                    zielSlug, typ, zielArt,
-                    zielLat: ziel.lat,
-                    zielLng: ziel.lng
-                });
-                if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
-                return zielSlug;
-            } catch (e) {
-                console.error('Dual-Mission-Einladung fehlgeschlagen:', e);
-                const nichtErreichbar = e && e.code === 'functions/permission-denied';
-                if (nichtErreichbar && i < liste.length - 1) continue;
-                if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Einladung konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
-                return false;
-            }
+        // Über eine Cloud Function, weil nur sie dem Eingeladenen eine Benachrichtigung schicken kann.
+        try {
+            await window.callFunction('dualMissionEinladen', {
+                zielSlug, typ: 'direkt', zielArt,
+                zielLat: ziel.lat,
+                zielLng: ziel.lng
+            });
+            if (typeof window.logEreignis === 'function') window.logEreignis('Dual-Mission gestartet (Einladung an ' + zielSlug + ').');
+            return true;
+        } catch (e) {
+            console.error('Dual-Mission-Einladung fehlgeschlagen:', e);
+            if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Einladung konnte nicht gesendet werden: ' + (e && e.message ? e.message : 'unbekannter Fehler'));
+            return false;
         }
-        return false;
     }
 
     // --- Eingehende Einladungen prüfen (Polling, alle 15s, solange eingeloggt) ---
