@@ -32,6 +32,8 @@
         const cheatBtn = document.getElementById('btn-cheat-boost');
         if (cheatBtn) cheatBtn.style.display = isAdminSession ? 'inline-block' : 'none';
 
+        if (!isAdminSession) starteVipPostUeberwachung();
+
         window.klickTonAktiv = localStorage.getItem('flux_sound_' + currentAgentName.toLowerCase()) !== 'false';
 
         window.dispatchEvent(new Event('flux-base-ready'));
@@ -1402,6 +1404,7 @@
                 const isNeighbor = gameState.baseData.some(r => (Math.abs(r.x-x)===1 && r.y===y) || (Math.abs(r.y-y)===1 && r.x===x));
                 if (room) {
                     slot.classList.add('room-active'); slot.style.backgroundColor = roomColors[room.type] || '#1a0a2a';
+                    if (room.type === 'SUBRAUM-NEXUS') slot.classList.add('vip-raum');
                     slot.innerHTML = `<b>${roomDisplayName(room.type)}</b>${room.type !== 'ZENTRALE' ? '<br><small>LVL '+room.lvl+'</small>' : ''}`;
                     slot.onclick = () => { playBeepBase(1200, 0.05); openRoom(room.type); };
                     slot.style.display = 'flex';
@@ -6053,6 +6056,29 @@ window.claimRohrpostDrop = async function() {
 let holoChatListener = null;
 let holoChannelId = null;
 let holoAdminSlug = null;
+let vipPostDa = false;
+
+// Ungelesene Antwort der Administration: <body class="vip-post"> lässt VIP-Raum und
+// Holoprojektor blinken (siehe base-style.css).
+function starteVipPostUeberwachung() {
+    const ich = window.agentSlug(currentAgentName);
+    const q = window.query(window.collection(window.db, "agenten_funk"), window.where("teilnehmer", "array-contains", ich));
+    window.onSnapshot(q, (snapshot) => {
+        vipPostDa = false;
+        snapshot.forEach((d) => { const k = d.data(); if (k.viaVip && k.ungelesen_fuer === ich) vipPostDa = true; });
+        document.body.classList.toggle('vip-post', vipPostDa);
+        vipAlsGelesen();
+    }, (error) => console.error('VIP-Post-Listener Fehler:', error));
+}
+
+// Nur die eigene Markierung löschen, und nur bei offenem Holoprojektor - sonst gälte auch die
+// eigene Nachricht bei der Administration als gelesen.
+function vipAlsGelesen() {
+    const overlay = document.getElementById('holoprojektor-overlay');
+    if (!vipPostDa || !holoChannelId || !overlay || overlay.style.display === 'none') return;
+    window.setDoc(window.doc(window.db, "agenten_funk", holoChannelId), { ungelesen_fuer: "" }, { merge: true })
+        .catch((e) => console.error('Als gelesen markieren fehlgeschlagen:', e));
+}
 
 async function findAdminSlug() {
     if (holoAdminSlug) return holoAdminSlug;
@@ -6079,10 +6105,11 @@ window.openHoloprojektor = async function() {
     // Komm-Link-Übersicht erkennen, welche Chats über diesen exklusiven Weg liefen, und normale
     // Spieler erreichen die Administration NUR über diesen Screen, nie über den normalen
     // Komm-Link (siehe die neuen Sperren in netzwerk-app.js).
-    window.setDoc(window.doc(window.db, "agenten_funk", holoChannelId), { ungelesen_fuer: "", viaVip: true }, { merge: true });
+    window.setDoc(window.doc(window.db, "agenten_funk", holoChannelId), { viaVip: true }, { merge: true }).catch(() => {});
 
     const overlay = document.getElementById('holoprojektor-overlay');
     if (overlay) overlay.style.display = 'flex';
+    vipAlsGelesen();
 
     if (holoChatListener) holoChatListener();
     const q = window.query(window.collection(window.db, "agenten_funk", holoChannelId, "nachrichten"), window.orderBy("zeitstempel", "asc"), window.limit(50));

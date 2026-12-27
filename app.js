@@ -583,6 +583,7 @@
                 100% { background: rgba(0, 255, 204, 0.1); border-color: #0f8; }
             }
             .chat-alert { animation: nav-blink 0.8s infinite !important; }
+            body.vip-post #basis-nav-btn { animation: nav-blink 0.8s infinite !important; }
         `;
         document.head.appendChild(style);
     }
@@ -617,25 +618,34 @@ window.startGlobalNotification = function() {
 
     if (window.globalChatListener) window.globalChatListener();
     let bekannteUngeleseneKanaele = new Set();
-    window.globalChatListener = window.onSnapshot(q, (snapshot) => {
+    let binAdmin = false;
+    const chatStarten = () => { window.globalChatListener = window.onSnapshot(q, (snapshot) => {
         hasUnreadChat = false;
+        let vipPost = false;
         const jetztUngelesen = new Set();
         snapshot.forEach((doc) => {
             const data = doc.data();
             if (data.ungelesen_fuer === myName) {
-                hasUnreadChat = true;
+                // Antworten aus dem VIP-Raum stehen nicht im Komm-Link, sondern in der Basis.
+                const imVipRaum = !!data.viaVip && !binAdmin;
+                if (imVipRaum) vipPost = true; else hasUnreadChat = true;
                 jetztUngelesen.add(doc.id);
                 // Nur beim ÜBERGANG von gelesen -> ungelesen protokollieren, nicht bei jedem
                 // erneuten Auslösen des Listeners für bereits bekannte ungelesene Nachrichten.
                 if (!bekannteUngeleseneKanaele.has(doc.id)) {
                     const absender = (data.teilnehmer || []).find(n => n !== myName) || '?';
-                    if (typeof window.logEreignis === 'function') window.logEreignis(absender + ': Nachricht bekommen.');
+                    if (typeof window.logEreignis === 'function') window.logEreignis(absender + (imVipRaum ? ': Nachricht im VIP-Raum bekommen.' : ': Nachricht bekommen.'));
                 }
             }
         });
         bekannteUngeleseneKanaele = jetztUngelesen;
+        document.body.classList.toggle('vip-post', vipPost);
         updateNetzwerkPulse();
-    }, (error) => console.error("Globaler Chat-Puls-Listener Fehler:", error));
+    }, (error) => console.error("Globaler Chat-Puls-Listener Fehler:", error)); };
+    window.getDoc(window.doc(window.db, "agenten", myName))
+        .then((snap) => { binAdmin = snap.exists() && !!snap.data().isAdmin; })
+        .catch(() => {})
+        .then(chatStarten);
 
     if (window.globalTradeListener) window.globalTradeListener();
     const qTrade = window.query(window.collection(window.db, "handelsangebote"), window.where("an", "==", myName), window.where("status", "==", "offen"));
@@ -1292,7 +1302,7 @@ window.startGlobalNotification = function() {
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
                     <button id="missionen-nav-btn" class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em;" onclick="window.showMissionMenu()">MISSIONEN</button>
-                    <button class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em; border-color: #8844ff; color: #8844ff; box-shadow: 0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1); text-shadow: 0 0 10px #8844ff;" onmouseover="this.style.background='#8844ff'; this.style.color='#000'; this.style.textShadow='none'; this.style.boxShadow='0 0 25px #8844ff';" onmouseout="this.style.background='rgba(0, 255, 204, 0.05)'; this.style.color='#8844ff'; this.style.textShadow='0 0 10px #8844ff'; this.style.boxShadow='0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1)';" onclick="window.location.href='base.html'">AGENTUR-BASIS</button>
+                    <button id="basis-nav-btn" class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em; border-color: #8844ff; color: #8844ff; box-shadow: 0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1); text-shadow: 0 0 10px #8844ff;" onmouseover="this.style.background='#8844ff'; this.style.color='#000'; this.style.textShadow='none'; this.style.boxShadow='0 0 25px #8844ff';" onmouseout="this.style.background='rgba(0, 255, 204, 0.05)'; this.style.color='#8844ff'; this.style.textShadow='0 0 10px #8844ff'; this.style.boxShadow='0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1)';" onclick="window.location.href='base.html'">AGENTUR-BASIS</button>
                 </div>`;
             // WICHTIG: f_start() erzeugt oben ein KOMPLETT NEUES #log-display-Element bei jedem
             // Aufruf. Der Firestore-Listener aus protokoll.js wurde aber nur EINMAL beim Login

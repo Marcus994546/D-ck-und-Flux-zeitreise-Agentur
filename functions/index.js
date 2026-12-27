@@ -919,16 +919,18 @@ exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/
   const snap = await empfaenger.get();
   const token = snap.exists ? snap.data().fcmToken : null;
   if (!token) { console.log("Neue Nachricht: kein Gerät angemeldet für", an); return; }
+  // Antworten aus dem VIP-Raum liest der Spieler in der Basis, nicht im Komm-Link.
+  const imVipRaum = !!kanal.data().viaVip && snap.data().isAdmin !== true;
 
   try {
     await admin.messaging().send({
       token,
-      notification: { title: "Neue Nachricht", body: "von " + nachricht.absender },
+      notification: { title: "Neue Nachricht", body: "von " + nachricht.absender + (imVipRaum ? " (VIP-Raum)" : "") },
       webpush: {
         headers: { Urgency: "high" }, // auch bei ruhendem Handy sofort zustellen
         // Gleiches "tag": mehrere Nachrichten desselben Absenders stapeln sich nicht.
         notification: { tag: "chat-" + von, renotify: true, icon: SPIEL_URL + "icons/icon-192.png" },
-        fcmOptions: { link: SPIEL_URL + "netzwerk.html#chat" }
+        fcmOptions: { link: SPIEL_URL + (imVipRaum ? "base.html" : "netzwerk.html#chat") }
       }
     });
     console.log("Neue Nachricht: an Google zur Zustellung übergeben für", an);

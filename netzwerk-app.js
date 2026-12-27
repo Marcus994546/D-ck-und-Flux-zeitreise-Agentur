@@ -93,7 +93,8 @@
         const qChat = window.query(window.collection(window.db, "agenten_funk"), window.where("teilnehmer", "array-contains", mySlug));
         window.onSnapshot(qChat, (snapshot) => {
             hatUngelesen = false;
-            snapshot.forEach(d => { if (d.data().ungelesen_fuer === mySlug) hatUngelesen = true; });
+            // VIP-Antworten werden hier nicht angezeigt (siehe Basis), also auch nicht anblinken.
+            snapshot.forEach(d => { const k = d.data(); if (k.ungelesen_fuer === mySlug && (!k.viaVip || window.istAdminNz)) hatUngelesen = true; });
             aktualisierePuls();
         });
         const qTrade = window.query(window.collection(window.db, "handelsangebote"), window.where("an", "==", mySlug), window.where("status", "==", "offen"));
