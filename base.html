@@ -30,7 +30,9 @@
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
-                <div style="display: flex; gap: 15px; align-items: center;">
+                <!-- Die Zeile ist so breit wie der Sammelsystem-Button darunter; BOOSTS füllt den Rest. -->
+                <div style="display: flex; gap: 8px; width: 0; min-width: 100%;">
+                    <button onclick="window.openBoostUebersicht()" class="btn-back" style="flex:1; min-width:0; padding-left:0; padding-right:0; border-color:#0f8; color:#0f8;">BOOSTS</button>
                     <button onclick="location.href='index.html'" class="btn-back">ZURÜCK</button>
                 </div>
                 <button onclick="window.openSammelSystem()" class="btn-back" style="border-color:#ffcc00; color:#ffcc00;">📦 SAMMEL-SYSTEM</button>
@@ -130,6 +132,14 @@
 <div id="info-toast-box">
     <div class="info-toast-content">
         <p id="info-toast-msg">Agent ausgewählt.</p>
+    </div>
+</div>
+
+<div id="boost-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;">
+    <div style="background:#05100c; border:1px solid #0f8; box-shadow:0 0 30px rgba(0,255,136,0.4); border-radius:6px; padding:20px; width:min(380px, 90vw); max-height:80vh; box-sizing:border-box; display:flex; flex-direction:column; font-family:'Orbitron', monospace;">
+        <h3 style="color:#0f8; text-shadow:0 0 10px #0f8; margin:0;">[ DEINE BOOSTS ]</h3>
+        <div id="boost-liste" style="overflow-y:auto; margin-bottom:12px;"></div>
+        <button class="btn-back" style="width:100%; flex-shrink:0;" onclick="window.closeBoostUebersicht()">SCHLIESSEN</button>
     </div>
 </div>
 
@@ -458,7 +468,7 @@
 <script src="sharecard.js?v=20260828e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261227d"></script>
-<script src="base-app.js?v=20261227j"></script>
+<script src="base-app.js?v=20261227k"></script>
 <script src="backnav.js?v=20260828e"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert alle Raum-/Popup-Paare der Basis.
@@ -477,6 +487,7 @@
         window.registerBackable('openRohrpost', 'closeRohrpostAdmin');
         window.registerBackable('openForgeTerminal', 'closeForgeTerminal');
         window.registerBackable('openSammelSystem', 'closeSammelSystem');
+        window.registerBackable('openBoostUebersicht', 'closeBoostUebersicht');
         window.registerBackable('zeigeArchivZeitachse', 'closeArchivZeitachse');
         window.registerBackable('zeigeArchivMeilenstein', 'closeArchivMeilenstein');
         window.registerBackable('showRoomBuildDetailPopup', 'closeRoomBuildDetailPopup');

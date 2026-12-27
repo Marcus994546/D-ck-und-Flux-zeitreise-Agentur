@@ -6292,3 +6292,87 @@ window.updateAusbauButtons = function() {
         }
     }
 };
+
+/* ==== next block ==== */
+
+
+// === BOOST-ÜBERSICHT (Button oben rechts in der Aktiven Basis) ===
+let boostUhr = null;
+let boostMentee = false; // Mentorschaften liegen im Netzwerk, werden beim Öffnen nachgeladen
+
+function boostRestzeit(ms) {
+    const min = Math.max(1, Math.ceil(ms / 60000));
+    return min >= 60 ? Math.floor(min / 60) + ' Std. ' + (min % 60) + ' Min.' : min + ' Min.';
+}
+const boostZahl = n => String(Math.round(n * 10) / 10).replace('.', ',');
+
+function sammleBoosts() {
+    const aktiv = [], passiv = [], agenten = [];
+    const now = Date.now();
+
+    if (gameState.overdriveEndTs > now && gameState.overdriveStartTs <= now) {
+        const pct = gameState.overdrivePct ?? 100;
+        aktiv.push(['Hochspannungs-Verteiler', 'Alle anderen Timer laufen ' + Math.round(pct) + '% schneller · noch ' + boostRestzeit(gameState.overdriveEndTs - now)]);
+    }
+    const oszPct = oszillationsBoostPct();
+    if (oszPct > 0) {
+        const starter = gameState.agents.find(a => a.isStarter);
+        const rest = (starter.taskDurationMs - effectiveElapsed(starter.taskStartTs, now)) / (1 + oszPct / 100);
+        aktiv.push(['Oszillations-Kammer', 'Alle Timer laufen ' + boostZahl(oszPct) + '% schneller · noch ca. ' + boostRestzeit(rest)]);
+    }
+
+    const raum = (type, text) => {
+        const r = gameState.baseData.find(r => r.type === type);
+        if (r) passiv.push([type + (NOT_LEVELABLE_ROOMS.includes(type) ? '' : ' · LVL ' + (r.lvl || 1)), text(r.lvl || 1)]);
+    };
+    raum('QUANTEN-LABOR', l => '+' + scaledQuantenLaborBonusPct(l) + '% auf alle XP-Belohnungen');
+    raum('RESONANZ-KAMMER', l => scaledResonanzPct(l) + '% Chance auf doppelten Missions-Loot');
+    raum('KYBERNETIK-STATION', l => '+' + scaledKybernetikMeters(l) + ' m GPS-Ankunftsradius');
+    raum('SERVER-HUB', l => scaledServerHubPct(l) + '% Chance, eine Warnung sofort abzufangen');
+    raum('ANOMALIE-DETEKTOR', l => 'Kohärenz fällt bei Warnung/Instabil ' + boostZahl(scaledAnomaliePct(l)) + '% langsamer');
+    raum('TECHNIK-DECK', l => scaledTechnikDeckDiscountPct(l) + '% Rabatt auf Materiezellen beim Raumbau');
+    raum('KRYO-DEPOT', l => '+' + scaledKryoDepotBonus(l) + ' Agenten-Plätze');
+    raum('THERMO-KOPPLER', l => scaledThermoCredits(l) + ' Credits alle 2 Stunden');
+    raum('SUBRAUM-NEXUS', () => '100 Credits pro Stunde');
+    if (boostMentee) passiv.push(['Mentee-Bonus', '+20% auf alle Missions-Belohnungen']);
+    if (isAdminSession) passiv.push(['Admin-Testmodus', 'Agenten-Zeiten dauern nur 5%']);
+
+    if (gameState.agentSystemUnlocked) gameState.agents.forEach(a => {
+        const pct = Math.min(90, (a.level - 1) * 5 + (a.isStarter ? 5 : 0));
+        if (pct > 0) agenten.push([(a.isStarter ? '★ Agent' : 'Agent') + ' · LVL ' + a.level, pct + '% schneller']);
+    });
+    return { aktiv, passiv, agenten };
+}
+
+function renderBoostListe() {
+    const liste = document.getElementById('boost-liste');
+    if (!liste) return;
+    const { aktiv, passiv, agenten } = sammleBoosts();
+    const block = (titel, farbe, eintraege, leer) =>
+        '<div style="color:' + farbe + '; font-size:0.8em; margin:12px 0 6px;">' + titel + '</div>' +
+        (eintraege.length ? eintraege.map(([name, text]) =>
+            '<div style="border-left:2px solid ' + farbe + '; padding:4px 8px; margin-bottom:6px; font-size:0.72em; line-height:1.5;">' +
+            '<b style="color:' + farbe + ';">' + name + '</b><br><span style="color:#ddd;">' + text + '</span></div>').join('')
+            : '<div style="font-size:0.7em; color:#888;">' + leer + '</div>');
+    const html = block('AKTIVE BOOSTER (AGENT IM RAUM)', '#ffcc00', aktiv, 'Gerade keiner aktiv.') +
+        block('PASSIVE BOOSTS', '#0f8', passiv, 'Noch keine.') +
+        (agenten.length ? block('AGENTEN-TEMPO', '#0ff', agenten, '') : '');
+    if (liste.dataset.stand !== html) { liste.innerHTML = html; liste.dataset.stand = html; }
+}
+
+window.openBoostUebersicht = function() {
+    playBeepBase(1200, 0.05);
+    renderBoostListe();
+    document.getElementById('boost-overlay').style.display = 'flex';
+    clearInterval(boostUhr);
+    boostUhr = setInterval(renderBoostListe, 1000);
+    window.getDocs(window.query(window.collection(window.db, 'mentorships'),
+        window.where('menteeSlug', '==', window.agentSlug(currentAgentName)), window.where('status', '==', 'aktiv')))
+        .then(s => { boostMentee = !s.empty; renderBoostListe(); })
+        .catch(() => {});
+};
+
+window.closeBoostUebersicht = function() {
+    clearInterval(boostUhr);
+    document.getElementById('boost-overlay').style.display = 'none';
+};
