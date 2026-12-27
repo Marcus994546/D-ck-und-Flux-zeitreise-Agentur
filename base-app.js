@@ -2931,15 +2931,16 @@
     };
 
     window.buyFurniture = (type, cost) => {
-        let creds = parseInt(document.getElementById('display-credits').innerText);
-        
+        if (!basisGeladen) return;
         let maxAmt = (type === 'server') ? 2 : (type === 'regal' ? 8 : (type === 'bett' ? 4 : 1));
         
         if (inventory[type] >= maxAmt) return; 
 
-        if (creds >= cost) {
-            document.getElementById('display-credits').innerText = creds - cost;
+        if (gameState.credits >= cost) {
+            gameState.credits -= cost;
+            updateUI();
             inventory[type]++;
+            saveGameState();
             
             const btnId = `btn-buy-${type.replace('_', '-')}`;
             const btn = document.getElementById(btnId);
@@ -3068,13 +3069,15 @@ window.openRoom = (type) => {
 // 4. Shop-Kauf
 const originalBuyFurniture = window.buyFurniture;
 window.buyFurniture = (type, cost) => {
-    if (newItems.includes(type)) {
-        let creds = parseInt(document.getElementById('display-credits').innerText);
+    if (newItems.includes(type) || type === 'hub_chronik') {
+        if (!basisGeladen) return;
         let maxAmt = (type === 'hub_server' || type === 'montagearm') ? 4 : 1;
         if (inventory[type] >= maxAmt) return; 
-        if (creds >= cost) {
-            document.getElementById('display-credits').innerText = creds - cost;
+        if (gameState.credits >= cost) {
+            gameState.credits -= cost;
+            updateUI();
             inventory[type]++;
+            saveGameState();
             const btn = document.getElementById(`btn-buy-${type.replaceAll('_', '-')}`);
             btn.innerText = (inventory[type] >= maxAmt) ? "[ INSTALLIERT ]" : `KAUFEN (${cost} C) [${inventory[type]}/${maxAmt}]`;
             if (inventory[type] >= maxAmt) btn.disabled = true;

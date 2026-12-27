@@ -346,18 +346,3 @@ window.reloadFurniture = (type) => {
     if (inventory.hub_chronik > 0) window.spawnFurniture('hub_chronik', 1);
     ckZeigeSchalter();
 };
-
-// Die Kauf-Funktion für die übrigen Server-Hub-Geräte ändert nur die Anzeige, deshalb bucht der
-// Chronik-Speicher hier selbst ab.
-const ckKauf = window.buyFurniture;
-window.buyFurniture = (type, cost) => {
-    if (type !== 'hub_chronik') return ckKauf(type, cost);
-    if ((parseInt(inventory.hub_chronik) || 0) >= 1) return;
-    if (!basisGeladen || gameState.credits < cost) { showCustomAlert('System: Credits unzureichend.'); return; }
-    gameState.credits -= cost;
-    inventory.hub_chronik = 1;
-    updateUI();
-    saveGameState();
-    window.updateAusbauButtons();
-    window.spawnFurniture('hub_chronik', 1);
-};
