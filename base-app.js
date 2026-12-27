@@ -697,7 +697,8 @@
             'Gravitations-Linsen-Splitter': 'Gravitationslinse-2690.webp',
             'Chronometrischer Ring': 'Chronometrischer-Ring-2280.webp',
             'Dampfbetriebene Taschenmechanik': 'Taschenmechanik-1863.webp',
-            'Astronauten-Anstecknadel': 'Astronauten-Nadel-2071.webp'
+            'Astronauten-Anstecknadel': 'Astronauten-Nadel-2071.webp',
+            'Interdimensionale Visitenkarte': 'Visitenkarte-2500.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
