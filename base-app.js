@@ -719,7 +719,8 @@
         // Artefakte mit eigenem Video (läuft stumm in Schleife, Ton über die Video-Leiste)
         const artefaktVideos = {
             'Antigravitations-Münze': 'Antigravitations-Muenze.mp4',
-            'Flüssigmetall-Amulett': 'Fluessigmetall-Amulett-2530.mp4'
+            'Flüssigmetall-Amulett': 'Fluessigmetall-Amulett-2530.mp4',
+            'Photonen-Fächer': 'Photonen-Faecher-2610.mp4'
         };
         const videoEl = document.getElementById('artifact-video');
         if (videoEl) {
