@@ -2,7 +2,7 @@
 // Die eigentliche Sperre setzen die Datenbankregeln durch (agenten/<ich>/blockiert/<anderer>),
 // Meldungen nimmt die Cloud Function "spielerMelden" entgegen.
 (function () {
-    // Bei inhaltlichen Änderungen an den Regeln hochzählen - dann muss jeder neu zustimmen.
+    // Zugestimmt wird nur bei der Registrierung; die Nummer hält fest, welcher Fassung.
     const KODEX_VERSION = 2;
     window.KODEX_VERSION = KODEX_VERSION;
     window.VERHALTENSREGELN_HTML =
@@ -51,54 +51,6 @@
         document.body.appendChild(hintergrund);
         return { hintergrund, kasten };
     }
-
-    // --- Zustimmung zu den Verhaltensregeln (auch für bestehende Konten, einmalig) ---
-    let geprueftFuer = '';
-
-    function zeigeKodex(slug) {
-        const { hintergrund, kasten } = baueOverlay('#0f8');
-        const titel = document.createElement('h3');
-        titel.textContent = '[ NEUE VERHALTENSREGELN ]';
-        titel.style.cssText = 'margin-top:0; color:#0f8; text-align:center;';
-        const text = document.createElement('div');
-        text.innerHTML = window.VERHALTENSREGELN_HTML;
-        const fehler = document.createElement('div');
-        fehler.style.cssText = 'color:#f66; min-height:18px; margin:8px 0; font-size:0.85em;';
-        const knoepfe = document.createElement('div');
-        knoepfe.style.cssText = 'display:flex; gap:8px;';
-        const nein = window.fbSignOut
-            ? baueKnopf('ABMELDEN', '#aaa', async () => { try { await window.fbSignOut(window.auth); } catch (e) {} location.reload(); })
-            : baueKnopf('ZUM TERMINAL', '#aaa', () => { location.href = 'index.html'; });
-        const ja = baueKnopf('AKZEPTIEREN', '#0f8', async () => {
-            ja.disabled = true;
-            fehler.textContent = '';
-            try {
-                await window.setDoc(window.doc(window.db, 'agenten', slug), { kodexVersion: KODEX_VERSION }, { merge: true });
-                hintergrund.remove();
-            } catch (e) {
-                console.error(e);
-                ja.disabled = false;
-                fehler.textContent = 'Speichern fehlgeschlagen. Bitte Verbindung prüfen und erneut versuchen.';
-            }
-        });
-        knoepfe.append(nein, ja);
-        kasten.append(titel, text, fehler, knoepfe);
-    }
-
-    async function pruefeKodex() {
-        if (!window.db || !window.getDoc || !window.agentName || !window.auth || !window.auth.currentUser) return;
-        const slug = ich();
-        if (slug === geprueftFuer) return;
-        geprueftFuer = slug;
-        try {
-            const snap = await window.getDoc(window.doc(window.db, 'agenten', slug));
-            if (!snap.exists()) { geprueftFuer = ''; return; }
-            const d = snap.data();
-            if (d.isAdmin || (d.kodexVersion || 0) >= KODEX_VERSION) return;
-            zeigeKodex(slug);
-        } catch (e) { geprueftFuer = ''; console.error('Kodex-Prüfung fehlgeschlagen:', e); }
-    }
-    setInterval(pruefeKodex, 1500);
 
     // --- Blockieren ---
     window.ladeBlockierte = async function () {
