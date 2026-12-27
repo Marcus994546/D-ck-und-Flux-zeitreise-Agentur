@@ -701,7 +701,8 @@
             'Interdimensionale Visitenkarte': 'Visitenkarte-2500.webp',
             'Versteinerter Blitzschlag': 'Blitzschlag-1740.webp',
             'Terraforming-Samenkapsel': 'Samenkapsel-2610.webp',
-            'Piraten-Dublone': 'Piraten-Dublone-1715.webp?v=2'
+            'Piraten-Dublone': 'Piraten-Dublone-1715.webp?v=2',
+            'Wachssiegel': 'Wachssiegel-1350.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
