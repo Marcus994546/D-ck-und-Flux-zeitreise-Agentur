@@ -704,7 +704,8 @@
             'Piraten-Dublone': 'Piraten-Dublone-1715.webp?v=2',
             'Wachssiegel': 'Wachssiegel-1350.webp',
             'Plasma-Kompressions-Kugel': 'Plasma-Kugel-2620.webp',
-            'Retro-Roboter-Spielzeugkopf': 'Roboter-Kopf-1958.webp'
+            'Retro-Roboter-Spielzeugkopf': 'Roboter-Kopf-1958.webp',
+            'gefallenen Satelliten': 'Satelliten-Fragment-2085.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
