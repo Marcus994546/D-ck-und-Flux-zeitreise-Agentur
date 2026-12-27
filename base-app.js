@@ -700,7 +700,8 @@
             'Astronauten-Anstecknadel': 'Astronauten-Nadel-2071.webp',
             'Interdimensionale Visitenkarte': 'Visitenkarte-2500.webp',
             'Versteinerter Blitzschlag': 'Blitzschlag-1740.webp',
-            'Terraforming-Samenkapsel': 'Samenkapsel-2610.webp'
+            'Terraforming-Samenkapsel': 'Samenkapsel-2610.webp',
+            'Piraten-Dublone': 'Piraten-Dublone-1715.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
