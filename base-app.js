@@ -1718,9 +1718,10 @@
     // Alles, was zum Einsammeln bereitliegt: Raum-Produktion plus Zeitriss-Beute.
     // Abschlussbelohnung für den roten Schalter - dieselben Werte wie in der Server-Funktion.
     const CK_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
+    const P7_LOHN = { credits: 7500, materiezellen: 15, chronoszellen: 5 }; // wie in der Server-Funktion
     function sammelSumme() {
         const p = gameState.pendingRewards || {};
-        const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : []);
+        const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : [], p.platz7 ? [P7_LOHN] : []);
         const summe = k => toepfe.reduce((s, t) => s + (t[k] || 0), 0);
         return {
             credits: summe('credits'),
@@ -1789,7 +1790,7 @@
         gameState.credits += ergebnis.credits;
         gameState.materieZellen += ergebnis.materiezellen;
         gameState.chronosZellen += ergebnis.chronoszellen;
-        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0 };
+        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0 };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');

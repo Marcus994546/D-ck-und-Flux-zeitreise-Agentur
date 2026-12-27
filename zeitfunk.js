@@ -256,8 +256,9 @@ window.closeFunkbuch = function() { document.getElementById('funkbuch-overlay').
 // --- Neon-Deckenpanel: blinkt, solange etwas wartet. Nicht zufällig. ---
 const ZF_TAKT_MS = 220;
 const ZF_BLINK = ['.--', '.-', '-.', '-.'].map(z => z.split('').map(t => t === '.' ? '1' : '111').join('0')).join('000') + '0000000';
-let zfTakt = 0, zfVorfuehrung = false;
+let zfTakt = 0, zfVorfuehrung = false, zfLampeBelegt = false;
 setInterval(() => {
+    if (zfLampeBelegt) return; // platz7.js benutzt die Lampe gerade
     const an = zfVorfuehrung || zfWartet();
     if (an) zfTakt = (zfTakt + 1) % ZF_BLINK.length;
     document.querySelectorAll('.item-lampe').forEach(el => el.classList.toggle('zf-dunkel', an && ZF_BLINK[zfTakt] === '0'));
