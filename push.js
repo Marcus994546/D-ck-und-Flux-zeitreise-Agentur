@@ -41,14 +41,12 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
 
     const zeigeStatus = () => {
         if (Notification.permission === 'denied') {
+            // Chrome liest die Erlaubnis der App nur beim eigenen Start (android-browser-helper #646),
+            // deshalb hilft nach dem Einschalten erst das Beenden von Chrome. Antippen bringt hier nichts.
             const hilfe = /iPhone|iPad|iPod/.test(navigator.userAgent)
                 ? 'Einschalten: iPhone-Einstellungen → Mitteilungen → Dück & Flux.'
-                : 'Android-Einstellungen → Apps → Dück & Flux → Benachrichtigungen einschalten, dann die App über "Beenden erzwingen" neu starten. Dort schon an? Dann in Chrome → Einstellungen → Website-Einstellungen → Benachrichtigungen die Seite ' + location.hostname + ' erlauben.';
-            // Antippen fragt erneut - in der App reicht der Browser die Frage an Android weiter.
-            zeigeZeile('🔕 Benachrichtigungen sind blockiert. ' + hilfe + '\n\n' + technik(), '#f99', async () => {
-                await Notification.requestPermission();
-                if (Notification.permission === 'granted') anmelden(); else zeigeStatus();
-            });
+                : 'In den Android-Einstellungen für "Dück & Flux" erlauben, dann unter Apps → Chrome "Beenden erzwingen" und das Spiel neu öffnen.';
+            zeigeZeile('🔕 Benachrichtigungen sind blockiert. ' + hilfe + '\n\n' + technik(), '#f99');
         } else if (Notification.permission === 'default') {
             zeigeZeile('🔕 Benachrichtigungen noch nicht erlaubt. Hier antippen.\n\n' + technik(), '#ffcc00', () => window.registriereFuerPushBenachrichtigungen(true));
         } else if (angemeldet) {
