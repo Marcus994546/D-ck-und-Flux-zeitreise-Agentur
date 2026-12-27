@@ -695,7 +695,8 @@
             'Insekt in Bernstein': 'Bernstein-Insekt.webp',
             'Feuerstein-Werkzeug': 'Feuerstein-Werkzeug-12000vChr.webp',
             'Gravitations-Linsen-Splitter': 'Gravitationslinse-2690.webp',
-            'Chronometrischer Ring': 'Chronometrischer-Ring-2280.webp'
+            'Chronometrischer Ring': 'Chronometrischer-Ring-2280.webp',
+            'Dampfbetriebene Taschenmechanik': 'Taschenmechanik-1863.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
