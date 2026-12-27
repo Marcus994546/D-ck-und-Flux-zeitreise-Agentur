@@ -178,9 +178,7 @@
                     if (document.getElementById('log-display')) f_start();
                     playBeep(200, 0.3);
                 }
-                // Hinweis: Der automatische Crash-Trigger sitzt NICHT mehr hier bei 70% -
-                // das übernimmt jetzt ausschließlich die unabhängige Crashout-Automatik bei 50%
-                // (separates setInterval, siehe unten bei stopCoherenceTicker).
+                // Die Kohärenz ist reine Anzeige und löst keinen Absturz aus.
             }
         }, 500);
     }
@@ -191,9 +189,7 @@
 
     // --- Gemeinsame Crash-Übergangssequenz ---
     // Sound (Crash-Sound + Blackout-Hum), Flash/Solid-Black und der 7s-Reboot-Bildschirm - exakt
-    // dieselbe Sequenz, die bisher NUR beim EMP-Trap-Klick (triggerTrap) lief. Als globale
-    // Funktion ausgelagert, damit die unabhängige Crashout-Automatik unten (Kohärenz < 50%)
-    // dieselbe Sequenz nutzen kann, statt lautlos direkt in die Mission zu springen.
+    // dieselbe Sequenz wie beim EMP-Trap-Klick (triggerTrap).
     window.runCrashTransition = function(afterBoot) {
         const bgMusic = document.getElementById('bg-music');
         if (bgMusic) { window._wasBgMusicPlayingBeforeCrash = !bgMusic.paused; bgMusic.pause(); }
@@ -220,52 +216,6 @@
             if (typeof afterBoot === 'function') afterBoot();
         }, 7000);
     };
-
-    // --- CRASHOUT-AUTOMATIK ---
-    // Permanente, vom normalen Kohärenz-Ticker UNABHÄNGIGE Überwachung. Läuft dauerhaft im
-    // Hintergrund (nicht nur während startCoherenceTicker aktiv ist) und erzwingt den
-    // Crash-Prozess, sobald die Kohärenz unter 50% fällt - als harte Notbremse, unabhängig
-    // davon, auf welchem Bildschirm sich der Spieler gerade befindet.
-    setInterval(() => {
-        if (crashSequenceActive) return;
-        if (currentCoherence < 50.0) {
-            // Letzte Rettung: Server-Hub bekommt HIER (zusätzlich zum früheren Abfangpunkt beim
-            // WARNUNG-Übergang) eine weitere, unabhängige Chance, den bereits unmittelbar
-            // bevorstehenden Crash noch im letzten Moment abzuwenden. Gelingt das, wird der
-            // Crashout komplett abgebrochen, die Kohärenz stabilisiert sich, und der Spieler
-            // bekommt ein auffälliges Popup statt des Absturzes.
-            if (window.passiveRoomEffects && window.passiveRoomEffects.serverHub > 0) {
-                const pct = scaledServerHubPct(window.passiveRoomEffects.serverHub);
-                if (Math.random() * 100 < pct) {
-                    currentCoherence = 55.0 + Math.random() * 10;
-                    const display = document.getElementById('coherence-display');
-                    if (display) display.innerText = currentCoherence.toFixed(1) + "%";
-                    if (document.getElementById('log-display')) f_start();
-                    const modal = document.getElementById('crashout-averted-modal');
-                    const textEl = document.getElementById('crashout-averted-text');
-                    if (modal && textEl) {
-                        textEl.innerText = 'Der Server-Hub hat den drohenden System-Absturz in letzter Sekunde abgefangen und die temporale Kohärenz stabilisiert.';
-                        modal.style.display = 'flex';
-                    }
-                    return;
-                }
-            }
-            crashSequenceActive = true;
-            if (document.getElementById('log-display')) f_start();
-            // Vorher fehlte hier komplett die Sound-/Bildeffekt-Sequenz (Crash-Sound, Hum,
-            // Flash, Reboot-Bildschirm) - der Crash kam bisher lautlos und ohne Übergang.
-            // WICHTIG: startBlackoutMission() startet nur die Missions-LOGIK (Timer, Inhalte),
-            // macht aber #blackout-layer selbst nicht sichtbar - das übernimmt normalerweise
-            // showBlackoutMenu() im normalen EMP-Trap-Ablauf. Ohne diese Zeile lief die Mission
-            // bisher unsichtbar im Hintergrund und scheiterte am Ende lautlos per Timeout - das
-            // war der Fehler, der beim alten 70%-Trigger nie richtig funktioniert hat.
-            window.runCrashTransition(() => {
-                const blackoutLayer = document.getElementById('blackout-layer');
-                if (blackoutLayer) blackoutLayer.style.setProperty('display', 'flex', 'important');
-                if (typeof window.startBlackoutMission === 'function') window.startBlackoutMission();
-            });
-        }
-    }, 1000);
 
     // Kleines, in sich geschlossenes Popup für passive Basis-Effekte, die den Spieler im
     // Hauptterminal direkt informieren sollen (z.B. Server-Hub) - unabhängig von den
@@ -950,7 +900,7 @@ window.startGlobalNotification = function() {
         window.speechSynthesis.speak(msg);
     }
 
-    function startResetSequence(isEMP = false, isAutoCrash = false) {
+    function startResetSequence(isEMP = false) {
         crashSequenceActive = true;
         stopCoherenceTicker();
 
@@ -959,15 +909,6 @@ window.startGlobalNotification = function() {
         const rbFill = document.getElementById('reboot-bar-fill');
         const rbStatus = document.getElementById('reboot-status');
         const rbHeader = document.getElementById('reboot-header');
-
-        if (isAutoCrash) {
-            if (typeof updateXP === 'function') updateXP(-200);
-            if (typeof window.logEreignis === 'function') window.logEreignis('Systemabsturz (Crashout) - Level-Verlust verzeichnet.');
-            window.speechSynthesis.cancel();
-            const msg = new SpeechSynthesisUtterance("Fehler kritisch. System hat sich eigenständig stabilisiert. Levelverlust verzeichnet.");
-            msg.lang = 'de-DE';
-            window.speechSynthesis.speak(msg);
-        }
 
         const statusEl = document.getElementById('status-val');
         const currentStatus = statusEl ? statusEl.innerText : "STABIL";
@@ -2047,7 +1988,7 @@ window.f_showDescription = function(withVoice) {
             <p><strong>1. Eingabe & Missionen:</strong> Nutze das Eingabefeld unten. Gib ${c('mission')} ein, um zu einem realen Ort in deiner Nähe geführt zu werden. Unten rechts zeigt dir ein <b>Kompass</b> den Weg: Das Zifferblatt (N/O/S/W) steht fest und zeigt immer nach Norden, nur die <b>Nadel</b> dreht sich - sie zeigt immer relativ zu deiner Blickrichtung zum Ziel. Bist du nah genug dran, startet automatisch eine Kamera-Anomalie zum Einfangen. Mit ${c('log')} prüfst du deinen Fortschritt, mit ${c('help')} siehst du alle Befehle.</p>
             <p><strong>2. Flux-Kopplung:</strong> Ab <b>Level 5</b> freigeschaltet. Steuere dein FLUX-Modul aktiv durch den Zeitstrom für massive XP-Boni.</p>
             <p><strong>3. Komm-Link:</strong> Echtzeit-Chat mit anderen Agenten.</p>
-            <p><strong>4. Status & System-Reset:</strong> Springt der Status auf <b>WARNUNG</b>/<b>INSTABIL</b> oder fällt die Kohärenz unter 50%, startet automatisch eine Krisensituation. Über den <b>SYSTEM RESET</b>-Button unter Status kannst du jederzeit auch selbst manuell stabilisieren.</p>
+            <p><strong>4. Status & System-Reset:</strong> Gelegentlich springt der Status auf <b>WARNUNG</b>/<b>INSTABIL</b>. Über den <b>SYSTEM RESET</b>-Button unter Status kannst du das System jederzeit selbst stabilisieren - während einer Warnung gibt es dafür 50 XP.</p>
             <p><strong>5. Agentur-Basis:</strong> Deine unterirdische Anlage, in zwei Ansichten. <b>Aktive Basis</b> zeigt einen Aufzug-Querschnitt durch alle Räume. Im <b>Basisausbaumenü</b> kaufst/baust du Räume mit Credits &amp; Materiezellen aus.</p>
             <p><strong>6. Agenten-System:</strong> Ab bestimmtem Level &amp; Raum-Ausbau in der Aktiven Basis freischaltbar. Danach arbeitet ein Agent selbstständig: per Klick in einen Raum schicken - er reist immer erst über die <b>Agenten-Quartiere</b> (1h Wartezeit), arbeitet danach automatisch weiter, auch während du offline bist, und liefert Credits, Materiezellen, XP oder sogar neue Agenten. Jedes Agenten-Level verkürzt alle Aufgaben-Zeiten um 5%.</p>
             <p><strong>7. Einstellungen:</strong> Musik/Klickgeräusche umschalten, Passwort ändern, Profil endgültig löschen.</p>
