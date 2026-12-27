@@ -355,7 +355,7 @@ exports.adminSetzeRegistrierungsLimit = onCall(async (request) => {
 
 // Muss exakt zu window.missionLootTables in app.js passen.
 const MISSION_LOOT_TABLES = {
-  normal:          { level: 1,  xp: 50, credits: 700,  materiezellen: 0 },
+  normal:          { level: 1,  xp: 50, credits: 700,  materiezellen: 1 },
   fortgeschritten: { level: 3,  xp: 0,  credits: 1200,  materiezellen: 2 },
   weit:            { level: 6,  xp: 50, credits: 3000,  materiezellen: 8 },
   dual:            { level: 8,  xp: 0,  credits: 4000, materiezellen: 10 }
