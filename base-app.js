@@ -692,7 +692,8 @@
             'Selbstschreibende Feder': 'Selbstschreibende-Feder-1921.webp',
             'Wurmloch-Generator': 'Wurmloch-Generator-2777.webp',
             'Samurai-Klingenscherbe': 'Samurai-Klinge-1600.webp',
-            'Insekt in Bernstein': 'Bernstein-Insekt.webp'
+            'Insekt in Bernstein': 'Bernstein-Insekt.webp',
+            'Feuerstein-Werkzeug': 'Feuerstein-Werkzeug-12000vChr.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
