@@ -686,7 +686,8 @@
             'Holo-Sternenkarten-Fragment': 'Sternenkarte-3042.webp',
             'Pergament mit unlesbarer Zukunftsschrift': 'Pergament-2670.webp',
             'Legionärs-Plakette': 'Legionaers-Plakette-79.webp',
-            'Nano-Schwarm-Kokon': 'Nano-Kokon-2390.webp'
+            'Nano-Schwarm-Kokon': 'Nano-Kokon-2390.webp',
+            'Kanopen-Fragment': 'Kanopen-Fragment-1300vChr.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
