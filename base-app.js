@@ -690,7 +690,8 @@
             'Kanopen-Fragment': 'Kanopen-Fragment-1300vChr.webp',
             'Sternennebel-Probe': 'Sternennebel-2800.webp',
             'Selbstschreibende Feder': 'Selbstschreibende-Feder-1921.webp',
-            'Wurmloch-Generator': 'Wurmloch-Generator-2777.webp'
+            'Wurmloch-Generator': 'Wurmloch-Generator-2777.webp',
+            'Samurai-Klingenscherbe': 'Samurai-Klinge-1600.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
