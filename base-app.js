@@ -801,11 +801,16 @@
     // hinschickt. Läuft technisch genau wie eine normale Spieler-Zuweisung ab (also inklusive
     // Quartiere-Wartezeit), nur dass Ziel = aktueller Raum ist.
     function sendAgentOnAutoLoop(agent) {
+        sendAgentUeberQuartiere(agent, agent.location, Date.now());
+    }
+
+    // Schlafkammer mit normaler Wartezeit, danach weiter ins Ziel (siehe 'waiting_in_quartiere').
+    function sendAgentUeberQuartiere(agent, ziel, schlafBeginn) {
         const oldLocation = agent.location;
-        agent.targetRoom = oldLocation;
+        agent.targetRoom = ziel;
         agent.state = 'waiting_in_quartiere';
         agent.location = 'AGENTEN-QUARTIERE';
-        agent.taskStartTs = Date.now();
+        agent.taskStartTs = schlafBeginn;
         agent.taskDurationMs = agentScaledDurationMs(scaledQuartiereHours(roomLevelOf('AGENTEN-QUARTIERE')), agent.level, agent.isStarter);
         if (typeof playElevatorAnimation === 'function') playElevatorAnimation(oldLocation, 'AGENTEN-QUARTIERE', agent.isStarter, agent.id);
     }
@@ -996,7 +1001,12 @@
                         // (Maximum) läuft der Agent stattdessen automatisch über die Quartiere
                         // direkt wieder in denselben Raum, bis der Spieler ihn manuell umleitet.
                         applyAgentReward(agent, task);
-                        if (agent.level >= AGENT_MAX_LEVEL) {
+                        if (task.effect === 'horizon_mission') {
+                            // Funk-Relais: nie Dauerschleife - erst schlafen, dann in der Zentrale auf
+                            // Befehle warten. Der Schlaf zählt ab dem Ende des Berichts, auch wenn
+                            // die Basis erst viel später wieder geöffnet wird.
+                            sendAgentUeberQuartiere(agent, 'ZENTRALE', Math.min(now, agent.taskStartTs + agent.taskDurationMs));
+                        } else if (agent.level >= AGENT_MAX_LEVEL) {
                             sendAgentOnAutoLoop(agent);
                         } else {
                             sendAgentHome(agent);
