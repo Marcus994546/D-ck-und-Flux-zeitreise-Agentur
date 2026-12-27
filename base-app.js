@@ -707,7 +707,7 @@
             'Retro-Roboter-Spielzeugkopf': 'Roboter-Kopf-1958.webp',
             'gefallenen Satelliten': 'Satelliten-Fragment-2085.webp',
             'Partitur aus einer Zukunft': 'Partitur-2760.webp',
-            'Kristallisierte Zeitschleife': 'Zeitschleife.webp'
+            'Kristallisierte Zeitschleife': 'Zeitschleife.webp?v=2'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
