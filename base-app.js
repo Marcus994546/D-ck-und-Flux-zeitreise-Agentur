@@ -706,7 +706,8 @@
             'Plasma-Kompressions-Kugel': 'Plasma-Kugel-2620.webp',
             'Retro-Roboter-Spielzeugkopf': 'Roboter-Kopf-1958.webp',
             'gefallenen Satelliten': 'Satelliten-Fragment-2085.webp',
-            'Partitur aus einer Zukunft': 'Partitur-2760.webp'
+            'Partitur aus einer Zukunft': 'Partitur-2760.webp',
+            'Kristallisierte Zeitschleife': 'Zeitschleife.webp'
         };
         const bildEl = document.getElementById('artifact-bild');
         if (bildEl) {
