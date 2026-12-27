@@ -697,6 +697,7 @@ window.startGlobalNotification = function() {
     let fortschrittVon = '';
     let offeneXP = 0;
     let neuLadenTimer = null;
+    let wiederherstellungBeobachtet = false;
 
     window.saveProgress = async function() {
         if (!window.agentName || window.agentName === "") return;
@@ -798,6 +799,13 @@ window.startGlobalNotification = function() {
                 }
             }
             fortschrittVon = window.agentName;
+            if (!wiederherstellungBeobachtet && window.onSnapshot) {
+                wiederherstellungBeobachtet = true;
+                const marke = (docSnap.exists() && docSnap.data().wiederhergestelltAm) || 0;
+                window.onSnapshot(agentRef, (s) => {
+                    if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { fortschrittVon = ''; window.location.reload(); }
+                });
+            }
             if (offeneXP) { const xp = offeneXP; offeneXP = 0; window.updateXP(xp); }
         } catch (e) {
             console.error("Cloud-Ladefehler:", e);

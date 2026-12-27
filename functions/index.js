@@ -30,6 +30,7 @@ const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 admin.initializeApp();
 const { loescheSpielerDaten } = require("./kontoLoeschen");
+const { wiederherstellen, sicherung } = require("./sicherung");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
 // Datei). Schützt vor Kostenspitzen, falls durch einen Fehler oder Missbrauch plötzlich massenhaft
@@ -936,4 +937,17 @@ exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/
       console.error("Push für neue Nachricht fehlgeschlagen:", e);
     }
   }
+});
+
+/** Admin: Spielstand eines Spielers aus der 7-Tage-Sicherung ansehen oder zurückholen. */
+exports.adminWiederherstellen = onCall(async (request) => {
+  await requireAdmin(request);
+  const adminSlug = agentSlug((request.auth.token.email || "").split("@")[0]);
+  return wiederherstellen(admin.firestore(), adminSlug, request.data || {});
+});
+
+/** Admin: 7-Tage-Sicherung anzeigen, ein- oder ausschalten. */
+exports.adminSicherung = onCall({ timeoutSeconds: 120 }, async (request) => {
+  await requireAdmin(request);
+  return sicherung((request.data || {}).aktion);
 });

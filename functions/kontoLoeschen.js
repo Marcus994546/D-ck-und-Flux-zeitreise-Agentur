@@ -117,6 +117,8 @@ async function loescheSpielerDaten(db, slug) {
     for (const doc of await beideSeiten(db, sammlung, feldA, feldB, slug)) await doc.ref.delete();
   }
   await verlasseAllianzen(db, slug);
+  const protokolle = await db.collection("wiederherstellungen").where("slug", "==", slug).get();
+  for (const doc of protokolle.docs) await doc.ref.delete();
   await entferneAusRangliste(db, slug);
   await loescheModeration(db, slug);
 

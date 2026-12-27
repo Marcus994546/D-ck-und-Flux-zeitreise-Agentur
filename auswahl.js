@@ -82,6 +82,7 @@
         document.addEventListener('click', e => { if (!huelle.contains(e.target) && liste.style.display !== 'none') schliesse(); }, true);
 
         beschrifte();
+        new MutationObserver(beschrifte).observe(select, { childList: true });
         huelle.append(feld, liste);
         select.style.display = 'none';
         select.after(huelle);

@@ -1260,6 +1260,11 @@
                 ensureAgentsInitialized();
                 basisGeladen = true; // ab hier darf gespeichert werden
                 ladeSperre('fertig');
+                // Stellt die Spielleitung den Stand wieder her, sofort neu laden statt darüberzuspeichern.
+                const marke = (snap1 && snap1.exists() && snap1.data().wiederhergestelltAm) || 0;
+                if (window.onSnapshot) window.onSnapshot(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), (s) => {
+                    if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { basisGeladen = false; window.location.reload(); }
+                });
                 // Reale, seit dem letzten Speichern vergangene Zeit sofort nachholen (auch wenn
                 // die Seite zwischenzeitlich Stunden geschlossen war). Ein ungewolltes Herumspringen
                 // der Ansicht beim bloßen Laden passiert dabei nicht mehr von selbst, weil das

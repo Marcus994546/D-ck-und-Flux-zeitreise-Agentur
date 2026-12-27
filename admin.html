@@ -112,7 +112,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227l</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227u</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -170,6 +170,23 @@
       <div class="note" id="stat-note">
         Gelöschte Konten = Registrierungen insgesamt minus aktuelle Konten (zählt auch Selbst-Löschungen).
         Die Zähler laufen erst ab der Einführung dieser Anzeige; frühere Logins/Löschungen sind nicht rekonstruierbar.
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="table-actions"><h2 style="border:none;margin:0;">SICHERUNG &amp; WIEDERHERSTELLEN</h2></div>
+      <div id="sicherung-status" style="font-size:0.8em; line-height:1.6; margin-bottom:10px;">Lade Status...</div>
+      <button class="btn" id="sicherung-schalter" style="display:none;"></button>
+      <div style="border-top:1px solid rgba(0,255,204,0.2); margin-top:14px; padding-top:12px; max-width:420px;">
+        <div style="font-size:0.75em; color:#aaa; margin-bottom:8px; line-height:1.5;">Spieler und Zeitpunkt wählen, zu dem noch alles da war. Erst ansehen, dann wiederherstellen.</div>
+        <select id="wh-spieler" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px;"></select>
+        <select id="wh-tag" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px;"></select>
+        <div style="display:flex; gap:8px;">
+          <select id="wh-stunde" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px; flex:1;"></select>
+          <select id="wh-minute" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px; flex:1;"></select>
+        </div>
+        <button class="btn" id="wh-ansehen">STAND ANSEHEN</button>
+        <div id="wh-ergebnis" style="font-size:0.8em; line-height:1.7; margin-top:10px;"></div>
       </div>
     </div>
 
@@ -352,6 +369,8 @@
     loadAllAgents();
     loadStatistik();
     ladeMeldungen();
+    ladeSicherung();
+    fuelleZeitwahl();
   }
 
   // Registrierungs-Limit & Statistik: alles läuft über Cloud Functions (die Daten liegen in
@@ -428,6 +447,7 @@
       agentsCache = [];
       agentSnap.forEach(d => agentsCache.push({ id: d.id, ...d.data() }));
       agentsCache.sort((a, b) => a.id.localeCompare(b.id));
+      fuelleSpielerwahl();
 
       renderTable();
       plotMap();
@@ -651,6 +671,96 @@
     }
   };
 
+  // --- Sicherung & Wiederherstellen ---
+  async function ladeSicherung(aktion) {
+    const status = document.getElementById('sicherung-status');
+    const knopf = document.getElementById('sicherung-schalter');
+    try {
+      const d = (await window.callFunction('adminSicherung', { aktion })).data;
+      status.textContent = d.an
+        ? '✓ 7-Tage-Sicherung ist AN. Zurück bis: ' + (d.fruehestens ? new Date(d.fruehestens).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'unbekannt')
+        : '⚠ 7-Tage-Sicherung ist AUS. Verlorene Stände lassen sich nicht zurückholen.';
+      status.style.color = d.an ? 'var(--neon)' : 'var(--crit)';
+      knopf.textContent = d.an ? 'SICHERUNG AUSSCHALTEN' : 'SICHERUNG EINSCHALTEN';
+      knopf.classList.toggle('btn-crit', d.an);
+      knopf.style.display = '';
+      knopf.onclick = async () => {
+        if (d.an && !await zeigeMeldung('frage', 'SICHERUNG AUSSCHALTEN?', 'Die gesicherten Stände der letzten 7 Tage gehen dabei verloren und lassen sich nicht zurückholen. Nach dem Wiedereinschalten beginnt die Sicherung von vorn.', 'AUSSCHALTEN')) return;
+        status.textContent = 'Wird geändert...';
+        knopf.style.display = 'none';
+        ladeSicherung(d.an ? 'aus' : 'an');
+      };
+    } catch (e) {
+      console.error(e);
+      status.textContent = 'Sicherung: ' + e.message;
+      status.style.color = 'var(--crit)';
+    }
+  }
+
+  function fuelleZeitwahl() {
+    const fuelle = (id, liste, wahl) => {
+      const sel = document.getElementById(id);
+      sel.textContent = '';
+      liste.forEach(([wert, text]) => { const o = element('option', text); o.value = wert; sel.appendChild(o); });
+      if (wahl !== undefined) { sel.value = wahl; sel.dispatchEvent(new Event('change')); }
+    };
+    const jetzt = new Date();
+    const tage = [];
+    for (let i = 0; i < 7; i++) {
+      const t = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - i);
+      tage.push([String(t.getTime()), (i === 0 ? 'Heute, ' : i === 1 ? 'Gestern, ' : '') + t.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })]);
+    }
+    const zwei = n => String(n).padStart(2, '0');
+    fuelle('wh-tag', tage);
+    fuelle('wh-stunde', Array.from({ length: 24 }, (_, h) => [String(h), zwei(h) + ' Uhr']));
+    fuelle('wh-minute', Array.from({ length: 12 }, (_, i) => [String(i * 5), zwei(i * 5) + ' Min']));
+  }
+
+  function fuelleSpielerwahl() {
+    const sel = document.getElementById('wh-spieler');
+    const bisher = sel.value;
+    sel.textContent = '';
+    agentsCache.map(a => a.id).sort().forEach(id => { const o = element('option', id); o.value = id; sel.appendChild(o); });
+    if (bisher) sel.value = bisher;
+  }
+
+  document.getElementById('wh-ansehen').addEventListener('click', async () => {
+    const box = document.getElementById('wh-ergebnis');
+    const wert = id => document.getElementById(id).value;
+    const slug = wert('wh-spieler');
+    const tag = new Date(Number(wert('wh-tag')));
+    const zeitpunkt = new Date(tag.getFullYear(), tag.getMonth(), tag.getDate(), Number(wert('wh-stunde')), Number(wert('wh-minute'))).getTime();
+    box.textContent = 'Lese Sicherung...';
+    box.style.color = '#aaa';
+    try {
+      const d = (await window.callFunction('adminWiederherstellen', { slug, zeitpunkt })).data;
+      const wann = new Date(d.zeitpunkt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      box.textContent = '';
+      box.style.color = '#ddd';
+      box.appendChild(element('div', slug + ': damals (' + wann + ') → jetzt', 'color:var(--neon); margin-bottom:4px;'));
+      [['lvl', 'Level'], ['credits', 'Credits'], ['materiezellen', 'Materiezellen'], ['chronoszellen', 'Chronos-Zellen'],
+       ['raeume', 'Räume'], ['agenten', 'Agenten'], ['artefakte', 'Artefakte'], ['ausstattung', 'Ausstattung']].forEach(([k, name]) => {
+        box.appendChild(element('div', name + ': ' + d.damals[k] + ' → ' + d.jetzt[k], d.damals[k] !== d.jetzt[k] ? 'color:#ffcc00;' : ''));
+      });
+      const knopf = element('button', 'DIESEN STAND WIEDERHERSTELLEN');
+      knopf.className = 'btn btn-crit';
+      knopf.style.marginTop = '10px';
+      knopf.addEventListener('click', async () => {
+        if (!await zeigeMeldung('frage', 'WIEDERHERSTELLEN?', 'Der Spielstand von "' + slug + '" wird auf ' + wann + ' zurückgesetzt. Was seither dazukam, wird dabei ersetzt.\n\nDer Spieler sollte das Spiel vorher schließen.', 'ZURÜCKSETZEN')) return;
+        zeigeMeldung('warten', 'STELLE WIEDER HER...', slug);
+        if (await fuehreAus(() => window.callFunction('adminWiederherstellen', { slug, zeitpunkt: d.zeitpunkt, ausfuehren: true }), 'Der Stand von ' + wann + ' ist zurück.')) {
+          box.textContent = '';
+          loadAllAgents();
+        }
+      });
+      box.appendChild(knopf);
+    } catch (e) {
+      console.error(e);
+      box.textContent = e.message;
+      box.style.color = 'var(--crit)';
+    }
+  });
+
   async function fuehreAus(aktion, erfolgstext) {
     try { await aktion(); }
     catch (e) { console.error(e); zeigeMeldung('fehler', '✗ FEHLGESCHLAGEN', e && e.message ? e.message : String(e)); return false; }
@@ -739,5 +849,6 @@
     });
   }
 </script>
+<script src="auswahl.js?v=20261227b"></script>
 </body>
 </html>
