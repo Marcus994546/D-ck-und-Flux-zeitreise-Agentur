@@ -62,7 +62,7 @@
     };
 
     // --- GAME STATE & RÄUME ---
-    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, deadAgents: [], pendingDrop: null, zeitriss: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
     // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
     let basisGeladen = false;
 
@@ -147,7 +147,7 @@
         // Erzeugt kein direktes Ressourcen-Reward, sondern den aktuellen Zeitreise-Auftrag
         // (Ziel-Jahr + Briefing) - Sonderbehandlung in applyAgentReward().
         'FUNK-RELAIS "HORIZONT"': { hours: 0.5, effect: 'horizon_mission' },
-        // Globaler Speed-Boost für 1h (siehe overdriveBonusMs) - eigene Sonderbehandlung, da
+        // Globaler Speed-Boost für 1h (siehe neuesBoostFenster) - eigene Sonderbehandlung, da
         // der Effekt sich NICHT auf den eigenen Zyklus, sondern auf alle ANDEREN Timer bezieht.
         'HOCHSPANNUNGS-VERTEILER': { hours: 1, effect: 'overdrive' },
         // Nur nutzbar bei aktivem Horizont-Auftrag - Sonderbehandlung in moveAgentTo() und
@@ -166,33 +166,52 @@
         return AGENT_BASE_LIMIT + (kryoRoom ? scaledKryoDepotBonus(kryoRoom.lvl || 1) : 0);
     }
 
-    // System-Overdrive (Hochspannungs-Verteiler): während des Fensters [overdriveStartTs,
-    // overdriveEndTs] läuft für ALLE ANDEREN Agenten-Timer die Zeit doppelt so schnell - siehe
-    // overdriveBonusMs(), das die reale Overlap-Dauer als Bonus-Zeit addiert.
-    function overdriveBonusMs(taskStartTs, now) {
-        if (!gameState.overdriveStartTs || !gameState.overdriveEndTs) return 0;
-        const overlapStart = Math.max(taskStartTs, gameState.overdriveStartTs);
-        const overlapEnd = Math.min(now, gameState.overdriveEndTs);
-        const pct = (gameState.overdrivePct !== undefined && gameState.overdrivePct !== null) ? gameState.overdrivePct : 100;
-        return Math.max(0, overlapEnd - overlapStart) * (pct / 100);
+    // Zeit-Boosts (Hochspannungs-Verteiler "overdrive", Oszillations-Kammer "osz") werden als
+    // Zeitfenster gemerkt. So zählt jeder Timer genau die Zeit, in der ein Boost lief - und der
+    // Vorsprung bleibt erhalten, wenn der Boost vorbei ist.
+    function neuesBoostFenster(art, von, dauer, pct) {
+        const liste = Array.isArray(gameState.boostFenster) ? gameState.boostFenster : (gameState.boostFenster = []);
+        if (liste.some(f => f.art === art && f.von === von)) return;
+        liste.forEach(f => { if (f.art === art && f.von < von && f.bis > von) f.bis = von; }); // gleiche Quelle stapelt nicht
+        liste.push({ art, von, bis: von + dauer, pct });
     }
-    // Oszillations-Kammer: solange der Starter-Agent (★) dort aktiv arbeitet, bekommen ALLE
-    // Agenten (inklusive ihm selbst) einen zusätzlichen Zeit-Boost - 5% auf Level 1, +0,5% pro
-    // weiterem Level. Läuft nach demselben Prinzip wie der Hochspannungs-Verteiler-Overdrive
-    // oben, nur mit einer eigenen, unabhängigen Quelle (beide können gleichzeitig aktiv sein).
-    function oszillationsBoostPct() {
-        const starter = gameState.agents.find(a => a.isStarter && a.location === 'OSZILLATIONS-KAMMER' && a.state === 'working');
-        if (!starter) return 0;
-        return 5 + (starter.level - 1) * 0.5;
+    function beendeBoostFenster(art, zeitpunkt) {
+        (gameState.boostFenster || []).forEach(f => { if (f.art === art && f.bis > zeitpunkt) f.bis = Math.max(f.von, zeitpunkt); });
+    }
+    function aktivesBoostFenster(art) {
+        const now = Date.now();
+        return (gameState.boostFenster || []).find(f => f.art === art && f.von <= now && f.bis > now);
+    }
+    // Oszillations-Kammer: 5% auf Starter-Level 1, +0,5% je Level, für alle inklusive Starter. Weil
+    // er sich selbst mit beschleunigt, endet das Fenster entsprechend früher.
+    function starteOszFenster(starter) {
+        const pct = 5 + (starter.level - 1) * 0.5;
+        neuesBoostFenster('osz', starter.taskStartTs, Math.ceil(starter.taskDurationMs / (1 + pct / 100)) + 1, pct);
+    }
+    // Fenster wegwerfen, die kein laufender Timer mehr braucht.
+    function raeumeBoostFensterAuf(now) {
+        const starts = gameState.agents.map(a => a.taskStartTs).concat(gameState.baseData.map(r => r.lastTick)).filter(Boolean);
+        const grenze = Math.min(now, ...starts);
+        gameState.boostFenster = (gameState.boostFenster || []).filter(f => f.bis > grenze);
     }
     // Räume mit Todesrisiko: Wer einmal drin ist, bleibt die volle Zeit. Kein Umleiten und kein
     // Zeit-Boost (auch nicht durch das Agenten-Level) - sonst ließe sich das Risiko austricksen.
     function istGefahrRaum(raum) { return raum === 'IMPULS-KONDENSATOR' || raum === 'HOCHSPANNUNGS-VERTEILER'; }
     function effectiveElapsed(taskStartTs, now) {
-        const basis = now - taskStartTs;
-        const oszPct = oszillationsBoostPct();
-        const oszBonus = oszPct > 0 ? basis * (oszPct / 100) : 0;
-        return basis + overdriveBonusMs(taskStartTs, now) + oszBonus;
+        let bonus = 0;
+        (gameState.boostFenster || []).forEach(f => {
+            bonus += Math.max(0, Math.min(now, f.bis) - Math.max(taskStartTs, f.von)) * (f.pct / 100);
+        });
+        return now - taskStartTs + bonus;
+    }
+    // Zeitpunkt, an dem seit "start" die Dauer samt Boosts erreicht war.
+    function fertigZeitpunkt(start, dauer) {
+        let unten = start, oben = start + dauer;
+        while (oben - unten > 1) {
+            const mitte = Math.floor((unten + oben) / 2);
+            if (effectiveElapsed(start, mitte) >= dauer) oben = mitte; else unten = mitte;
+        }
+        return oben;
     }
 
     // Kreative Sci-Fi-Aufträge für das Funk-Relais "Horizont" - kombiniert mit einem Zieljahr,
@@ -418,6 +437,15 @@
         const riss = gameState.pendingRewards.riss || (gameState.pendingRewards.riss = {}); // Zeitriss-Beute
         ['credits', 'materiezellen', 'chronoszellen'].forEach(k => { if (typeof riss[k] !== 'number' || isNaN(riss[k])) riss[k] = 0; });
         if (!Array.isArray(gameState.agents)) gameState.agents = [];
+        if (!Array.isArray(gameState.boostFenster)) gameState.boostFenster = [];
+        // Laufende Boosts aus älteren Spielständen als Zeitfenster übernehmen.
+        if (gameState.overdriveStartTs && gameState.overdriveEndTs) {
+            neuesBoostFenster('overdrive', gameState.overdriveStartTs, gameState.overdriveEndTs - gameState.overdriveStartTs, gameState.overdrivePct ?? 100);
+            gameState.overdriveStartTs = null;
+            gameState.overdriveEndTs = null;
+        }
+        const oszStarter = gameState.agents.find(a => a.isStarter && a.location === 'OSZILLATIONS-KAMMER' && a.state === 'working');
+        if (oszStarter) starteOszFenster(oszStarter);
         // Ohne Freischaltung existiert das gesamte Agenten-System nicht - kein automatisches Spawnen.
         if (!gameState.agentSystemUnlocked) return;
         if (gameState.agents.length === 0) {
@@ -868,12 +896,11 @@
                         agent.taskDurationMs = istGefahrRaum(agent.location)
                             ? Math.round(baseHours * 3600000 * adminTimeFactor())
                             : agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
+                        if (agent.location === 'OSZILLATIONS-KAMMER') starteOszFenster(agent);
                         if (agent.location === 'HOCHSPANNUNGS-VERTEILER') {
                             // Overdrive-Fenster beginnt SOFORT beim Start, nicht erst am Ende.
                             const pct = scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'));
-                            gameState.overdrivePct = pct;
-                            gameState.overdriveStartTs = now;
-                            gameState.overdriveEndTs = now + agent.taskDurationMs;
+                            neuesBoostFenster('overdrive', now, agent.taskDurationMs, pct);
                             if (typeof showInfoToast === 'function') showInfoToast('System-Overdrive aktiviert: Alle anderen Timer laufen für die Dauer ' + Math.round(pct) + '% schneller!');
                         } else if (agent.location === 'PARADOXON-FILTER') {
                             // Der älteste aktive Horizont-Auftrag wird sofort beim Start verbraucht
@@ -942,6 +969,7 @@
                 // anderen Timer nutzen effectiveElapsed().
                 const elapsed = istGefahrRaum(agent.location) ? (now - agent.taskStartTs) : effectiveElapsed(agent.taskStartTs, now);
                 if (elapsed >= agent.taskDurationMs) {
+                    if (agent.location === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', fertigZeitpunkt(agent.taskStartTs, agent.taskDurationMs));
                     if (task.effect === 'life_risk') {
                         const survived = Math.random() < 0.5;
                         if (survived) {
@@ -960,8 +988,6 @@
                         }
                         changed = true;
                     } else if (task.effect === 'overdrive') {
-                        gameState.overdriveStartTs = null;
-                        gameState.overdriveEndTs = null;
                         const survived = Math.random() < 0.5;
                         if (survived) {
                             if (typeof showInfoToast === 'function') showInfoToast('Hochspannungs-Verteiler: Agent hat den System-Overdrive überstanden.');
@@ -1025,6 +1051,7 @@
             } // Ende der while-Schleife (mehrere Zustandsübergänge pro Aufruf)
         });
 
+        raeumeBoostFensterAuf(now);
         if (changed) { updateUI(); try { saveGameState(); } catch(e) {} }
         if (typeof renderAgentPanel === 'function') renderAgentPanel();
         if (typeof renderBunkerAgentVisuals === 'function' && bunkerActive) renderBunkerAgentVisuals();
@@ -1045,7 +1072,7 @@
                 let safety = 0;
                 while (effectiveElapsed(room.lastTick, now) >= THERMO_KOPPLER_INTERVAL_MS && safety < 1000) {
                     gameState.pendingRewards.credits += scaledThermoCredits(room.lvl || 1);
-                    room.lastTick += THERMO_KOPPLER_INTERVAL_MS;
+                    room.lastTick = fertigZeitpunkt(room.lastTick, THERMO_KOPPLER_INTERVAL_MS);
                     changed = true;
                     safety++;
                 }
@@ -1054,7 +1081,7 @@
                 let safety = 0;
                 while (effectiveElapsed(room.lastTick, now) >= SUBRAUM_NEXUS_INTERVAL_MS && safety < 1000) {
                     gameState.pendingRewards.credits += 100;
-                    room.lastTick += SUBRAUM_NEXUS_INTERVAL_MS;
+                    room.lastTick = fertigZeitpunkt(room.lastTick, SUBRAUM_NEXUS_INTERVAL_MS);
                     changed = true;
                     safety++;
                 }
@@ -1108,6 +1135,7 @@
         if (agent.location === targetType && agent.state !== 'working') return;
 
         const oldLocation = agent.location;
+        if (agent.state === 'working' && oldLocation === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', Date.now());
 
         agent.targetRoom = targetType;
         agent.state = 'waiting_in_quartiere';
@@ -1206,6 +1234,7 @@
                 if (parsed.overdriveStartTs !== undefined) gameState.overdriveStartTs = parsed.overdriveStartTs;
                 if (parsed.overdrivePct !== undefined) gameState.overdrivePct = parsed.overdrivePct;
                 if (parsed.overdriveEndTs !== undefined) gameState.overdriveEndTs = parsed.overdriveEndTs;
+                if (Array.isArray(parsed.boostFenster)) gameState.boostFenster = parsed.boostFenster;
                 if (parsed.baseData) gameState.baseData = parsed.baseData;
                 if (Array.isArray(parsed.agents)) gameState.agents = parsed.agents;
                 if (parsed.agentSystemUnlocked) gameState.agentSystemUnlocked = true;
@@ -1276,6 +1305,7 @@
                     if (data.overdriveStartTs !== undefined) gameState.overdriveStartTs = data.overdriveStartTs;
                     if (data.overdrivePct !== undefined) gameState.overdrivePct = data.overdrivePct;
                     if (data.overdriveEndTs !== undefined) gameState.overdriveEndTs = data.overdriveEndTs;
+                    if (Array.isArray(data.boostFenster)) gameState.boostFenster = data.boostFenster;
                     if (data.pendingRewards) gameState.pendingRewards = data.pendingRewards;
                     if (Array.isArray(data.archivMeilensteineGezeigt)) gameState.archivMeilensteineGezeigt = data.archivMeilensteineGezeigt;
                     if (data.zeitriss) gameState.zeitriss = data.zeitriss;
@@ -1360,6 +1390,7 @@
                     overdriveStartTs: gameState.overdriveStartTs,
                     overdrivePct: gameState.overdrivePct,
                     overdriveEndTs: gameState.overdriveEndTs,
+                    boostFenster: gameState.boostFenster || [],
                     pendingRewards: gameState.pendingRewards,
                     zeitriss: gameState.zeitriss || {},
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
@@ -2115,7 +2146,7 @@
         'IMPULS-KONDENSATOR': 'Ein Hochrisiko-Raum: Der zugewiesene Agent hat nur eine 50/50-Chance, die Entladung zu überstehen. Überlebt er, steigt er im Level auf (ab Raum-Level 5 gleich um zwei Stufen, ab Level 10 um drei) und bringt Credits sowie Materiezellen mit, die ebenfalls mit dem Raum-Level wachsen. Stirbt er, ist er dauerhaft verloren - landet aber im Friedhof des Subraum-Nexus und kann dort gegen Chronos-Zellen wiederbelebt werden. Einmal drin, bleibt der Agent die vollen 20 Minuten: kein Abbruch und kein Zeit-Boost. Der Starter-Agent (★) darf diesen Raum aus Sicherheitsgründen nie betreten.',
         'OSZILLATIONS-KAMMER': 'Ein exklusiver Raum, der ausschließlich vom allerersten Agenten (★) betreten werden darf. Ein Zyklus dauert 15 Stunden und liefert Materiezellen nach der generischen Zwei-Level-Formel. Solange der Starter-Agent hier aktiv arbeitet, bekommen ZUSÄTZLICH alle Agenten in der Basis einen Zeit-Boost: 5% auf Level 1, +0,5% pro weiterem Level - unabhängig von einem eventuell laufenden Hochspannungs-Verteiler-Overdrive, beide können gleichzeitig aktiv sein.',
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level. Nach dem Bericht geht der Agent über die Schlafkammer in die TEMPORAL TIME FORGE und wartet dort auf den Start.',
-        'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
+        'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der gewonnene Vorsprung bleibt den anderen auch danach erhalten. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
         'PARADOXON-FILTER': 'Ein instabiler Quanten-Warp-Versuch, der in nur 5 Minuten direkt ein Artefakt ins Archiv holen kann - vorausgesetzt, es liegt gerade ein aktiver Horizont-Auftrag vor (der beim Start sofort verbraucht wird, unabhängig vom Ausgang). Die Erfolgschance ist an das Raum-Level gekoppelt: 30% auf Level 1, steigend bis 75% auf Level 10. Chronos-Zellen gibt es über diesen Weg nie.',
         'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Aus dem Funk-Relais kommt er nach dem Bericht von selbst. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Er muss dafür im Raum ausgebaut sein (1300 Credits).<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
@@ -6350,16 +6381,10 @@ function sammleBoosts() {
     const aktiv = [], passiv = [], agenten = [];
     const now = Date.now();
 
-    if (gameState.overdriveEndTs > now && gameState.overdriveStartTs <= now) {
-        const pct = gameState.overdrivePct ?? 100;
-        aktiv.push(['Hochspannungs-Verteiler', 'Alle anderen Timer laufen ' + Math.round(pct) + '% schneller · noch ' + boostRestzeit(gameState.overdriveEndTs - now)]);
-    }
-    const oszPct = oszillationsBoostPct();
-    if (oszPct > 0) {
-        const starter = gameState.agents.find(a => a.isStarter);
-        const rest = (starter.taskDurationMs - effectiveElapsed(starter.taskStartTs, now)) / (1 + oszPct / 100);
-        aktiv.push(['Oszillations-Kammer', 'Alle Timer laufen ' + boostZahl(oszPct) + '% schneller · noch ca. ' + boostRestzeit(rest)]);
-    }
+    const overdrive = aktivesBoostFenster('overdrive');
+    if (overdrive) aktiv.push(['Hochspannungs-Verteiler', 'Alle anderen Timer laufen ' + Math.round(overdrive.pct) + '% schneller · noch ' + boostRestzeit(overdrive.bis - now)]);
+    const osz = aktivesBoostFenster('osz');
+    if (osz) aktiv.push(['Oszillations-Kammer', 'Alle Timer laufen ' + boostZahl(osz.pct) + '% schneller · noch ca. ' + boostRestzeit(osz.bis - now)]);
 
     const raum = (type, text) => {
         const r = gameState.baseData.find(r => r.type === type);
