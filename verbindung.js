@@ -14,7 +14,6 @@
         anzeige.dataset.zustand = zustand;
         anzeige.textContent = text;
         anzeige.style.color = farbe;
-        anzeige.style.borderColor = farbe;
     }
 
     async function pruefe() {
