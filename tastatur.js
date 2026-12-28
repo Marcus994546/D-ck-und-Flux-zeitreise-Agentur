@@ -30,7 +30,6 @@
         @keyframes tastatur-blinken { 50% { opacity:0; } }`;
     document.head.appendChild(stil);
 
-    const ton = () => { if (typeof playBeep === 'function') playBeep(1200, 0.03); };
     const vibriere = () => { if (navigator.vibrate) navigator.vibrate(15); };
     const zeige = () => { anzeige.textContent = text; };
     const stopp = () => { clearTimeout(wiederholung); wiederholung = null; };
@@ -65,7 +64,6 @@
             stopp();
             k.classList.add('gedrueckt');
             vibriere();
-            ton();
             tippe(zeichen);
             // Löschtaste gedrückt halten löscht weiter.
             if (zeichen === '⌫') {
@@ -92,7 +90,7 @@
         zu.type = 'button';
         zu.textContent = '✕ Schließen';
         zu.style.cssText = 'flex:none; align-self:flex-end; height:36px; padding:0 14px; font-size:12px; color:#888; border-color:#555;';
-        zu.onclick = () => { vibriere(); ton(); window.schliesseTastatur(); };
+        zu.onclick = () => { vibriere(); window.schliesseTastatur(); };
 
         const zeile = document.createElement('div');
         zeile.style.cssText = 'display:flex; align-items:center; gap:8px; margin-bottom:14px; padding:14px 10px; border:1px solid #00ffcc; border-radius:4px; background:rgba(0,255,204,0.07); color:#00ffcc; font-family:monospace; font-size:16px;';
@@ -124,7 +122,7 @@
         los.type = 'button';
         los.textContent = 'AUSFÜHREN ⏎';
         los.style.cssText = 'flex:none; height:50px; margin-top:6px; background:rgba(0,255,204,0.15); font-family:Orbitron, monospace; font-size:14px;';
-        los.onclick = () => { vibriere(); ton(); ausfuehren(); };
+        los.onclick = () => { vibriere(); ausfuehren(); };
         tafel.appendChild(los);
 
         fenster.appendChild(tafel);
@@ -146,7 +144,7 @@
     if (window.registerBackable) window.registerBackable('oeffneTastatur', 'schliesseTastatur');
 
     const offen = () => !!fenster && fenster.style.display !== 'none';
-    bereich.addEventListener('click', () => { if (!offen()) { feld.blur(); vibriere(); ton(); window.oeffneTastatur(); } });
+    bereich.addEventListener('click', () => { if (!offen()) { feld.blur(); vibriere(); window.oeffneTastatur(); } });
 
     // Am Rechner tippt man wie gewohnt mit der echten Tastatur.
     document.addEventListener('keydown', e => {
