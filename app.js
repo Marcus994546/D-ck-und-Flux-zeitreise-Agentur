@@ -324,6 +324,7 @@
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
             eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP und Credits dieser Runde sind weg.') +
             eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
+            '<p><b>Pause:</b> Finger vom Spielfeld nehmen oder den Knopf drücken. 3 pro Flug.</p>' +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
             '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
@@ -1933,6 +1934,15 @@ document.addEventListener('click', () => {
             moveShip(e.touches[0].clientX - rect.left);
         }, {passive: false});
 
+        // Finger vom Spielfeld genommen = Pause (zählt wie der Knopf). Ein kurzes Antippen zählt nicht,
+        // und sind die Pausen verbraucht, fliegt das Schiff einfach weiter.
+        let fingerSeit = 0;
+        canvas.addEventListener('touchstart', () => { fingerSeit = performance.now(); }, {passive: true});
+        canvas.addEventListener('touchend', e => {
+            if (e.targetTouches.length || performance.now() - fingerSeit < 250) return;
+            if (pausenUebrig > 0) pausiere();
+        });
+
         canvas.addEventListener('mousemove', e => {
             const rect = canvas.getBoundingClientRect();
             moveShip(e.clientX - rect.left);
@@ -2304,6 +2314,7 @@ document.addEventListener('click', () => {
             const zahl = document.createElement('div');
             zahl.style.cssText = 'color:#fff; font-size:64px; font-weight:bold;';
             menue.style.background = 'rgba(0,0,0,0.35)';
+            menue.style.pointerEvents = 'none'; // der Finger darf schon während des Countdowns ans Schiff
             menue.appendChild(zahl);
             let rest = 3;
             const nr = ++countdownNr;
