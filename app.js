@@ -970,7 +970,7 @@ window.startGlobalNotification = function() {
         ['header', 'nav', '#xp-leiste-auto'].forEach(s => { const el = document.querySelector(s); if(el) el.style.display = 'none'; });
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
-        if (cmd === '/flux-test' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
+        if (cmd === '/flux-warning' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
             if (!window.adminMerkerAktiv) {
                 anzeige.innerHTML = '<p style="color:#f44; padding:20px;">[ FEHLER ]<br>> Zugriff verweigert.<br>> Keine Administrator-Rechte detektiert.</p>';
                 return;
@@ -985,7 +985,7 @@ window.startGlobalNotification = function() {
                 return;
             }
 
-            if (cmd === '/flux-test') {
+            if (cmd === '/flux-warning') {
                 if (typeof window.triggerSystemMalfunction === 'function') {
                     window.triggerSystemMalfunction();
                 }
@@ -1017,7 +1017,7 @@ window.startGlobalNotification = function() {
         } else if (cmd === 'help') {
             let helpText = '<div style="color:#0f8; padding:20px;">[ BEFEHLE ]<br>> help<br>> log<br>> protokoll<br>> flux-reset<br>> rekrutieren';
             if (window.adminMerkerAktiv) {
-                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-test<br>> /flux-crash<br>> /flux-loeschen<br>> control';
+                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-warning<br>> /flux-crash<br>> /flux-loeschen<br>> control';
             }
             helpText += '</div>';
             anzeige.innerHTML = helpText;
