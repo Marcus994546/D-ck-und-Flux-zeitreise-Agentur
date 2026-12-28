@@ -1314,31 +1314,9 @@
 
     async function loadGameState() {
         basisGeladen = false;
-        const localKey = 'flux_base_cache_' + currentAgentName.toLowerCase();
-        const saved = localStorage.getItem(localKey);
-        
-        if (saved) { 
-            try { 
-                const parsed = JSON.parse(saved);
-                if (parsed.credits !== undefined) gameState.credits = parsed.credits;
-                if (parsed.materieZellen !== undefined) gameState.materieZellen = parsed.materieZellen;
-                if (parsed.chronosZellen !== undefined) gameState.chronosZellen = parsed.chronosZellen;
-                if (Array.isArray(parsed.collectedArtifacts)) gameState.collectedArtifacts = parsed.collectedArtifacts;
-                if (Array.isArray(parsed.horizonMissions)) gameState.horizonMissions = parsed.horizonMissions;
-                if (Array.isArray(parsed.deadAgents)) gameState.deadAgents = parsed.deadAgents;
-                if (parsed.overdriveStartTs !== undefined) gameState.overdriveStartTs = parsed.overdriveStartTs;
-                if (parsed.overdrivePct !== undefined) gameState.overdrivePct = parsed.overdrivePct;
-                if (parsed.overdriveEndTs !== undefined) gameState.overdriveEndTs = parsed.overdriveEndTs;
-                if (Array.isArray(parsed.boostFenster)) gameState.boostFenster = parsed.boostFenster;
-                if (parsed.codeknacker) gameState.codeknacker = parsed.codeknacker;
-                if (parsed.zeitfunk) gameState.zeitfunk = parsed.zeitfunk;
-                if (parsed.baseData) gameState.baseData = parsed.baseData;
-                if (Array.isArray(parsed.agents)) gameState.agents = parsed.agents;
-                if (parsed.agentSystemUnlocked) gameState.agentSystemUnlocked = true;
-                if (parsed.pendingRewards) gameState.pendingRewards = parsed.pendingRewards;
-                if (Array.isArray(parsed.archivMeilensteineGezeigt)) gameState.archivMeilensteineGezeigt = parsed.archivMeilensteineGezeigt;
-            } catch(e) {} 
-        }
+        // Die Basis kommt ausschließlich vom Server. Die frühere Kopie auf dem Gerät hat neuen Agenten
+        // mit einem schon einmal gelöschten Namen die alten Räume zurückgegeben.
+        localStorage.removeItem('flux_base_cache_' + currentAgentName.toLowerCase());
         ensureAgentsInitialized();
         updateUI(); renderGrid();
 
@@ -1437,7 +1415,6 @@
                     credits: fusedCredits, materiezellen: fusedMz, chronoszellen: fusedChronos
                 }, { merge: true }).catch(e => console.error("Fusions-Speicherfehler:", e));
                 
-                localStorage.setItem(localKey, JSON.stringify(gameState));
                 updateUI(); renderGrid();
                 // Inventar erst NACH abgeschlossener Credits-Fusion nachladen (nicht mehr per
                 // festem 1s-Timer, der bei langsameren Verbindungen zu früh feuern konnte).
@@ -1450,9 +1427,6 @@
 
     async function saveGameState() {
         if (!basisGeladen) return; // sonst würde ein leerer Stand den echten überschreiben
-        const localKey = 'flux_base_cache_' + currentAgentName.toLowerCase();
-        localStorage.setItem(localKey, JSON.stringify(gameState));
-
         // Das gefundene, höchste Level sicher in den lokalen Speicher zurückschreiben
         const mainProfileKey = 'flux_agent_' + currentAgentName.toLowerCase();
         let d = {}; const mainP = localStorage.getItem(mainProfileKey);
@@ -1503,7 +1477,6 @@
                 console.error("Cloud-Speicherfehler:", e);
                 if (!basisGespeichert && e && e.code === 'permission-denied') {
                     basisGeladen = false; // nichts mehr speichern, bis neu geladen wurde
-                    localStorage.removeItem(localKey);
                     ladeSperre('abgelehnt').then(() => window.location.reload());
                 }
             }
@@ -2895,15 +2868,6 @@
 
     // === AUTOMATISCHER CLOUD-SYNCHRONISATOR FÜR BLOCK 2 & BLOCK 3 ===
     let _invCache = { desk: 0, server: 0, kartograph: 0, lampe: 0, regal: 0, lampe_archiv: 0, zeitachsen_terminal: 0, bett: 0, lampe_quartier: 0 };
-    try {
-        // Läuft synchron beim Skript-Start, BEVOR die Auth-Session bestätigt ist - currentAgentName
-        // existiert hier noch nicht. Dient nur als kurzzeitiger Platzhalter, bis loadInventoryFromCloud()
-        // (das die zuverlässige Session nutzt) die echten Daten nachlädt und überschreibt.
-        const ag = localStorage.getItem("flux_last_agent") || "";
-        const lsData = localStorage.getItem('flux_base_inventory_' + ag);
-        if (lsData) _invCache = { ..._invCache, ...JSON.parse(lsData) };
-    } catch(e) {}
-
     let inventory = new Proxy(_invCache, {
         set: function(target, prop, val) {
             target[prop] = val;
@@ -2923,7 +2887,6 @@
     window.syncInventory = async function() {
         const ag = currentAgentName || ""; // zuverlässige Auth-Session statt evtl. fehlendem/veraltetem localStorage
         if (!ag || !basisGeladen) return;
-        localStorage.setItem('flux_base_inventory_' + ag, JSON.stringify(inventory));
         const mainPKey = 'flux_agent_' + ag.toLowerCase();
         let d = {}; const mainP = localStorage.getItem(mainPKey);
         if (mainP) { try { d = JSON.parse(mainP); } catch(e) {} }
