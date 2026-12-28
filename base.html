@@ -12,7 +12,7 @@
     <style>html { background:#000; }</style>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
-    <link rel="stylesheet" href="base-style.css?v=20261228k">
+    <link rel="stylesheet" href="base-style.css?v=20261228l">
 </head>
 <body>
 
@@ -230,12 +230,12 @@
     </div>
 </div>
 
-<div id="horizon-briefing-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;">
-    <div style="background:#0a0514; border:1px solid #c060ff; box-shadow:0 0 30px rgba(192,96,255,0.5); border-radius:6px; padding:20px; width:min(380px, 90vw); max-height:80vh; display:flex; flex-direction:column; font-family:'Orbitron', monospace;">
-        <h3 style="color:#c060ff; text-shadow:0 0 10px #c060ff; margin-top:0;">[ AKTIVE ZEITREISE-AUFTRÄGE ]</h3>
-        <div id="horizon-briefing-list" style="overflow-y:auto; margin-bottom:12px;"></div>
-        <p style="font-size:0.7em; color:#888; margin-bottom:16px;">Gib eines dieser Jahre exakt im Zeitreise-Terminal der TEMPORAL TIME FORGE ein, um bei dieser Reise ein Artefakt zu sichern.</p>
-        <button class="btn-back" style="width:100%;" onclick="window.closeHorizonBriefing()">SCHLIESSEN</button>
+<div id="horizon-briefing-overlay" class="ck-overlay holo">
+    <div class="ck-fenster">
+        <h3>[ ZEITREISE-AUFTRÄGE ]</h3>
+        <div id="horizon-briefing-list" class="ck-inhalt"></div>
+        <p class="holo-hinweis">Gib eines dieser Jahre exakt im Zeitreise-Terminal der TEMPORAL TIME FORGE ein, um bei dieser Reise ein Artefakt zu sichern.</p>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeHorizonBriefing()">SCHLIESSEN</button>
     </div>
 </div>
 
@@ -540,7 +540,7 @@
 <script src="sharecard.js?v=20261228c"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
-<script src="base-app.js?v=20261228k"></script>
+<script src="base-app.js?v=20261228l"></script>
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
 <script src="zeitfunk.js?v=20261228a"></script>

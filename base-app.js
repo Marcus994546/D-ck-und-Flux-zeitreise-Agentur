@@ -5700,10 +5700,7 @@ window.showHorizonBriefing = function() {
     const list = document.getElementById('horizon-briefing-list');
     if (list) {
         list.innerHTML = missions.map(m =>
-            '<div style="border:1px solid rgba(192,96,255,0.4); border-radius:4px; padding:8px 10px; margin-bottom:8px; text-align:left;">' +
-                '<div style="font-size:0.9em; color:#e0c0ff;">' + m.briefing + '</div>' +
-                '<div style="font-size:0.75em; color:#aaa; margin-top:4px;">Zieljahr: <b style="color:#c060ff;">' + m.year + '</b></div>' +
-            '</div>'
+            '<div class="holo-auftrag"><div>' + m.briefing + '</div><div class="holo-jahr">Zieljahr: <b>' + m.year + '</b></div></div>'
         ).join('');
     }
     if (overlay) overlay.style.display = 'flex';
