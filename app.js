@@ -596,6 +596,8 @@ window.startGlobalNotification = function() {
 
     window.isAgentVerified = false;
     window.agentName = "";
+    // Klickgeräusche: gleich ab dem ersten Tippen so, wie zuletzt auf diesem Gerät eingestellt.
+    window.klickTonAktiv = localStorage.getItem('flux_sound_' + (localStorage.getItem('flux_last_agent') || '').toLowerCase()) !== 'false';
     window.playerXP = 0;
     window.playerLevel = 1;
     window.hs1200 = 0;
@@ -707,7 +709,11 @@ window.startGlobalNotification = function() {
                 // Abwärtskompatibel: alte Dokumente hatten das Feld "materialzellen" (Tippfehler).
                 window.playerMateriezellen = (data.materiezellen !== undefined) ? data.materiezellen : (data.materialzellen || 0);
                 
-                window.klickTonAktiv = data.sound !== undefined ? data.sound : true;
+                // Die Einstellung dieses Geräts geht vor; der Server zählt nur auf einem neuen Gerät.
+                const tonSchluessel = 'flux_sound_' + window.agentName.toLowerCase();
+                const tonGemerkt = localStorage.getItem(tonSchluessel);
+                window.klickTonAktiv = tonGemerkt !== null ? tonGemerkt !== 'false' : data.sound !== false;
+                localStorage.setItem(tonSchluessel, window.klickTonAktiv);
                 localStorage.setItem('flux_music_' + window.agentName.toLowerCase(), data.music || false);
                 
                 const bgMusic = document.getElementById('bg-music');
@@ -791,7 +797,7 @@ window.startGlobalNotification = function() {
     window.toggleKlick = function() {
         window.klickTonAktiv = !window.klickTonAktiv;
 
-        let savedMusic = localStorage.getItem('flux_music') === 'true';
+        let savedMusic = localStorage.getItem('flux_music_' + window.agentName.toLowerCase()) === 'true';
         window.saveAudioSettings(savedMusic, window.klickTonAktiv);
         window.f_einstellungen();
     };

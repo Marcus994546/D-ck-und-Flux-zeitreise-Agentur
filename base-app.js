@@ -1,6 +1,8 @@
 
     let currentAgentName = null;
     let isAdminSession = false;
+    // Klickgeräusche schon stumm, bevor die Anmeldung geprüft ist.
+    window.klickTonAktiv = localStorage.getItem('flux_sound_' + (localStorage.getItem('flux_last_agent') || '').toLowerCase()) !== 'false';
 
     // WICHTIG: base-firebase-init.js läuft als type="module" (vom Browser automatisch
     // verzögert ausgeführt), dieses Skript hier ist ein normales, sofort blockierendes
@@ -23,6 +25,7 @@
         currentAgentName = user.displayName || (user.email || '').split('@')[0];
         window.agentName = currentAgentName;
         if (!currentAgentName) { window.location.href = 'index.html'; return; }
+        window.klickTonAktiv = localStorage.getItem('flux_sound_' + currentAgentName.toLowerCase()) !== 'false';
 
         // Klappt die Admin-Abfrage nicht (Funkloch), wird weiter gefragt, statt Admin ohne Rechte zu lassen.
         const pruefeAdmin = async (versuch) => {
@@ -38,8 +41,6 @@
             if (!isAdminSession) starteVipPostUeberwachung();
         };
         await pruefeAdmin(0);
-
-        window.klickTonAktiv = localStorage.getItem('flux_sound_' + currentAgentName.toLowerCase()) !== 'false';
 
         window.dispatchEvent(new Event('flux-base-ready'));
     })();
