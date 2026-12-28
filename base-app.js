@@ -1395,6 +1395,7 @@
                     if (data.zeitriss) gameState.zeitriss = data.zeitriss;
                     if (data.codeknacker) gameState.codeknacker = data.codeknacker;
                     if (data.zeitfunk) gameState.zeitfunk = data.zeitfunk;
+                    if (data.echo) gameState.echo = data.echo;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1470,6 +1471,7 @@
                     zeitriss: gameState.zeitriss || {},
                     codeknacker: gameState.codeknacker || {},
                     zeitfunk: gameState.zeitfunk || {},
+                    ...(gameState.echo ? { echo: gameState.echo } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
