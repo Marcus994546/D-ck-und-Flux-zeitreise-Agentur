@@ -711,6 +711,70 @@ window.startGlobalNotification = function() {
         schreibe(daten);
     };
 
+    // ---------- Flugberichte: liegen als Liste im Basis-Dokument des Agenten ----------
+    const FLUGBERICHTE_MAX = 100;
+    const zahlDe = (n) => (Number(n) || 0).toLocaleString('de-DE');
+    const zeitDe = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+
+    window.flugKarte = function(b) {
+        return {
+            titel: b.hs ? 'NEUER HIGHSCORE' : 'FLUG-BERICHT',
+            untertitel: b.modul + ' · Flug durch den Zeitstrom',
+            icon: '🚀',
+            boxLabel: 'BILANZ',
+            belohnungZeilen: ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)],
+            ortText: 'Im Zeitstrom',
+            teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + zahlDe(b.score) + ' Punkte. Schaffst du mehr?',
+            zeitpunkt: b.t,
+            dateiname: 'flug-bericht-' + b.t
+        };
+    };
+
+    window.speichereFlugbericht = async function(bericht) {
+        if (!window.agentName || !window.arrayUnion) return;
+        try {
+            const ref = window.doc(window.db, 'Agent - Base', window.agentSlug(window.agentName));
+            await window.setDoc(ref, { flugberichte: window.arrayUnion(bericht) }, { merge: true });
+            // Nur die neuesten behalten, damit das Dokument nicht unbegrenzt wächst.
+            const snap = await (window.getDocFromServer || window.getDoc)(ref);
+            const alle = (snap.exists() && snap.data().flugberichte) || [];
+            if (alle.length > FLUGBERICHTE_MAX) await window.setDoc(ref, { flugberichte: alle.slice(-FLUGBERICHTE_MAX) }, { merge: true });
+        } catch (e) {
+            console.error('Flugbericht nicht gespeichert:', e);
+        }
+    };
+
+    window.zeigeFlugberichte = async function(container) {
+        const meldung = (text, farbe) => { container.innerHTML = `<div style="color:${farbe || '#0f8'}; padding:20px;">[ FLUGBERICHTE ]<br>&gt; ${text}</div>`; };
+        meldung('Lade Berichte...');
+        for (let i = 0; i < 15 && (!window.db || !window.agentName); i++) await new Promise(r => setTimeout(r, 200));
+        if (!window.db || !window.agentName) return meldung('Nicht angemeldet.', '#f44');
+        let alle;
+        try {
+            const snap = await window.getDoc(window.doc(window.db, 'Agent - Base', window.agentSlug(window.agentName)));
+            alle = ((snap.exists() && snap.data().flugberichte) || []).slice(-FLUGBERICHTE_MAX).reverse();
+        } catch (e) {
+            console.error('Flugberichte nicht geladen:', e);
+            return meldung('Berichte konnten nicht geladen werden. Bitte erneut versuchen.', '#f44');
+        }
+        if (!alle.length) return meldung('Noch keine Flüge aufgezeichnet.');
+        container.innerHTML = '<div id="flugberichte-liste" style="color:#0f8; padding:15px; text-align:left; max-height:70vh; overflow-y:auto;">[ FLUGBERICHTE ]<br><br></div>';
+        const liste = document.getElementById('flugberichte-liste');
+        alle.forEach(b => {
+            const eintrag = document.createElement('div');
+            eintrag.style.cssText = 'border:1px solid rgba(0,255,204,0.25); border-radius:4px; padding:10px; margin-bottom:8px; font-size:0.8em; line-height:1.6;';
+            eintrag.innerHTML = `<div style="color:#ffcc00; font-weight:bold;">${window.escHtml(b.modul)}${b.hs ? ' · NEUER HIGHSCORE' : ''}</div>
+                <div>${zeitDe(b.t)}</div>
+                <div style="opacity:0.8;">Score ${zahlDe(b.score)} · Portale ${zahlDe(b.portale)}<br>Credits ${zahlDe(b.credits)} · XP ${zahlDe(b.xp)}<br>${window.escHtml(b.ende || '')}</div>`;
+            const knopf = document.createElement('button');
+            knopf.textContent = '📤 Karte öffnen';
+            knopf.style.cssText = 'margin-top:6px; background:none; border:1px solid #0ff; color:#0ff; padding:8px 12px; font-size:0.95em; border-radius:3px; cursor:pointer;';
+            knopf.onclick = () => { if (window.zeigeShareKarte) window.zeigeShareKarte(window.flugKarte(b)); };
+            eintrag.appendChild(knopf);
+            liste.appendChild(eintrag);
+        });
+    };
+
     window.saveProgress = async function() {
         if (!window.agentName || window.agentName === "") return;
         if (fortschrittVon !== window.agentName) return;
@@ -1153,7 +1217,7 @@ window.startGlobalNotification = function() {
         if (cmd === 'flux-reset') {
             startResetSequence(); 
         } else if (cmd === 'help') {
-            let helpText = '<div style="color:#0f8; padding:20px;">[ BEFEHLE ]<br>> help<br>> log<br>> protokoll<br>> flux-reset<br>> rekrutieren';
+            let helpText = '<div style="color:#0f8; padding:20px;">[ BEFEHLE ]<br>> help<br>> log<br>> protokoll<br>> flugbericht<br>> flux-reset<br>> rekrutieren';
             if (window.adminMerkerAktiv) {
                 helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-warning<br>> /flux-crash<br>> /flux-loeschen<br>> control';
             }
@@ -1192,6 +1256,8 @@ window.startGlobalNotification = function() {
             } else {
                 anzeige.innerHTML = '<div style="color:#f44; padding:20px;">[ FEHLER ]<br>&gt; Missions-Log-Modul nicht geladen.</div>';
             }
+        } else if (cmd === 'flugbericht' || cmd === 'flugberichte') {
+            await window.zeigeFlugberichte(anzeige);
         } else if (cmd === 'protokoll') {
             anzeige.innerHTML = '<div style="color:#0f8; padding:20px;">[ PROTOKOLL ]<br>&gt; Lade Einträge...</div>';
             if (typeof window.zeigeProtokollPanel === 'function') {
@@ -1831,6 +1897,15 @@ document.addEventListener('click', () => {
         let portale = 0; // durchquerte Portale in dieser Runde
         let rundenCredits = 0; // aus Portalen, die Anomalie nimmt sie wieder weg
         let gebuchteCredits = 0; // davon schon gespeichert
+        let bericht = null;
+        // Flug ist vorbei: Highscore, Beute und Bericht speichern.
+        function schliesseFlugAb(ende) {
+            const neuerHighscore = saveHighscore();
+            sichereFlug(false);
+            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, hs: neuerHighscore, ende: ende };
+            if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
+            return neuerHighscore;
+        }
         function sichereFlug(mittendrin) {
             if (typeof window.speichereFlug !== 'function') return;
             window.speichereFlug(rundenCredits - gebuchteCredits, mittendrin);
@@ -1898,8 +1973,7 @@ document.addEventListener('click', () => {
         function gameOver(reason) {
             gameActive = false;
             vibriere([120, 60, 200]);
-            let isNewHigh = saveHighscore();
-            sichereFlug(false);
+            let isNewHigh = schliesseFlugAb(reason);
             let finalScore = Math.floor(totalScore);
 
             if (typeof playBeep === 'function') playBeep(200, 0.4);
@@ -1949,16 +2023,7 @@ document.addEventListener('click', () => {
                 '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
                 '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
-            const karte = {
-                titel: neuerHighscore ? 'NEUER HIGHSCORE' : 'FLUG-BERICHT',
-                untertitel: modell + ' · Flug durch den Zeitstrom',
-                icon: '🚀',
-                boxLabel: 'BILANZ',
-                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'Credits erhalten: ' + rundenCredits.toLocaleString('de-DE'), 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
-                ortText: 'Im Zeitstrom',
-                teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + score.toLocaleString('de-DE') + ' Punkte. Schaffst du mehr?',
-                dateiname: 'flug-bericht'
-            };
+            const karte = window.flugKarte(bericht);
             document.getElementById('flug-teilen').onclick = () => {
                 if (window.zeigeShareKarte) window.zeigeShareKarte(karte);
             };
@@ -2155,16 +2220,14 @@ document.addEventListener('click', () => {
             clearInterval(waechter);
             if (!gameActive) return;
             gameActive = false;
-            saveHighscore();
-            sichereFlug(false);
+            schliesseFlugAb('Flug beendet');
         }, 500);
 
         // --- Pause ---
         function beendeFlug() {
             gameActive = false;
             cancelAnimationFrame(bildAnfrage);
-            const neuerHighscore = saveHighscore();
-            sichereFlug(false);
+            const neuerHighscore = schliesseFlugAb('Flug beendet');
             zeigeFlugbericht(Math.floor(totalScore), neuerHighscore);
         }
 
@@ -2225,7 +2288,7 @@ document.addEventListener('click', () => {
                 menue.appendChild(k);
             };
             knopf('Flug weiterführen', () => weiterNachCountdown(menue));
-            knopf('Flug neu starten', () => { gameActive = false; saveHighscore(); sichereFlug(false); window.startMinigame(modell); });
+            knopf('Flug neu starten', () => { gameActive = false; schliesseFlugAb('Neu gestartet'); window.startMinigame(modell); });
             knopf('Flug beenden', beendeFlug, '#f44');
             container.appendChild(menue);
         }

@@ -172,7 +172,10 @@
                 ort = await loeseOrtsnamenAuf(optionen.lat, optionen.lng);
             }
 
-            const datum = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            // Mit "zeitpunkt" steht auf der Karte, wann es war (samt Uhrzeit), sonst das heutige Datum.
+            const wann = new Date(optionen.zeitpunkt || Date.now());
+            const datum = wann.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                + (optionen.zeitpunkt ? ', ' + wann.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '');
             const canvas = await zeichneKarte({
                 titel: optionen.titel,
                 untertitel: optionen.untertitel,
