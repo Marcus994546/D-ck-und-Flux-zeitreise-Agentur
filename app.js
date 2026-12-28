@@ -1669,6 +1669,13 @@ document.addEventListener('click', () => {
 
         } catch (e) {
             errDiv.style.color = "#f44";
+            if (e.code === 'auth/user-disabled' && window.pruefeSperreBeimLogin) {
+                try {
+                    if (await window.pruefeSperreBeimLogin(nameInput)) { errDiv.innerText = ''; return; }
+                    errDiv.style.color = "#0f8"; errDiv.innerText = 'Sperre vorbei - bitte erneut tippen.';
+                } catch (x) { errDiv.innerText = 'Zugang gesperrt.'; }
+                return;
+            }
             errDiv.innerText = (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') ? "Passwort inkorrekt!" : (e.code === 'auth/user-not-found' ? "Agenten-ID unbekannt!" : "Fehler: " + (e.code || e.message || "unbekannt"));
         }
     };

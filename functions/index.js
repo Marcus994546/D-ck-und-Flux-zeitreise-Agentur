@@ -32,6 +32,7 @@ admin.initializeApp();
 const { loescheSpielerDaten } = require("./kontoLoeschen");
 const { wiederherstellen, sicherung } = require("./sicherung");
 const { altlasten } = require("./altlasten");
+const sperre = require("./sperre");
 const { findeWerber, vermerkeWerbung, beiLevelAufstieg, offeneWerbung } = require("./werbung");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
@@ -79,6 +80,21 @@ exports.adminResetPassword = onCall(async (request) => {
     }
     throw new HttpsError("internal", e.message || "Unbekannter Fehler.");
   }
+});
+
+// Spieler sperren (1-40 Tage) oder mit tage=0 entsperren.
+exports.adminSperren = onCall(async (request) => {
+  await requireAdmin(request);
+  const { targetAgentName, tage } = request.data || {};
+  if (!targetAgentName) throw new HttpsError("invalid-argument", "Agenten-ID erforderlich.");
+  return sperre.sperren(admin.firestore(), admin.auth(), agentSlug(targetAgentName), agentNameToEmail(targetAgentName), tage);
+});
+
+// Ohne Anmeldung, weil Gesperrte sich nicht anmelden können. Gibt nur das Ende der Sperre zurück.
+exports.sperreStatus = onCall(async (request) => {
+  const name = String((request.data || {}).name || "").slice(0, 60);
+  if (!name.trim()) throw new HttpsError("invalid-argument", "Agenten-ID erforderlich.");
+  return sperre.status(admin.firestore(), admin.auth(), agentSlug(name), agentNameToEmail(name));
 });
 
 // Löscht einen Agenten VOLLSTÄNDIG: alle Spieldaten (siehe kontoLoeschen.js) und den

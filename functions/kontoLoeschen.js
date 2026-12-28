@@ -130,6 +130,7 @@ async function loescheSpielerDaten(db, slug) {
   await db.recursiveDelete(db.collection("protokolle").doc(slug));
   await db.collection("Agent - Base").doc(slug).delete();
   await db.collection("SLAs Agent").doc(slug).delete();
+  await db.collection("sperren").doc(slug).delete();
   // Profil samt Blockierliste (Untersammlung).
   await db.recursiveDelete(db.collection("agenten").doc(slug));
 }

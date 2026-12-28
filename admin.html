@@ -114,7 +114,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261227z</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261228a</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -262,6 +262,7 @@
   <div id="meldung-box" style="background:var(--panel); border:1px solid var(--neon); border-radius:8px; padding:22px; width:min(380px, 100%); max-height:100%; overflow-y:auto; text-align:center;">
     <h3 id="meldung-titel" style="margin-top:0; font-size:0.95em;"></h3>
     <p id="meldung-text" style="font-size:0.8em; color:#ccc; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere;"></p>
+    <select id="meldung-tage" aria-label="Dauer der Sperre" style="display:none; width:100%; box-sizing:border-box; padding:10px; background:#000; border:1px solid var(--crit); color:#fff; font-family:monospace; border-radius:4px;"></select>
     <input type="text" id="meldung-eingabe" maxlength="40" style="display:none; width:100%; box-sizing:border-box; padding:10px; background:#000; border:1px solid var(--neon); color:var(--neon); font-family:monospace; border-radius:4px;">
     <div style="display:flex; gap:10px; margin-top:16px;">
       <button id="meldung-abbrechen" class="btn" style="flex:1; padding:12px;">ABBRECHEN</button>
@@ -531,6 +532,19 @@
       delBtn.onclick = () => deleteAgentRow(a.id);
       btnWrap.appendChild(delBtn);
 
+      if (!a.isAdmin) {
+        const gesperrt = (a.gesperrtBis || 0) > Date.now();
+        const banBtn = document.createElement('button');
+        banBtn.className = 'row-btn btn-crit';
+        banBtn.textContent = gesperrt ? 'ENTBANNEN' : '⛔ BANNEN';
+        banBtn.onclick = () => gesperrt ? entbanneAgent(a.id) : banneAgent(a.id);
+        btnWrap.appendChild(banBtn);
+        if (gesperrt) {
+          nameTd.textContent = a.id + ' ⛔ noch ' + Math.ceil((a.gesperrtBis - Date.now()) / 86400000) + ' T';
+          nameTd.style.color = 'var(--crit)';
+        }
+      }
+
       actionTd.appendChild(btnWrap);
       tr.appendChild(actionTd);
 
@@ -583,17 +597,45 @@
     ok.textContent = okText || 'OK';
     ok.classList.toggle('btn-crit', art === 'frage');
     ok.style.display = art === 'warten' ? 'none' : '';
-    abbrechen.style.display = (art === 'frage' || art === 'eingabe') ? '' : 'none';
+    abbrechen.style.display = (art === 'frage' || art === 'eingabe' || art === 'tage') ? '' : 'none';
+    const tageFeld = document.getElementById('meldung-tage');
+    tageFeld.style.display = art === 'tage' ? 'block' : 'none';
+    if (!tageFeld.options.length) for (let t = 1; t <= 40; t++) tageFeld.add(new Option(t + (t === 1 ? ' Tag' : ' Tage'), t));
+    tageFeld.value = '1';
     const eingabe = document.getElementById('meldung-eingabe');
     eingabe.style.display = art === 'eingabe' ? 'block' : 'none';
     eingabe.value = '';
     modal.style.display = 'flex';
     return new Promise(resolve => {
       const schliessen = antwort => { modal.style.display = 'none'; resolve(antwort); };
-      ok.onclick = () => schliessen(art === 'eingabe' ? eingabe.value.trim() : true);
+      ok.onclick = () => schliessen(art === 'eingabe' ? eingabe.value.trim() : art === 'tage' ? Number(tageFeld.value) : true);
       abbrechen.onclick = () => schliessen(false);
     });
   }
+
+  async function setzeSperre(agentId, tage) {
+    zeigeMeldung('warten', tage ? 'BANNE...' : 'ENTBANNE...', '"' + agentId + '"');
+    try {
+      const antwort = await window.callFunction('adminSperren', { targetAgentName: agentId, tage: tage });
+      const a = agentsCache.find(x => x.id === agentId);
+      if (a) a.gesperrtBis = antwort.data.bis;
+      renderTable();
+      zeigeMeldung('erfolg', tage ? '✓ GEBANNT' : '✓ ENTBANNT', tage
+        ? '"' + agentId + '" ist gesperrt bis ' + new Date(antwort.data.bis).toLocaleString('de-DE') + '.'
+        : '"' + agentId + '" kann sich wieder anmelden.');
+    } catch (e) {
+      zeigeMeldung('fehler', '✗ FEHLGESCHLAGEN', '"' + agentId + '": ' + (e && e.message ? e.message : e));
+    }
+  }
+
+  window.banneAgent = async function(agentId) {
+    const tage = await zeigeMeldung('tage', 'WIE LANGE BANNEN?', '"' + agentId + '" kann sich so lange nicht anmelden und sieht einen Countdown.', 'BANNEN');
+    if (tage) await setzeSperre(agentId, tage);
+  };
+
+  window.entbanneAgent = async function(agentId) {
+    if (await zeigeMeldung('frage', 'SPERRE AUFHEBEN?', '"' + agentId + '" kann sich danach sofort wieder anmelden.', 'ENTBANNEN')) await setzeSperre(agentId, 0);
+  };
 
   window.deleteAgentRow = async function(agentId) {
     const bestaetigt = await zeigeMeldung('frage', 'WIRKLICH LÖSCHEN?',
@@ -697,6 +739,7 @@
     knopf('ERLEDIGT', () => meldungErledigt(m));
     if (m.bioText) knopf('PROFILTEXT LEEREN', () => profiltextLeeren(m), 'btn-warn');
     if (m.allianzId) knopf('ALLIANZ UMBENENNEN', () => allianzUmbenennen(m), 'btn-warn');
+    knopf('BANNEN', async () => { await window.banneAgent(m.ziel); }, 'btn-crit');
     knopf('KONTO LÖSCHEN', async () => { await window.deleteAgentRow(m.ziel); ladeMeldungen(); }, 'btn-crit');
     karte.appendChild(knoepfe);
     return karte;
