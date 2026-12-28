@@ -970,7 +970,7 @@ window.startGlobalNotification = function() {
         ['header', 'nav', '#xp-leiste-auto'].forEach(s => { const el = document.querySelector(s); if(el) el.style.display = 'none'; });
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
-        if (cmd === '/flux-boost' || cmd === '/flux-test' || cmd === '/flux-override' || cmd === '/flux-loeschen' || cmd === 'control') {
+        if (cmd === '/flux-test' || cmd === '/flux-override' || cmd === '/flux-loeschen' || cmd === 'control') {
             if (!window.adminMerkerAktiv) {
                 anzeige.innerHTML = '<p style="color:#f44; padding:20px;">[ FEHLER ]<br>> Zugriff verweigert.<br>> Keine Administrator-Rechte detektiert.</p>';
                 return;
@@ -985,12 +985,7 @@ window.startGlobalNotification = function() {
                 return;
             }
 
-            if (cmd === '/flux-boost') {
-                if (typeof window.updateXP === 'function') window.updateXP(10000);
-                anzeige.innerHTML = '<div style="color:#0f8; font-family:monospace; text-align:center; margin-top:10vh;">[ SECRET OVERRIDE ]<br>> +100 Level transferiert.<br>> Zeitlinie wird stabilisiert...</div>';
-                setTimeout(window.fullSystemRestore, 2000);
-                return;
-            } else if (cmd === '/flux-test') {
+            if (cmd === '/flux-test') {
                 if (typeof window.triggerSystemMalfunction === 'function') {
                     window.triggerSystemMalfunction();
                 }
@@ -1023,7 +1018,7 @@ window.startGlobalNotification = function() {
         } else if (cmd === 'help') {
             let helpText = '<div style="color:#0f8; padding:20px;">[ BEFEHLE ]<br>> help<br>> log<br>> protokoll<br>> flux-reset<br>> rekrutieren';
             if (window.adminMerkerAktiv) {
-                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-boost<br>> /flux-test<br>> /flux-override<br>> /flux-loeschen<br>> control';
+                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-test<br>> /flux-override<br>> /flux-loeschen<br>> control';
             }
             helpText += '</div>';
             anzeige.innerHTML = helpText;
