@@ -1707,6 +1707,7 @@ document.addEventListener('click', () => {
 
         // Was diese Runde wirklich eingebracht hat (samt Raum-Bonus), für den lila-weißen Baustein.
         let rundenXP = 0;
+        let portale = 0; // durchquerte Portale in dieser Runde
         const stand = () => window.playerLevel * 100 + window.playerXP;
         function gibXP(wert) {
             if (typeof window.updateXP !== 'function') return;
@@ -1792,10 +1793,25 @@ document.addEventListener('click', () => {
                 ctx.fillText("NEUER HIGHSCORE!", canvas.width/2, canvas.height/2 + 55);
             }
             
-            actionBtn.innerText = "ZURÜCK ZUM MENÜ";
+            actionBtn.innerText = "WEITER";
+            actionBtn.onclick = () => zeigeFlugbericht(finalScore, isNewHigh);
             actionBtn.style.borderColor = "#fff";
             actionBtn.style.color = "#fff";
             actionBtn.style.background = "rgba(255,255,255,0.1)";
+        }
+
+        // Nach dem Absturz: Bilanz der Runde, "Schließen" führt zurück zur Modul-Wahl.
+        function zeigeFlugbericht(score, neuerHighscore) {
+            if (typeof triggerScan === 'function') triggerScan();
+            const zeile = (name, wert) => `<div style="display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(0,255,136,0.25);"><span>${name}</span><b style="color:#ffcc00;">${wert}</b></div>`;
+            document.getElementById('content-body').innerHTML = '<h3>Flug-Bericht</h3>' +
+                `<div style="font-family:monospace; color:#0f8; margin-bottom:20px; text-align:left;">` +
+                zeile('Modul', modell) +
+                zeile('Score', score.toLocaleString('de-DE')) +
+                zeile('Portale durchquert', portale) +
+                zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
+                (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
+                '</div><button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
         }
 
         function drawBackground() {
@@ -1894,6 +1910,7 @@ document.addEventListener('click', () => {
                             return;
                         } else if (!obj.passed) {
                             obj.passed = true;
+                            portale++;
                             triggerGlitch();
                             themeHue = Math.random() * 360;
                             document.getElementById('mg-date-display').innerText = "Vektor: " + obj.date;
