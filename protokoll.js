@@ -7,10 +7,10 @@
 // ============================================================
 
 (function() {
-    // Meldungen zu temporaler Kohärenz und Status gehören nicht ins Protokoll. Sie werden nicht
-    // mehr geschrieben; ältere, schon gespeicherte Einträge blendet die Anzeige hiermit aus.
+    // Alte, ständig wiederholte Kohärenz- und Statusmeldungen blendet die Anzeige aus. Die heutige
+    // Warnmeldung beginnt mit "⚠ " und wird gezeigt.
     const AUSGEBLENDET = /Kohärenz|^Manueller Override|^Override abgelehnt|Stabilität gefährdet|^Server-Hub hat einen Crashout/;
-    const sichtbar = (d) => !AUSGEBLENDET.test(d.data().text || '');
+    const sichtbar = (d) => { const t = d.data().text || ''; return t.startsWith('⚠ ') || !AUSGEBLENDET.test(t); };
     // Etwas mehr laden, damit nach dem Ausblenden noch acht Einträge übrig bleiben.
     const ANZEIGE = 8, LADEN = 60;
 

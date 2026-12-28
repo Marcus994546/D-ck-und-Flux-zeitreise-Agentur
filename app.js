@@ -219,7 +219,10 @@
         const navBtn = document.getElementById('status-nav-btn');
         // Sonst setzt der laufende 30-Sekunden-Zyklus die Warnung von selbst zurück.
         if (activeAlertTimeout) { clearTimeout(activeAlertTimeout); activeAlertTimeout = null; }
-        if (!localStorage.getItem('flux_warnung')) localStorage.setItem('flux_warnung', Date.now());
+        if (!localStorage.getItem('flux_warnung')) { // nur beim Beginn, nicht beim Wiederaufnehmen
+            localStorage.setItem('flux_warnung', Date.now());
+            if (window.logEreignis) window.logEreignis('⚠ Warnung: Temporale Kohärenz fällt.');
+        }
         currentSystemStatus = "WARNUNG";
         erzwingeStatus('WARNUNG', 'status-warn', true);
         if (navBtn) navBtn.classList.add('status-warn-pulse');
@@ -878,6 +881,7 @@ window.startGlobalNotification = function() {
     }
 
     function startResetSequence(isEMP = false) {
+        if (window.logEreignis) window.logEreignis('System-Reset durchgeführt.');
         crashSequenceActive = true;
         stopCoherenceTicker();
 
@@ -2023,6 +2027,7 @@ window.f_showDescription = function(withVoice) {
     window.openNetzwerk = function() { checkSystemWarningChance(); checkEMPTrigger(origOpenNetzwerk); };
 
     window.triggerTrap = function() {
+        if (window.logEreignis) window.logEreignis('Crash-Out: EMP-Impuls hat das System lahmgelegt.');
         document.getElementById('emp-trap').style.setProperty('display', 'none', 'important');
         window.runCrashTransition(() => { window.showBlackoutMenu(); });
     };
