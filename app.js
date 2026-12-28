@@ -1609,14 +1609,13 @@ document.addEventListener('click', () => {
         let mode = 1; 
         let xpPlus = 1, xpMinus = 2, portalXP = 3;
         let startSpeed = 2.0;
-        let penaltyDeathXP = 5; 
 
         if (modell.includes('3000')) {
             mode = 2; xpPlus = 10; xpMinus = 15; portalXP = 20;
-            startSpeed = 3.0; penaltyDeathXP = 10;
+            startSpeed = 3.0;
         } else if (modell.includes('4400')) {
             mode = 3; xpPlus = 20; xpMinus = 30; portalXP = 30;
-            startSpeed = 4.0; penaltyDeathXP = 20;
+            startSpeed = 4.0;
         }
 
         document.getElementById('content-body').innerHTML = `
@@ -1654,6 +1653,16 @@ document.addEventListener('click', () => {
         const portalInterval = 3000; 
         let postPortalGrace = 0; 
         let themeHue = mode === 1 ? 120 : (mode === 2 ? 200 : 280);
+
+        // Was diese Runde wirklich eingebracht hat (samt Raum-Bonus), für den lila-weißen Baustein.
+        let rundenXP = 0;
+        const stand = () => window.playerLevel * 100 + window.playerXP;
+        function gibXP(wert) {
+            if (typeof window.updateXP !== 'function') return;
+            const vorher = stand();
+            window.updateXP(wert);
+            rundenXP += stand() - vorher;
+        }
 
         function moveShip(x) {
             shipX = Math.max(shipW, Math.min(canvas.width - shipW, x));
@@ -1840,7 +1849,7 @@ document.addEventListener('click', () => {
                             
                             targetSpeed += 0.8; 
                             
-                            if (typeof window.updateXP === 'function') window.updateXP(portalXP);
+                            gibXP(portalXP);
                             const statusEl = document.getElementById('mg-status');
                             statusEl.innerText = `+${portalXP} XP!`;
                             statusEl.style.color = "#0f8";
@@ -1879,15 +1888,17 @@ document.addEventListener('click', () => {
                             gameOver("Kritischer Treffer");
                             return;
                         } else if (obj.type === 'deadly_penalty') {
-                            if (typeof window.updateXP === 'function') window.updateXP(-penaltyDeathXP);
-                            gameOver(`Anomalie: -${penaltyDeathXP} XP!`);
+                            // Kein Abzug, aber die XP dieser Runde sind weg (+ Winzigkeit gegen Rundungsfehler).
+                            const verloren = rundenXP > 0.001;
+                            if (verloren) gibXP(1e-7 - rundenXP);
+                            gameOver(verloren ? "Anomalie: Runden-XP verloren!" : "Anomalie-Kollision");
                             return;
                         } else if (obj.type === 'good') {
-                            if (typeof window.updateXP === 'function') window.updateXP(xpPlus);
+                            gibXP(xpPlus);
                             if (typeof playBeep === 'function') playBeep(2000, 0.05);
                             statusEl.innerText = `+${xpPlus} XP`; statusEl.style.color = "#0f8";
                         } else if (obj.type === 'bad') {
-                            if (typeof window.updateXP === 'function') window.updateXP(-xpMinus); 
+                            gibXP(-xpMinus);
                             if (typeof playBeep === 'function') playBeep(300, 0.1);
                             statusEl.innerText = `-${xpMinus} XP`; statusEl.style.color = "#f44";
                             container.style.borderColor = "#f44";
