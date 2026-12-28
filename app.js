@@ -1738,6 +1738,8 @@ document.addEventListener('click', () => {
         let gameActive = true;
         let pausiert = false; // gilt auch während des Countdowns beim Weiterfliegen
         let bildAnfrage = 0;
+        let anlauf = null; // nach der Pause: von Startgeschwindigkeit zurück aufs alte Tempo
+        const ANLAUF_MS = 4000;
         let speed = startSpeed;
         let targetSpeed = startSpeed; 
         let shipX = canvas.width / 2;
@@ -1899,7 +1901,11 @@ document.addEventListener('click', () => {
             if (!gameActive || pausiert) return;
             frameCount++;
             
-            if (speed < targetSpeed) speed += 0.002; 
+            if (anlauf) {
+                const anteil = (performance.now() - anlauf.beginn) / ANLAUF_MS;
+                if (anteil < 1) speed = startSpeed + (anlauf.ziel - startSpeed) * anteil;
+                else { speed = anlauf.ziel; anlauf = null; }
+            } else if (speed < targetSpeed) speed += 0.002;
             
             distanceTraveled += speed;
             totalScore += (speed * 0.2); 
@@ -2081,6 +2087,9 @@ document.addEventListener('click', () => {
                     menue.remove();
                     actionBtn.style.visibility = '';
                     pausiert = false;
+                    // Wurde schon während eines Anlaufs pausiert, zählt dessen Zieltempo.
+                    anlauf = { ziel: anlauf ? anlauf.ziel : speed, beginn: performance.now() };
+                    speed = startSpeed;
                     bildAnfrage = requestAnimationFrame(loop);
                     return;
                 }
