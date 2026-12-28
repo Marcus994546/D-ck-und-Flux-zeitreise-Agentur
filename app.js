@@ -429,6 +429,9 @@
         const soundFarbe = isSoundAn ? '#0f8' : '#f44';
         const soundText = isSoundAn ? 'AN' : 'AUS';
 
+        const pushAn = !!window.pushZustand && window.pushZustand() === 'an';
+        const pushFarbe = pushAn ? '#0f8' : '#f44';
+
         document.getElementById('content-body').innerHTML = `
             <h2>System-Einstellungen</h2>
             
@@ -444,6 +447,13 @@
             <button class="modell-btn" style="border-color: ${soundFarbe}; color: ${soundFarbe};" onclick="window.toggleKlick()">
                 KLICKGERÄUSCHE: ${soundText}
             </button>
+
+            <div style="display:flex; gap:8px; align-items:center; margin:12px 0;">
+                <button id="push-schalter" class="modell-btn" style="flex:1; min-width:0; margin:0; border-color: ${pushFarbe}; color: ${pushFarbe};" onclick="window.togglePush()">
+                    BENACHRICHTIGUNGEN: ${pushAn ? 'AN' : 'AUS'}
+                </button>
+                <button id="push-hilfe-knopf" onclick="window.f_pushHilfe()" aria-label="Hilfe zu Benachrichtigungen" style="flex:none; width:38px; height:38px; padding:0; border-radius:50%; border:1px solid #0af; background:#000; color:#0af; font-size:1em; cursor:pointer;">?</button>
+            </div>
 
             <button class="modell-btn" style="border-color: #4488ff; color: #4488ff;" onclick="window.f_desc_choice()">
                 SPIELBESCHREIBUNG
@@ -995,6 +1005,60 @@ window.startGlobalNotification = function() {
         let savedMusic = localStorage.getItem('flux_music_' + window.agentName.toLowerCase()) === 'true';
         window.saveAudioSettings(savedMusic, window.klickTonAktiv);
         window.f_einstellungen();
+    };
+
+    // Benachrichtigungen an/aus (je Gerät). Klappt das Einschalten nicht, erscheint gleich die Anleitung.
+    window.togglePush = async function() {
+        if (!window.pushSchalten) return window.f_pushHilfe('geht-nicht');
+        const warAn = window.pushZustand() === 'an';
+        const knopf = document.getElementById('push-schalter');
+        if (knopf) { knopf.disabled = true; knopf.innerText = 'BENACHRICHTIGUNGEN: …'; }
+        const arbeit = window.pushSchalten(!warAn); // ohne Wartepunkt davor, sonst keine Erlaubnis-Frage
+        let ergebnis = 'fehler';
+        try { ergebnis = await arbeit; } catch (e) { console.error(e); }
+        if (!document.getElementById('push-schalter')) return; // Spieler ist schon woanders
+        if (ergebnis === 'an' || ergebnis === 'aus') window.f_einstellungen();
+        else window.f_pushHilfe(ergebnis);
+    };
+
+    window.f_pushHilfe = function(grund) {
+        if (typeof triggerScan === 'function') triggerScan();
+        const meldung = {
+            blockiert: 'Dein Gerät blockiert die Benachrichtigungen. So erlaubst du sie:',
+            erlaubnis: 'Du hast noch nicht auf „Zulassen“ getippt. Tippe nochmal auf den Schalter. Kommt keine Frage, hilft das hier:',
+            fehler: 'Die Anmeldung hat nicht geklappt. Prüfe deine Internetverbindung und tippe nochmal auf den Schalter.',
+            'geht-nicht': 'So wie das Spiel gerade geöffnet ist, gehen keine Benachrichtigungen. Das hier hilft:',
+            spaeter: 'Ausgeschaltet. Ohne Verbindung hat der Server das noch nicht erfahren, das wird beim nächsten Start nachgeholt.'
+        }[grund];
+        const liste = (punkte) => '<ol style="padding-left:20px; margin:8px 0;">' + punkte.map(p => '<li style="margin-bottom:8px;">' + p + '</li>').join('') + '</ol>';
+        let anleitung;
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+            anleitung = '<b>iPhone / iPad</b>' + liste([
+                'Das Spiel in Safari öffnen, auf <b>Teilen</b> tippen und <b>Zum Home-Bildschirm</b> wählen.',
+                'Das Spiel über das neue Symbol öffnen und anmelden.',
+                'Hier den Schalter auf <b>AN</b> stellen und <b>Erlauben</b> antippen.',
+                'Schon einmal abgelehnt? iPhone-Einstellungen → <b>Mitteilungen</b> → Dück &amp; Flux → erlauben.'
+            ]);
+        } else if (/Android/.test(navigator.userAgent)) {
+            anleitung = '<b>Android (App)</b>' + liste([
+                'Handy-Einstellungen → <b>Apps</b> → Dück &amp; Flux → <b>Benachrichtigungen</b> einschalten.',
+                'Handy-Einstellungen → <b>Apps</b> → <b>Chrome</b> → <b>Beenden erzwingen</b>. Dabei wird nichts gelöscht. Ohne diesen Schritt merkt das Spiel die neue Erlaubnis oft nicht.',
+                'Das Spiel neu öffnen und hier den Schalter auf <b>AN</b> stellen.'
+            ]) + '<b>Du spielst im Browser statt in der App?</b><p style="margin:6px 0 12px;">Auf das Symbol links neben der Adresse tippen → <b>Berechtigungen</b> → <b>Benachrichtigungen</b> zulassen, dann die Seite neu laden.</p>' +
+               '<b>Kommen sie spät oder gar nicht?</b><p style="margin:6px 0 12px;">Handy neu starten, Akku-Sparmodus und „Nicht stören“ prüfen.</p>';
+        } else {
+            anleitung = '<b>Computer</b>' + liste([
+                'Auf das Symbol links neben der Adresse klicken → <b>Benachrichtigungen</b> zulassen.',
+                'Die Seite neu laden und hier den Schalter auf <b>AN</b> stellen.'
+            ]);
+        }
+        document.getElementById('content-body').innerHTML =
+            '<h3 style="color:#0af;">[ BENACHRICHTIGUNGEN ]</h3>' +
+            '<div style="text-align:left; font-size:0.8em; line-height:1.5; border:1px solid rgba(0,170,255,0.4); border-radius:6px; padding:12px;">' +
+            (meldung ? '<p style="color:#ffcc00; margin-top:0;">' + meldung + '</p>' : '') +
+            anleitung +
+            '<p style="opacity:0.7; margin-bottom:0;">Der Schalter gilt für dieses Gerät. Benachrichtigungen bekommt je Konto nur ein Gerät: das, auf dem du das Spiel zuletzt geöffnet hast.</p></div>' +
+            '<button class="modell-btn" onclick="window.f_einstellungen()">ZURÜCK</button>';
     };
 
     window.saveAudioSettings = function(musicState, soundState) {
@@ -2358,7 +2422,7 @@ window.f_desc_choice = function() {
 
 window.f_showDescription = function(withVoice) {
     if (typeof triggerScan === 'function') triggerScan();
-    const txt = "System-Einweisung. Erstens: Eingabe und Missionen. Nutze das Eingabefeld am unteren Rand für alle Interaktionen. Tippe auf Missionen, um Aufträge zu starten. Missionen führen dich per GPS zu einem realen Ort in deiner Nähe. Unten rechts hilft dir dabei ein Kompass: Das Zifferblatt zeigt immer nach Norden, die Nadel zeigt unabhängig davon immer zum Missionsziel. Bist du nah genug dran, startet automatisch eine Kamera-Anomalie, die du einfangen musst. Mit log prüfst du deinen Fortschritt. Tippst du unten auf die Befehlszeile, siehst du alle Befehle. Zweitens: Flux-Kopplung. Dieses Modul wird ab Level 5 freigeschaltet. Hier steuerst du dein FLUX-Modul aktiv durch den instabilen Zeitstrom, sammelst XP und holst dir an den Portalen Credits. Was die Blöcke bedeuten, zeigt das Fragezeichen in der Modulwahl. Drittens: Komm-Link. Hier chattest du mit anderen Agenten in Echtzeit. Viertens: Status. Zeigt dir die aktuelle System-Diagnose. Springt der Status auf Warnung oder fällt die Kohärenz unter fünfzig Prozent, startet automatisch eine Krisensituation, die du lösen musst. Über den System-Reset-Button unter Status kannst du die Zeitlinie auch jederzeit selbst manuell stabilisieren. Fünftens: Agentur-Basis. Deine unterirdische Anlage mit zwei Ansichten. Die Aktive Basis zeigt einen Aufzug-Querschnitt durch alle deine Räume. Im Basisausbaumenü kaufst und baust du neue Räume mit Credits und Materiezellen aus. Ab einem bestimmten Level und Räume-Stand kannst du dort zudem das Agenten-System freischalten. Danach arbeitet ein Agent selbstständig für dich: Du schickst ihn per Klick in einen Raum, er reist immer erst über die Agenten-Quartiere, wartet dort eine Stunde, und arbeitet danach automatisch weiter, während du offline bist, und generiert dabei Credits, Materiezellen, Erfahrung oder sogar neue Agenten. Sechstens: Einstellungen. Dort kannst du Musik und Klickgeräusche umschalten, dein Passwort ändern und, falls nötig, dein Profil endgültig löschen. Siebtens: App-Installation. Damit das Terminal als festes Werkzeug auf deinem Handy landet, wähle im Browser-Menü Zum Startbildschirm hinzufügen. Viel Erfolg. Ende der Übertragung.";
+    const txt = "System-Einweisung. Erstens: Eingabe und Missionen. Nutze das Eingabefeld am unteren Rand für alle Interaktionen. Tippe auf Missionen, um Aufträge zu starten. Missionen führen dich per GPS zu einem realen Ort in deiner Nähe. Unten rechts hilft dir dabei ein Kompass: Das Zifferblatt zeigt immer nach Norden, die Nadel zeigt unabhängig davon immer zum Missionsziel. Bist du nah genug dran, startet automatisch eine Kamera-Anomalie, die du einfangen musst. Mit log prüfst du deinen Fortschritt. Tippst du unten auf die Befehlszeile, siehst du alle Befehle. Zweitens: Flux-Kopplung. Dieses Modul wird ab Level 5 freigeschaltet. Hier steuerst du dein FLUX-Modul aktiv durch den instabilen Zeitstrom, sammelst XP und holst dir an den Portalen Credits. Was die Blöcke bedeuten, zeigt das Fragezeichen in der Modulwahl. Drittens: Komm-Link. Hier chattest du mit anderen Agenten in Echtzeit. Viertens: Status. Zeigt dir die aktuelle System-Diagnose. Springt der Status auf Warnung oder fällt die Kohärenz unter fünfzig Prozent, startet automatisch eine Krisensituation, die du lösen musst. Über den System-Reset-Button unter Status kannst du die Zeitlinie auch jederzeit selbst manuell stabilisieren. Fünftens: Agentur-Basis. Deine unterirdische Anlage mit zwei Ansichten. Die Aktive Basis zeigt einen Aufzug-Querschnitt durch alle deine Räume. Im Basisausbaumenü kaufst und baust du neue Räume mit Credits und Materiezellen aus. Ab einem bestimmten Level und Räume-Stand kannst du dort zudem das Agenten-System freischalten. Danach arbeitet ein Agent selbstständig für dich: Du schickst ihn per Klick in einen Raum, er reist immer erst über die Agenten-Quartiere, wartet dort eine Stunde, und arbeitet danach automatisch weiter, während du offline bist, und generiert dabei Credits, Materiezellen, Erfahrung oder sogar neue Agenten. Sechstens: Einstellungen. Dort kannst du Musik, Klickgeräusche und Benachrichtigungen ein- und ausschalten, dein Passwort ändern und, falls nötig, dein Profil endgültig löschen. Siebtens: App-Installation. Damit das Terminal als festes Werkzeug auf deinem Handy landet, wähle im Browser-Menü Zum Startbildschirm hinzufügen. Viel Erfolg. Ende der Übertragung.";
 
     if (withVoice) {
         window.speechSynthesis.cancel();
@@ -2378,7 +2442,7 @@ window.f_showDescription = function(withVoice) {
             <p><strong>4. Status & System-Reset:</strong> Gelegentlich springt der Status auf <b>WARNUNG</b>/<b>INSTABIL</b>. Über den <b>SYSTEM RESET</b>-Button unter Status kannst du das System jederzeit selbst stabilisieren - während einer Warnung gibt es dafür 50 XP.</p>
             <p><strong>5. Agentur-Basis:</strong> Deine unterirdische Anlage, in zwei Ansichten. <b>Aktive Basis</b> zeigt einen Aufzug-Querschnitt durch alle Räume. Im <b>Basisausbaumenü</b> kaufst/baust du Räume mit Credits &amp; Materiezellen aus.</p>
             <p><strong>6. Agenten-System:</strong> Ab bestimmtem Level &amp; Raum-Ausbau in der Aktiven Basis freischaltbar. Danach arbeitet ein Agent selbstständig: per Klick in einen Raum schicken - er reist immer erst über die <b>Agenten-Quartiere</b> (1h Wartezeit), arbeitet danach automatisch weiter, auch während du offline bist, und liefert Credits, Materiezellen, XP oder sogar neue Agenten. Jedes Agenten-Level verkürzt alle Aufgaben-Zeiten um 5%.</p>
-            <p><strong>7. Einstellungen:</strong> Musik/Klickgeräusche umschalten, Passwort ändern, Profil endgültig löschen.</p>
+            <p><strong>7. Einstellungen:</strong> Musik, Klickgeräusche und Benachrichtigungen ein- oder ausschalten, Passwort ändern, Profil endgültig löschen.</p>
             <p><strong>8. App-Installation:</strong> Über das Browser-Menü <b>"Zum Startbildschirm hinzufügen"</b> als App installieren.</p>
             <p style="text-align: center; margin-top: 15px; border-top: 1px solid rgba(0,255,204,0.3); padding-top: 10px;"><b>Viel Erfolg. Ende der Übertragung.</b></p>
         </div>

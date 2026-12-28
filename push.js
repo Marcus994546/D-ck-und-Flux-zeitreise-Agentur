@@ -1,5 +1,5 @@
 // Push-Benachrichtigungen: meldet dieses Gerät an. Wird als Modul NACH dem Firebase-Start der
-// jeweiligen Seite geladen. Abschalten geht über die Systemeinstellungen des Geräts.
+// jeweiligen Seite geladen. An- und Abschalten: Schalter in den Einstellungen des Terminals (je Gerät).
 import { getApps, getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, doc, getDoc, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
@@ -7,6 +7,7 @@ import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.7.
 
 const VAPID_KEY = "BMxONEMvaFADMc11gHjYAk_jVtgj38WFOCNR0sgDdUEh2nwA7E-yUzmjw9HsxxvkTCDeXO4uoVACOHPz6jN5q7E";
 const GERAETE_SCHLUESSEL = 'flux_push_token';
+const AUS_SCHLUESSEL = 'flux_push_aus_'; // + Kennung: Spieler hat auf diesem Gerät abgeschaltet
 const kennung = (user) => (user.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
 
 // Statuszeile unten im Netzwerk (Element "push-status"): sagt, ob dieses Gerät angemeldet ist.
@@ -25,8 +26,12 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
     const auth = getAuth(app);
     let angemeldet = false, fehler = '', laeuft = null, frage = null;
 
+    const istAus = () => !!auth.currentUser && localStorage.getItem(AUS_SCHLUESSEL + kennung(auth.currentUser)) === 'true';
+
     const zeigeStatus = () => {
-        if (Notification.permission === 'denied') {
+        if (istAus()) {
+            zeigeZeile('🔕 Benachrichtigungen sind ausgeschaltet. Hier antippen zum Einschalten.', '#aaa', () => window.pushSchalten(true));
+        } else if (Notification.permission === 'denied') {
             // Chrome liest die Erlaubnis der App nur beim eigenen Start (android-browser-helper #646),
             // deshalb hilft nach dem Einschalten erst das Beenden von Chrome. Antippen bringt hier nichts.
             const hilfe = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -47,14 +52,14 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
 
     const anmeldenEinmal = async () => {
         const user = auth.currentUser;
-        if (!user) return false;
+        if (!user || istAus()) return false;
         try {
             // getToken braucht die Registrierung unseres sw.js. Ohne sie sucht Firebase eine
             // Datei im Wurzelverzeichnis der Domain, die es auf GitHub Pages nicht gibt.
             await navigator.serviceWorker.register('sw.js');
             const registrierung = await navigator.serviceWorker.ready;
             const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: registrierung });
-            if (!token) return false;
+            if (!token || istAus()) return false; // währenddessen abgeschaltet
             await updateDoc(doc(db, 'agenten', kennung(user)), { fcmToken: token });
             localStorage.setItem(GERAETE_SCHLUESSEL, token);
             angemeldet = true; fehler = '';
@@ -78,6 +83,7 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
     window.registriereFuerPushBenachrichtigungen = async (erneut) => {
         const user = auth.currentUser;
         if (!user || Notification.permission === 'denied') return false;
+        if (istAus() && erneut !== true) return false;
         if (Notification.permission === 'default') {
             const gefragt = 'flux_push_gefragt2_' + kennung(user);
             if (!frage) {
@@ -109,16 +115,44 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
         } catch (e) { console.error('Push-Abmeldung fehlgeschlagen:', e); }
     };
 
+    // Für den Schalter in den Einstellungen: an | aus | blockiert | erlaubnis | fehler
+    window.pushZustand = () => {
+        if (!auth.currentUser || istAus()) return 'aus';
+        if (Notification.permission === 'denied') return 'blockiert';
+        if (Notification.permission === 'default') return 'erlaubnis';
+        return (fehler && !angemeldet) ? 'fehler' : 'an';
+    };
+    // Muss direkt aus dem Antippen heraus aufgerufen werden, sonst fragt das Gerät nicht nach der Erlaubnis.
+    window.pushSchalten = async (an) => {
+        const user = auth.currentUser;
+        if (!user) return 'fehler';
+        if (an) {
+            localStorage.removeItem(AUS_SCHLUESSEL + kennung(user));
+            fehler = '';
+            await window.registriereFuerPushBenachrichtigungen(true);
+            zeigeStatus();
+            return window.pushZustand();
+        }
+        localStorage.setItem(AUS_SCHLUESSEL + kennung(user), 'true');
+        angemeldet = false;
+        await window.pushAbmelden();
+        zeigeStatus();
+        // Kennung noch da = der Server hat es nicht erfahren (kein Netz). Der nächste Start holt das nach.
+        return localStorage.getItem(GERAETE_SCHLUESSEL) ? 'spaeter' : 'aus';
+    };
+
     // Zurück aus den Android-Einstellungen: Erlaubnis neu lesen und gleich anmelden.
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible' || !auth.currentUser) return;
-        if (Notification.permission === 'granted' && !angemeldet) anmelden();
+        if (Notification.permission === 'granted' && !angemeldet && !istAus()) anmelden();
         else zeigeStatus();
     });
 
     onAuthStateChanged(auth, (user) => {
         if (!user) return;
-        if (Notification.permission === 'granted') {
+        if (istAus()) {
+            window.pushAbmelden(); // falls das Austragen beim Abschalten nicht durchging
+        } else if (Notification.permission === 'granted') {
             anmelden(); // Gerätekennung bei jedem Start auffrischen
         } else if (Notification.permission === 'default' && document.body.hasAttribute('data-push-frage')) {
             // Im Komm-Link beim ersten Antippen fragen.
@@ -133,4 +167,6 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
         ? '🔕 Auf dem iPhone gibt es Benachrichtigungen nur als Home-Bildschirm-App: in Safari auf "Teilen", dann "Zum Home-Bildschirm". Das Spiel über das neue Symbol öffnen und anmelden.'
         : '🔕 Benachrichtigungen sind auf diesem Gerät nicht verfügbar.', '#f99');
     window.pushZeigeStatus();
+    window.pushZustand = () => 'geht-nicht';
+    window.pushSchalten = async () => 'geht-nicht';
 }
