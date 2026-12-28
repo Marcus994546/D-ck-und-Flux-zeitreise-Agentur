@@ -1277,7 +1277,7 @@
 }
 
 .base-view { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: auto; }
-#view-aktive-basis #bunker-view { padding: 0 20px 20px; }
+#view-aktive-basis #bunker-view { padding: 0 20px 20px; box-sizing: border-box; }
 
 #bunker-view { display: flex; width: 100%; max-width: 440px; gap: 0; position: relative; }
 

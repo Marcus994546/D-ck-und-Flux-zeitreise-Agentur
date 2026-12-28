@@ -71,7 +71,7 @@ body > *:not(.top-level) {
         .banner-bild { width: 100%; height: 100px; object-fit: cover; border-bottom: 2px solid var(--neon-color); opacity: 0.8; }
         
         .system-time {
-            position: absolute; top: 110px; right: 15px; font-size: 0.7em; 
+            position: absolute; top: 103px; right: 15px; font-size: 0.7em; 
             color: var(--neon-color); opacity: 0.7; font-weight: bold;
             text-shadow: var(--glow);
         }
