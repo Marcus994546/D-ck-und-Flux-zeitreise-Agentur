@@ -1776,7 +1776,8 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-cursor { animation: ck-blink 0.6s steps(2) infinite alternate; }
 #terminal-tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 #terminal-tasten button { height: 52px; border: 1px solid #1c4433; border-radius: 4px; background: #04100a; color: #3f8; font-family: monospace; font-size: 22px; cursor: pointer; }
-#terminal-tasten button:active { background: #0f3a24; }
+#terminal-tasten button:active:not(:disabled) { background: #0f3a24; }
+#terminal-tasten button:disabled { opacity: 0.18; cursor: default; }
 .item-klappenschrank { left: 17%; top: 46px; width: 62px; height: 56px; z-index: 6; box-sizing: border-box; background: linear-gradient(#4a2c16, #2a180b); border: 2px solid #8a6a3a; border-radius: 4px 4px 1px 1px; box-shadow: 0 6px 12px rgba(0,0,0,0.8); }
 .p7-lampe { position: absolute; top: 5px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #ffb030; box-shadow: 0 0 10px #ffb030; animation: ck-blink 0.9s ease-in-out infinite alternate; }
 .p7-still .p7-lampe { animation: none; opacity: 0.35; box-shadow: none; }

@@ -158,6 +158,7 @@ window.closeTerminal = function() {
 };
 ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '⏎'].forEach(z => {
     const taste = zfKnopf(z, '', () => p7Taste(z));
+    taste.disabled = /[2-9]/.test(z); // tote Tasten: tippen lassen sich nur 0 und 1
     document.getElementById('terminal-tasten').appendChild(taste);
 });
 
