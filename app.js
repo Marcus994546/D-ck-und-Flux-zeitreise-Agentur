@@ -282,9 +282,10 @@
 
     function f_buchen() {
         triggerScan();
-        
-        let lvlSpan = document.getElementById('lvl-val');
-        let lvl = lvlSpan ? parseInt(lvlSpan.innerText) : 1;
+        // Noch nicht geladen: warten, statt alle Module als gesperrt anzuzeigen.
+        if (window.fortschrittFehlt && window.fortschrittFehlt()) { warteAufModulDaten(); return; }
+
+        const lvl = window.playerLevel || 1;
 
         let hs1200 = window.hs1200 || 0;
         let hs3000 = window.hs3000 || 0;
@@ -352,6 +353,18 @@
             }
         });
     };
+
+    function warteAufModulDaten() {
+        document.getElementById('content-body').innerHTML = '<h3>Modul-Wahl</h3>' +
+            '<p id="modul-laden" style="color:#0f8;">Dein Fortschritt wird geladen …</p>' +
+            '<hr><button onclick="f_start()">Abbrechen</button>';
+        const hinweis = document.getElementById('modul-laden');
+        window.loadProgress();
+        const uhr = setInterval(() => {
+            if (!hinweis.isConnected) { clearInterval(uhr); return; } // inzwischen woanders
+            if (!window.fortschrittFehlt()) { clearInterval(uhr); f_buchen(); }
+        }, 300);
+    }
 
     window.lockMessage = function(req) {
         if (typeof playBeep === 'function') playBeep(300, 0.1);
@@ -662,6 +675,8 @@ window.startGlobalNotification = function() {
     let fortschrittVon = '';
     let offeneXP = 0;
     let neuLadenTimer = null;
+    // Solange das so ist, stehen Level und Highscores noch auf den Startwerten.
+    window.fortschrittFehlt = () => !!window.agentName && fortschrittVon !== window.agentName;
     let wiederherstellungBeobachtet = false;
 
     window.saveProgress = async function() {
