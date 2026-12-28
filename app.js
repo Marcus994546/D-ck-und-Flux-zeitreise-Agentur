@@ -1141,7 +1141,13 @@ window.startGlobalNotification = function() {
                     <h3 style="text-shadow: 0 0 10px #0f8;">[ REKRUTIERUNGS-SIGNAL ]</h3>
                     <video src="Audio%20%26%20Bild/Flux%20Agentur%20Werbung.mp4" controls autoplay style="width:100%; max-width:400px; border:1px solid #0f8; margin-bottom:15px; box-shadow: 0 0 10px rgba(0,255,204,0.3);"></video>
                     <p style="font-size:0.8em; color:#aaa; margin-bottom:15px;">Leite dieses Signal weiter, um neue Agenten für den Sektor zu rekrutieren. Die Zeitlinie ist instabil.</p>
-                    <p style="font-size:0.8em; margin-bottom:15px;">Erreicht dein Rekrut <b>Level 5</b>, bekommst du <b style="color:#ffcc00;">2.000 Credits und 3 Materiezellen</b> ins Sammel-System (bis zu 10 Rekruten). Der Neue erhält 500 Credits. Nennt er bei der Anmeldung deinen Agentennamen, zählt das auch ohne Link.</p>
+                    <button class="modell-btn" style="padding:8px; font-size:0.75em;" onclick="const i = document.getElementById('rekrut-info'); i.hidden = !i.hidden;">ℹ SO FUNKTIONIERT'S</button>
+                    <div id="rekrut-info" hidden style="text-align:left; font-size:0.8em; line-height:1.6; border:1px solid rgba(0,255,136,0.4); border-radius:6px; padding:12px; margin-bottom:10px;">
+                        <b>1.</b> Tippe auf „Signal teilen“ und schick die Nachricht weiter.<br>
+                        <b>2.</b> Wer sich über den Link registriert, hat deinen Namen schon bei „Geworben von“ stehen. Wer die App im Play Store lädt, trägt dort deinen Agentennamen <b style="color:#ffcc00;">${window.escHtml(window.agentName)}</b> selbst ein.<br>
+                        <b>3.</b> Erreicht dein Rekrut <b>Level 5</b>, bekommst du <b style="color:#ffcc00;">2.000 Credits und 3 Materiezellen</b> und er 500 Credits. Abholen im Sammel-System der Agentur-Basis.<br>
+                        Belohnt werden bis zu 10 Rekruten. Im Protokoll siehst du, wer dir gefolgt ist.
+                    </div>
                     <button class="modell-btn" style="border-color:#ffcc00; color:#ffcc00;" onclick="window.f_shareVideo()">SIGNAL TEILEN</button>
                 </div>
             `;
