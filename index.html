@@ -62,6 +62,7 @@
     <div id="upload-indicator">▲ UPLINK...</div>
     <header>
         <div onclick="window.openEinstellungenUeberIcon()" style="position: absolute; top: 15px; right: 15px; font-size: 24px; cursor: pointer; z-index: 100; text-shadow: 0 0 10px #0f8; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">⚙️</div>
+        <div id="verbindung" role="status" style="position: absolute; top: 19px; right: 54px; z-index: 100; font-family: monospace; font-size: 11px; font-weight: bold; letter-spacing: 1px; padding: 4px 8px; border: 1px solid #888; border-radius: 10px; background: rgba(0,0,0,0.75); color: #888; pointer-events: none;">● …</div>
         
         <img src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg" class="banner-bild" alt="Weltraum">
         <div class="system-time" id="clock">00:00:00 TX</div>
@@ -87,7 +88,7 @@
     <footer>
         <!-- WICHTIG: Diese Versionsnummer muss bei JEDER Änderung an app.js/style.css exakt mit
              dem Cache-Buster-Suffix "?v=..." unten bei den Script- und Link-Einbindungen übereinstimmen. -->
-        &copy; 2026 Dück & Flux Zeitreise-Agentur | Version <span id="app-version">20261228za</span>
+        &copy; 2026 Dück & Flux Zeitreise-Agentur | Version <span id="app-version">20261228zb</span>
     </footer>
 </div>
 
@@ -329,11 +330,12 @@
 <script src="presence.js?v=20261227a"></script>
 <script src="sharecard.js?v=20261228c"></script>
 <script src="sonderfall.js?v=20261228d"></script>
+<script src="verbindung.js?v=20261228a"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
 <script src="dualmission.js?v=20261227h"></script>
 <script src="dailyanomaly.js?v=20261227a"></script>
-<script src="app.js?v=20261228za"></script>
+<script src="app.js?v=20261228zb"></script>
 <script src="backnav.js?v=20260828g"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert die wichtigsten Menü-/Popup-Paare des
