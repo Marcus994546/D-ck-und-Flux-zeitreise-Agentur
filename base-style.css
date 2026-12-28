@@ -1941,3 +1941,7 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .holo-jahr { margin-top: 5px; font-family: 'Orbitron', monospace; font-size: 0.82em; color: #9fe9ff; }
 .holo-jahr b { color: #fff; font-size: 1.15em; }
 .holo-hinweis { flex-shrink: 0; margin: 0 0 12px; font-family: sans-serif; font-size: 0.75em; line-height: 1.5; color: #8fb8c4; }
+
+/* === Zeitachsen-Archiv: Meilensteine zu je zwei nebeneinander === */
+.meilenstein-gitter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.meilenstein-gitter .btn-back { width: 100%; margin: 0; padding: 8px 4px; font-size: 0.68em; line-height: 1.4; box-sizing: border-box; border-color: #c060ff; color: #c060ff; }

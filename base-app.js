@@ -639,7 +639,7 @@
             return ja - jb;
         });
 
-        let html = '<div style="max-height:65vh; overflow-y:auto; text-align:left;">';
+        let html = '<div style="max-height:48vh; overflow-y:auto; text-align:left;">';
         sortiert.forEach(a => {
             const istGesammelt = collected.includes(a.name);
             if (istGesammelt) {
@@ -657,10 +657,10 @@
         html += '</div>';
 
         const gezeigt = Array.isArray(gameState.archivMeilensteineGezeigt) ? gameState.archivMeilensteineGezeigt : [];
-        html += '<div style="display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; justify-content:center;">';
+        html += '<div class="meilenstein-gitter">';
         [10, 20, 30, 40].forEach(stufe => {
             if (collected.length >= stufe) {
-                html += '<button class="btn-back" style="font-size:0.7em; padding:5px 10px; border-color:#c060ff; color:#c060ff;" onclick="window.zeigeArchivMeilenstein(' + stufe + ', false)">Meilenstein ' + stufe + ' ansehen</button>';
+                html += '<button class="btn-back" onclick="window.zeigeArchivMeilenstein(' + stufe + ', false)">Meilenstein ' + stufe + ' ansehen</button>';
             }
         });
         html += '</div>';
