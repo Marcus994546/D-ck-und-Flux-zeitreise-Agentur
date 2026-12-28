@@ -168,9 +168,7 @@ function p7Schreibe(zeilen, langsam, danach) {
     zeilen.forEach((zeile, i) => {
         const zeige = () => {
             const el = zfEl('div', 'p7-zeile', zeile.replace(/\{NAME\}/g, currentAgentName));
-            if (zeile === P7_ANRUF[4]) el.dataset.stimme = '1'; // siehe stimme.js
             box.appendChild(el);
-            stimmeMarkiere();
             box.scrollTop = box.scrollHeight;
             if (langsam) playBeepBase(520, 0.03);
         };
@@ -332,7 +330,7 @@ function p7Anrufen() {
     document.getElementById('platz7-inhalt').textContent = '';
     p7Schreibe(P7_ENDE, true, () => showInfoToast('Eine Belohnung liegt im Sammel-System.'));
 }
-function p7Einstecken() {
+function p7Einstecken(sofort) { // sofort: die eigene Stimme liest vor (stimme.js)
     const s = p7Stand();
     if (!s.anruf) {
         s.anruf = true;
@@ -340,18 +338,22 @@ function p7Einstecken() {
         gameState.pendingRewards.platz7 = 1; // Betrag legt die Server-Funktion fest, einmal je Konto
         saveGameState();
         if (typeof window.logEreignis === 'function') window.logEreignis('Anruf an Platz 7 angenommen. Die Belohnung liegt im Sammel-System.');
-        p7Schreibe(P7_ANRUF, true, () => { showInfoToast('Eine Belohnung liegt im Sammel-System.'); p7Raetsel(); });
+        if (sofort) p7Schreibe(P7_ANRUF, false);
+        else p7Schreibe(P7_ANRUF, true, () => { showInfoToast('Eine Belohnung liegt im Sammel-System.'); p7Raetsel(); });
+        stimmeMarkiere();
     }
     document.getElementById('platz7-schnur').style.display = 'none';
 }
 window.openPlatz7 = function() {
     if (!basisGeladen) return;
     const s = p7Stand();
+    window.holeKlang(); // noch im Antippen wecken, falls gleich die Stimme kommt
+    document.getElementById('platz7-mikro').style.display = 'none';
     document.getElementById('platz7-schnur').style.display = s.anruf ? 'none' : 'block';
     document.getElementById('platz7-inhalt').textContent = '';
     p7Platz = -1;
     if (s.anruf) p7Schreibe(s.ende ? P7_ANRUF.concat('— — —', P7_ENDE) : P7_ANRUF, false);
-    stimmeLaden().then(stimmeMarkiere);
+    stimmeLaden().then(() => { stimmeMarkiere(); stimmeErstesMal(); });
     p7Raetsel();
     document.getElementById('platz7-overlay').style.display = 'flex';
     if (!s.ende) document.getElementById('platz7-inhalt').scrollTop = 0;
@@ -366,7 +368,7 @@ window.closePlatz7 = function() {
     if (p7Sichern) { clearTimeout(p7Sichern); p7Sichern = 0; saveGameState(); }
     document.getElementById('platz7-overlay').style.display = 'none';
 };
-document.getElementById('platz7-schnur').onclick = p7Einstecken;
+document.getElementById('platz7-schnur').onclick = () => p7Einstecken();
 
 function p7LevelVormerken() { // einmalig, auch für Schränke, die schon vorher offen waren
     const s = p7Stand();

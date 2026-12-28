@@ -210,13 +210,17 @@ function stimmeStumm() {
     spur.quellen.forEach(q => { try { q.stop(); } catch (e) { /* schon zu Ende */ } });
     spur.aus.disconnect();
     if (spur.knopf) spur.knopf.classList.remove('laeuft');
-    document.querySelectorAll('#platz7-inhalt .p7-zeile.spricht').forEach(z => z.classList.remove('spricht'));
+    document.querySelectorAll('#platz7-inhalt .p7-zeile').forEach(z => z.classList.remove('spricht', 'p7-wartet'));
+    if (spur.danach) spur.danach();
 }
-async function stimmeAbspielen(knopf) { // noch einmal tippen hält an
+// aufdecken: Jede Zeile erscheint erst, wenn sie gesprochen wird. Noch einmal tippen hält an.
+async function stimmeAbspielen(knopf, aufdecken, danach) {
     if (stimmeSpur) { stimmeStumm(); return; }
     if (!stimmeKomplett()) return;
-    const ctx = window.holeKlang(), aus = ctx.createGain(), spur = stimmeSpur = { aus, quellen: [], uhren: [], knopf };
+    const ctx = window.holeKlang(), aus = ctx.createGain(), spur = stimmeSpur = { aus, quellen: [], uhren: [], knopf, danach };
     knopf.classList.add('laeuft');
+    const zeilen = [...document.querySelectorAll('#platz7-inhalt .p7-zeile')].slice(0, P7_ANRUF.length); // die ersten sind der Anruf
+    if (aufdecken) zeilen.forEach(z => z.classList.add('p7-wartet'));
     const woerter = {};
     try {
         for (const w of STIMME_WOERTER) {
@@ -251,11 +255,11 @@ async function stimmeAbspielen(knopf) { // noch einmal tippen hält an
 
     const beginn = ctx.currentTime + 0.1, tempo = 0.97;
     let t = beginn + 0.8;
-    const zeilen = document.querySelectorAll('#platz7-inhalt .p7-zeile'); // die ersten sind der Anruf
     P7_ANRUF.forEach((zeile, i) => {
         spur.uhren.push(setTimeout(() => {
             zeilen.forEach(z => z.classList.remove('spricht'));
             if (!zeilen[i]) return;
+            zeilen[i].classList.remove('p7-wartet');
             zeilen[i].classList.add('spricht');
             zeilen[i].scrollIntoView({ block: 'nearest' });
         }, (t - ctx.currentTime) * 1000));
@@ -277,14 +281,27 @@ async function stimmeAbspielen(knopf) { // noch einmal tippen hält an
     geraeusch(beginn, t - beginn + 0.3, 0.012).onended = () => { if (spur === stimmeSpur) stimmeStumm(); };
 }
 
-// Setzt das Mikrofon neben den Satz (wenn alles aufgenommen ist) und den Löschknopf darunter.
-function stimmeMarkiere() {
-    const zeile = document.querySelector('#platz7-inhalt .p7-zeile[data-stimme]');
-    if (zeile && stimmeKomplett() && !zeile.querySelector('.p7-mikro')) {
-        const knopf = zfKnopf('🎙️', 'p7-mikro', () => stimmeAbspielen(knopf));
-        knopf.setAttribute('aria-label', 'Stimme auf der Leitung');
-        zeile.appendChild(knopf);
+// Beim allerersten Antippen des Schranks mit fertiger Aufnahme spricht die Stimme von selbst.
+function stimmeErstesMal() {
+    const s = p7Stand();
+    if (document.getElementById('platz7-overlay').style.display !== 'flex' || s.stimmeGehoert || !stimmeKomplett()) return;
+    let danach = null;
+    p7FrageStopp();
+    p7Zeilen.forEach(clearTimeout);
+    p7Zeilen = [];
+    if (!s.anruf) { // die Schnur steckt sich selbst ein
+        p7Einstecken(true);
+        danach = () => { showInfoToast('Eine Belohnung liegt im Sammel-System.'); p7Raetsel(); };
     }
+    s.stimmeGehoert = true;
+    saveGameState();
+    stimmeMarkiere();
+    stimmeAbspielen(document.getElementById('platz7-mikro'), true, danach);
+}
+
+// Zeigt das Mikrofon im Fensterkopf (wenn alles aufgenommen ist) und den Löschknopf.
+function stimmeMarkiere() {
+    document.getElementById('platz7-mikro').style.display = stimmeKomplett() && p7Stand().anruf ? 'block' : 'none';
     const weg = document.getElementById('platz7-stimme-weg');
     weg.style.display = stimmeAnzahl() && p7Stand().anruf ? 'block' : 'none';
     weg.textContent = 'Aufgenommene Stimme löschen';
@@ -302,9 +319,12 @@ document.getElementById('platz7-stimme-weg').onclick = async function() {
         await stimmeDb('readwrite', s => s.delete(stimmeBereich()));
     } catch (e) { console.error('Stimme löschen:', e); }
     stimmeClips = null;
-    document.querySelectorAll('#platz7-inhalt .p7-mikro').forEach(k => k.remove());
+    p7Stand().stimmeGehoert = false; // nach neuer Aufnahme wieder von selbst
+    saveGameState();
     stimmeMarkiere();
 };
+
+document.getElementById('platz7-mikro').onclick = function() { stimmeAbspielen(this); };
 
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;

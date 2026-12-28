@@ -1791,7 +1791,7 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 #platz7-schnur { display: block; box-sizing: border-box; width: 100%; margin-bottom: 8px; }
 
 .p7-fenster { overflow-y: auto; }
-.p7-fenster h3, .p7-fenster #platz7-schnur, .p7-fenster .ck-zu-knopf, #platz7-raetsel { flex-shrink: 0; }
+.p7-fenster .p7-kopf, .p7-fenster #platz7-schnur, .p7-fenster .ck-zu-knopf, #platz7-raetsel { flex-shrink: 0; }
 #platz7-inhalt { min-height: 80px; max-height: 30vh; }
 .p7-tafel { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-bottom: 12px; }
 .p7-wort { display: flex; gap: 3px; }
@@ -1821,7 +1821,11 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-halten { display: block; width: 130px; height: 130px; margin: 0 auto; border: 2px solid #3f8; border-radius: 50%; background: #04100a; color: #3f8; font-family: monospace; font-size: 12px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .p7-halten.wartet { opacity: 0.35; }
 .p7-halten.an { border-color: #f55; background: #2a0505; color: #f88; box-shadow: 0 0 25px rgba(255,60,60,0.6); }
-.p7-mikro { margin-left: 8px; padding: 2px 8px; vertical-align: middle; border: 1px solid #c9a96a; border-radius: 12px; background: #171107; font-size: 15px; cursor: pointer; }
-.p7-mikro.laeuft { animation: ck-blink 0.4s steps(2) infinite alternate; box-shadow: 0 0 10px #ffb030; }
+.p7-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; min-height: 40px; }
+.p7-kopf h3 { margin: 0; }
+#platz7-mikro { display: none; flex-shrink: 0; width: 40px; height: 40px; padding: 0; border: 2px solid #8a6a3a; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a2c14, #171107); font-size: 18px; cursor: pointer; }
+#platz7-mikro.laeuft { border-color: #ffd97a; animation: p7-puls 1s ease-in-out infinite alternate; }
+@keyframes p7-puls { from { box-shadow: 0 0 2px #ffb030; } to { box-shadow: 0 0 16px 3px #ffb030; } }
+.p7-zeile.p7-wartet { visibility: hidden; animation: none; }
 #platz7-stimme-weg { display: none; flex-shrink: 0; align-self: flex-end; margin: -6px 0 10px; padding: 0; border: 0; background: none; color: #776; font-size: 11px; text-decoration: underline; cursor: pointer; }
 .p7-zeile.spricht { color: #ffd97a; text-shadow: 0 0 8px rgba(255,176,48,0.7); }
