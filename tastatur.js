@@ -84,12 +84,13 @@
         fenster.style.cssText = 'position:fixed; inset:0; z-index:69000; background:rgba(0,0,0,0.98); display:none; flex-direction:column; justify-content:flex-end; padding:10px 6px calc(14px + env(safe-area-inset-bottom)); box-sizing:border-box;';
 
         const tafel = document.createElement('div');
-        tafel.style.cssText = 'width:100%; max-width:480px; margin:0 auto; display:flex; flex-direction:column; gap:6px; overflow-y:auto;';
+        tafel.style.cssText = 'width:100%; max-width:480px; height:100%; margin:0 auto; display:flex; flex-direction:column; gap:6px; overflow-y:auto;';
 
         const zu = document.createElement('button');
         zu.type = 'button';
-        zu.textContent = '✕ Schließen';
-        zu.style.cssText = 'flex:none; align-self:flex-end; height:36px; padding:0 14px; font-size:12px; color:#888; border-color:#555;';
+        zu.textContent = '✕';
+        zu.setAttribute('aria-label', 'Schließen');
+        zu.style.cssText = 'flex:none; width:36px; height:36px; padding:0; font-size:15px; color:#888; border-color:#555;';
         zu.onclick = () => { vibriere(); window.schliesseTastatur(); };
 
         const zeile = document.createElement('div');
@@ -108,8 +109,11 @@
         zeile.append(vorne, eingabe);
         liste = document.createElement('div');
         liste.id = 'tastatur-befehle';
-        liste.style.cssText = 'display:flex; gap:28px; justify-content:center; text-align:left; margin:0 0 10px; color:#0f8; font-family:monospace; font-size:15px; line-height:1.55; text-shadow:0 0 6px rgba(0,255,136,0.6);';
-        tafel.append(zu, liste, zeile);
+        liste.style.cssText = 'display:flex; gap:18px; text-align:left; color:#0f8; font-family:monospace; font-size:15px; line-height:1.55; text-shadow:0 0 6px rgba(0,255,136,0.6);';
+        const kopf = document.createElement('div');
+        kopf.style.cssText = 'flex:none; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin:0 0 auto; padding:4px 2px 10px;';
+        kopf.append(liste, zu);
+        tafel.append(kopf, zeile);
 
         REIHEN.forEach(reihe => {
             const r = document.createElement('div');
