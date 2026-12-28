@@ -323,7 +323,7 @@
             eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −15 / −30') +
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
             eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP dieser Runde sind weg.') +
-            eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +3 / +20 / +30 XP, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
+            eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
             '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
@@ -1732,17 +1732,17 @@ document.addEventListener('click', () => {
         if (typeof triggerScan === 'function') triggerScan();
 
         let mode = 1; 
-        let xpPlus = 1, xpMinus = 2, portalXP = 3;
+        let xpPlus = 1, xpMinus = 2, portalCredits = 10;
         // Jedes Portal macht um PORTAL_PLUS schneller. FLUX 3000 startet so schnell, wie FLUX 1200 nach dem
         // dritten Portal ist, FLUX 4400 so schnell wie FLUX 3000 nach dem dritten Portal.
         const PORTAL_PLUS = 0.8;
         let startSpeed = 2.5;
 
         if (modell.includes('3000')) {
-            mode = 2; xpPlus = 10; xpMinus = 15; portalXP = 20;
+            mode = 2; xpPlus = 10; xpMinus = 15; portalCredits = 30;
             startSpeed = 2.5 + 3 * PORTAL_PLUS; // 4.9
         } else if (modell.includes('4400')) {
-            mode = 3; xpPlus = 20; xpMinus = 30; portalXP = 30;
+            mode = 3; xpPlus = 20; xpMinus = 30; portalCredits = 50;
             startSpeed = 2.5 + 6 * PORTAL_PLUS; // 7.3
         }
 
@@ -1902,6 +1902,7 @@ document.addEventListener('click', () => {
                 zeile('Modul', modell) +
                 zeile('Score', score.toLocaleString('de-DE')) +
                 zeile('Portale durchquert', portale) +
+                zeile('Credits erhalten', (portale * portalCredits).toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
                 (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
                 '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
@@ -1912,7 +1913,7 @@ document.addEventListener('click', () => {
                 untertitel: modell + ' · Flug durch den Zeitstrom',
                 icon: '🚀',
                 boxLabel: 'BILANZ',
-                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
+                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'Credits erhalten: ' + (portale * portalCredits).toLocaleString('de-DE'), 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
                 ortText: 'Im Zeitstrom',
                 teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + score.toLocaleString('de-DE') + ' Punkte. Schaffst du mehr?',
                 dateiname: 'flug-bericht'
@@ -2039,10 +2040,11 @@ document.addEventListener('click', () => {
                             
                             targetSpeed += PORTAL_PLUS; 
                             
-                            gibXP(portalXP);
+                            window.playerCredits += portalCredits;
+                            if (typeof window.saveProgress === 'function') window.saveProgress();
                             const statusEl = document.getElementById('mg-status');
-                            statusEl.innerText = `+${portalXP} XP!`;
-                            statusEl.style.color = "#0f8";
+                            statusEl.innerText = `+${portalCredits} Credits!`;
+                            statusEl.style.color = "#ffcc00";
                         }
                     }
                 } else {
