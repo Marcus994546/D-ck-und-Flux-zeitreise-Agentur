@@ -963,6 +963,7 @@ window.startGlobalNotification = function() {
         if (document.getElementById('basis-lade-sperre')) return;
         const sperre = document.createElement('div');
         sperre.id = 'basis-lade-sperre';
+        sperre.className = 'top-level'; // sonst blendet style.css es aus
         sperre.style.cssText = 'position:fixed; inset:0; z-index:100000; background:#000; color:#0f8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:28px; text-align:center; font-family:monospace; line-height:1.6;';
         const text = document.createElement('div');
         text.textContent = 'Basis wird geladen …';
@@ -1169,6 +1170,8 @@ window.startGlobalNotification = function() {
         const anzeige = document.getElementById('anzeige');
         ['header', 'nav', '#xp-leiste-auto'].forEach(s => { const el = document.querySelector(s); if(el) el.style.display = 'none'; });
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
+
+        if (window.sonderBefehl && window.sonderBefehl(cmd)) return;
 
         if (cmd === '/flux-warning' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
             // Nur "control" braucht Admin-Rechte. Die /flux-Befehle gehen für alle, stehen aber nicht in der Hilfe.
@@ -1936,6 +1939,8 @@ document.addEventListener('click', () => {
         });
 
         function generateDate() {
+            const seltsam = window.seltenesZiel && window.seltenesZiel();
+            if (seltsam) return seltsam;
             let r = Math.random();
             if (mode === 1) return Math.floor(Math.random() * (2350 - 1750 + 1)) + 1750 + " n. Chr.";
             if (mode === 2) return r < 0.5 ? Math.floor(Math.random() * 1750) + " n. Chr." : Math.floor(Math.random() * (4000 - 2351 + 1)) + 2351 + " n. Chr.";

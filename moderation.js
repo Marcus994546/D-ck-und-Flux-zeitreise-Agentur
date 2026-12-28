@@ -42,6 +42,7 @@
 
     function baueOverlay(farbe) {
         const hintergrund = document.createElement('div');
+        hintergrund.className = 'top-level'; // sonst blendet style.css es aus
         hintergrund.style.cssText = 'position:fixed; inset:0; z-index:80000; background:rgba(0,0,0,0.94); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;';
         const kasten = document.createElement('div');
         kasten.setAttribute('role', 'dialog');

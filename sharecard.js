@@ -184,7 +184,7 @@
                 belohnungZeilen: optionen.belohnungZeilen || [],
                 boxLabel: optionen.boxLabel,
                 ort: ort || optionen.ortText,
-                datum: datum
+                datum: optionen.datumText || datum
             });
 
             const ctx = canvasEl.getContext('2d');
