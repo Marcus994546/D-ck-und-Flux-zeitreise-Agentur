@@ -205,6 +205,7 @@
         if (activeAlertTimeout) { clearTimeout(activeAlertTimeout); activeAlertTimeout = null; }
         if (!localStorage.getItem('flux_warnung')) { // nur beim Beginn, nicht beim Wiederaufnehmen
             localStorage.setItem('flux_warnung', Date.now());
+            localStorage.removeItem('flux_warnung_ohne_xp');
             if (window.logEreignis) window.logEreignis('⚠ Warnung: Temporale Kohärenz fällt.');
         }
         currentSystemStatus = "WARNUNG";
@@ -878,7 +879,8 @@ window.startGlobalNotification = function() {
         if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
             currentSystemStatus = "STABIL"; // nur einmal gutschreiben
             localStorage.removeItem('flux_warnung');
-            if (typeof updateXP === 'function') updateXP(50);
+            // Per Befehl ausgelöste Warnungen bringen keine XP.
+            if (typeof updateXP === 'function' && !localStorage.getItem('flux_warnung_ohne_xp')) updateXP(50);
         }
 
         rbLayer.style.display = 'flex';
@@ -987,15 +989,16 @@ window.startGlobalNotification = function() {
             }
 
             if (cmd === '/flux-warning') {
-                if (typeof window.triggerSystemMalfunction === 'function') {
+                if (typeof window.triggerSystemMalfunction === 'function' && currentSystemStatus === "STABIL") {
                     window.triggerSystemMalfunction();
+                    localStorage.setItem('flux_warnung_ohne_xp', '1');
                 }
                 anzeige.innerHTML = '<div style="color:#ff8800; font-family:monospace; text-align:center; margin-top:10vh;">[ TEST-MODUS AKTIVIERT ]<br>> Warn-Sequenz eingeleitet.<br>> Status: WARNUNG</div>';
                 setTimeout(window.fullSystemRestore, 1500);
                 return;
             } else if (cmd === '/flux-crash') {
                 window.fullSystemRestore();
-                window.triggerTrap(); // derselbe Ablauf wie beim zufälligen EMP-Crash
+                window.triggerTrap(true); // wie der zufällige EMP-Crash, nur ohne XP
                 return;
             } else if (cmd === '/flux-loeschen') {
                 let geloescht = 0;
@@ -2010,7 +2013,9 @@ window.f_showDescription = function(withVoice) {
     const origOpenNetzwerk = window.openNetzwerk;
     window.openNetzwerk = function() { checkSystemWarningChance(); checkEMPTrigger(origOpenNetzwerk); };
 
-    window.triggerTrap = function() {
+    let crashOhneXP = false; // per Befehl ausgelöst
+    window.triggerTrap = function(ohneXP) {
+        crashOhneXP = ohneXP === true;
         if (window.logEreignis) window.logEreignis('Crash-Out: EMP-Impuls hat das System lahmgelegt.');
         document.getElementById('emp-trap').style.setProperty('display', 'none', 'important');
         window.runCrashTransition(() => { window.showBlackoutMenu(); });
@@ -2312,7 +2317,7 @@ window.f_showDescription = function(withVoice) {
             document.getElementById('emp-solid-black').style.setProperty('display', 'none', 'important');
             document.getElementById('blackout-layer').style.setProperty('display', 'none', 'important');
 
-            if (typeof updateXP === 'function') updateXP(100);
+            if (typeof updateXP === 'function' && !crashOhneXP) updateXP(100);
 
             // WICHTIG: Vorher wurde hier nur lautlos direkt auf STABIL zurückgesetzt, ohne die
             // dramatische Shutdown-/Reboot-Sequenz zu zeigen, die es beim manuellen
