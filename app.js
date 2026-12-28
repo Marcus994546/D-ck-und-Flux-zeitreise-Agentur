@@ -3279,9 +3279,12 @@ window.f_showDescription = function(withVoice) {
                 'Dort bei Safari bzw. Dück &amp; Flux <b>Beim Verwenden</b> wählen und <b>Genauer Standort</b> einschalten.',
                 'Das Spiel neu öffnen.'];
         } else if (/Android/.test(navigator.userAgent)) {
-            punkte = ['Handy-Einstellungen → <b>Apps</b> → Dück &amp; Flux → <b>Berechtigungen</b> → <b>Standort</b> → <b>Nur während der Nutzung der App</b> zulassen und <b>Genauen Standort verwenden</b> einschalten.',
-                'Handy-Einstellungen → <b>Apps</b> → <b>Chrome</b> → <b>Beenden erzwingen</b>. Dabei wird nichts gelöscht.',
+            punkte = ['Fragt das Handy nach dem Standort, tippe auf <b>Zulassen</b>.',
+                'Kommt keine Frage: Handy-Einstellungen → <b>Apps</b> → <b>Chrome</b> → <b>Berechtigungen</b> → <b>Standort</b> → <b>Nur während der Nutzung der App</b> zulassen und <b>Genauen Standort verwenden</b> einschalten.',
+                'Früher abgelehnt? In Chrome: Menü (drei Punkte) → <b>Einstellungen</b> → <b>Website-Einstellungen</b> → <b>Standort</b> → bei dieser Seite zulassen.',
                 'Den Standort am Handy eingeschaltet lassen und das Spiel neu öffnen.'];
+            // Diese Meldung kommt nur von der ersten App-Version, die den Standort selbst weiterreichen wollte.
+            if (/NoTwaFound/i.test(err.message || '')) punkte.unshift('Aktualisiere zuerst die App im <b>Play Store</b>.');
         } else {
             punkte = ['Auf das Symbol links neben der Adresse klicken → <b>Standort</b> zulassen.', 'Die Seite neu laden.'];
         }
