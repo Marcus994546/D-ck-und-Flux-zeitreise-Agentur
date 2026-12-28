@@ -971,7 +971,8 @@ window.startGlobalNotification = function() {
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
         if (cmd === '/flux-warning' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
-            if (!window.adminMerkerAktiv) {
+            // Nur "control" braucht Admin-Rechte. Die /flux-Befehle gehen für alle, stehen aber nicht in der Hilfe.
+            if (cmd === 'control' && !window.adminMerkerAktiv) {
                 anzeige.innerHTML = '<p style="color:#f44; padding:20px;">[ FEHLER ]<br>> Zugriff verweigert.<br>> Keine Administrator-Rechte detektiert.</p>';
                 return;
             }
