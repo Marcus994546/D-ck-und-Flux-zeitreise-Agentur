@@ -1770,6 +1770,11 @@ document.addEventListener('click', () => {
         let bildAnfrage = 0;
         let anlauf = null; // nach der Pause: von Startgeschwindigkeit zurück aufs alte Tempo
         const ANLAUF_MS = 4000;
+        // Alle Geschwindigkeiten gelten je Schritt. 60 Schritte je Sekunde - auch auf 90- oder 120-Hz-Displays.
+        const SCHRITT_MS = 1000 / 60;
+        let letzteZeit = null;
+        let offeneZeit = 0;
+        let countdownNr = 0; // ein neuer Halt macht einen laufenden Countdown ungültig
         let speed = startSpeed;
         let targetSpeed = startSpeed; 
         let shipX = canvas.width / 2;
@@ -1843,8 +1848,13 @@ document.addEventListener('click', () => {
             return isNewHigh;
         }
 
+        function vibriere(muster) {
+            if (navigator.vibrate) navigator.vibrate(muster);
+        }
+
         function gameOver(reason) {
             gameActive = false;
+            vibriere([120, 60, 200]);
             let isNewHigh = saveHighscore();
             let finalScore = Math.floor(totalScore);
 
@@ -1942,8 +1952,17 @@ document.addEventListener('click', () => {
             ctx.restore();
         }
 
-        function loop() {
-            if (!gameActive || pausiert) return;
+        function loop(jetzt) {
+            if (!gameActive || pausiert || !container.isConnected) return;
+            // Nach einem Hänger höchstens 100 ms nachholen, sonst spränge das Schiff durch die Wand.
+            offeneZeit += letzteZeit === null ? SCHRITT_MS : Math.min(jetzt - letzteZeit, 100);
+            letzteZeit = jetzt;
+            // 1 ms Spielraum, damit leicht schwankende Bildabstände nicht ruckeln.
+            while (gameActive && offeneZeit >= SCHRITT_MS - 1) { offeneZeit -= SCHRITT_MS; schritt(); }
+            if (gameActive) bildAnfrage = requestAnimationFrame(loop);
+        }
+
+        function schritt() {
             frameCount++;
             
             if (anlauf) {
@@ -2010,6 +2029,7 @@ document.addEventListener('click', () => {
                         } else if (!obj.passed) {
                             obj.passed = true;
                             portale++;
+                            vibriere(40);
                             triggerGlitch();
                             themeHue = Math.random() * 360;
                             document.getElementById('mg-date-display').innerText = "Vektor: " + obj.date;
@@ -2079,10 +2099,9 @@ document.addEventListener('click', () => {
             }
 
             drawShip(shipX, canvas.height - 40);
-            bildAnfrage = requestAnimationFrame(loop);
         }
         
-        loop();
+        bildAnfrage = requestAnimationFrame(loop);
 
         // --- Pause ---
         function beendeFlug() {
@@ -2105,6 +2124,22 @@ document.addEventListener('click', () => {
             if (!gameActive || pausiert) return;
             if (pausenUebrig <= 0) { beendeFlug(); return; }
             pausenUebrig--;
+            halteAn('Noch ' + pausenUebrig + (pausenUebrig === 1 ? ' Pause' : ' Pausen') + ' in diesem Flug');
+        }
+
+        // App verlassen oder Anruf: anhalten, auch mitten im Countdown.
+        function beimVerlassen() {
+            if (!gameActive || !container.isConnected) { document.removeEventListener('visibilitychange', beimVerlassen); return; }
+            if (!document.hidden) return;
+            if (pausiert && container.querySelector('#mg-pause button')) return; // Pausenmenü steht schon
+            halteAn('Automatisch angehalten - keine Pause verbraucht.');
+        }
+        document.addEventListener('visibilitychange', beimVerlassen);
+
+        function halteAn(hinweis) {
+            countdownNr++;
+            const offen = container.querySelector('#mg-pause');
+            if (offen) offen.remove();
             pausiert = true;
             cancelAnimationFrame(bildAnfrage);
             actionBtn.style.visibility = 'hidden';
@@ -2117,7 +2152,7 @@ document.addEventListener('click', () => {
             titel.style.cssText = 'color:#0f8; font-size:22px; font-weight:bold; margin-bottom:8px;';
             menue.appendChild(titel);
             const rest = document.createElement('div');
-            rest.textContent = pausenUebrig === 0 ? 'Das war deine letzte Pause.' : 'Noch ' + pausenUebrig + (pausenUebrig === 1 ? ' Pause' : ' Pausen') + ' in diesem Flug';
+            rest.textContent = pausenUebrig === 0 && !document.hidden ? 'Das war deine letzte Pause.' : hinweis;
             rest.style.cssText = 'color:#0f8; opacity:0.7; font-size:12px; margin-bottom:8px;';
             menue.appendChild(rest);
             const knopf = (text, klick, farbe) => {
@@ -2144,8 +2179,9 @@ document.addEventListener('click', () => {
             menue.style.background = 'rgba(0,0,0,0.35)';
             menue.appendChild(zahl);
             let rest = 3;
+            const nr = ++countdownNr;
             const zaehle = () => {
-                if (!container.isConnected) return; // inzwischen woanders hingewechselt
+                if (!container.isConnected || nr !== countdownNr) return; // woanders hingewechselt oder neu angehalten
                 if (rest === 0) {
                     menue.remove();
                     zeigeFlugKnopf();
@@ -2153,6 +2189,8 @@ document.addEventListener('click', () => {
                     // Wurde schon während eines Anlaufs pausiert, zählt dessen Zieltempo.
                     anlauf = { ziel: anlauf ? anlauf.ziel : speed, beginn: performance.now() };
                     speed = startSpeed;
+                    letzteZeit = null;
+                    offeneZeit = 0;
                     bildAnfrage = requestAnimationFrame(loop);
                     return;
                 }
