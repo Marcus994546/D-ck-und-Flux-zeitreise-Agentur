@@ -609,6 +609,8 @@ const SAMMEL_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
 const SAMMEL_PLATZ7 = { credits: 7500, materiezellen: 15, chronoszellen: 5 };
 // Einmal je Konto für das Ende des Rätsels (P7_ENDLOHN in base-app.js)
 const SAMMEL_PLATZ7_ENDE = { credits: 15000, materiezellen: 30, chronoszellen: 10 };
+// Einmal je Konto dafür, dass der Klappenschrank freigeschaltet ist (P7_LEVEL in base-app.js)
+const SAMMEL_PLATZ7_LEVEL = 3;
 
 exports.sammelBelohnungEinsammeln = onCall(async (request) => {
   const auth = request.auth;
@@ -642,8 +644,10 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const endeOffen = beansprucht.platz7Ende === 1 && !baseData.platz7EndeAusgezahlt
       && (p7Stand.schloss || 0) >= 7 && p7Stand.ende === true;
     const ende = endeOffen ? SAMMEL_PLATZ7_ENDE : { credits: 0, materiezellen: 0, chronoszellen: 0 };
-    if (!finaleOffen && !platz7Offen && !endeOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
-      return { credits: 0, materiezellen: 0, chronoszellen: 0, gekappt: false };
+    const levelOffen = beansprucht.platz7Level === 1 && !baseData.platz7LevelAusgezahlt && (p7Stand.schloss || 0) >= 7;
+    const level = levelOffen ? SAMMEL_PLATZ7_LEVEL : 0;
+    if (!finaleOffen && !platz7Offen && !endeOffen && !levelOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
+      return { credits: 0, materiezellen: 0, chronoszellen: 0, level: 0, gekappt: false };
     }
 
     const agentAnzahl = Math.max(1, Array.isArray(baseData.agents) ? baseData.agents.length : 1);
@@ -683,16 +687,18 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     tx.set(agentRef, {
       credits: (agentData.credits || 0) + Math.round(gutgeschriebenCredits),
       materiezellen: (agentData.materiezellen || 0) + Math.round(gutgeschriebenMaterie),
-      chronoszellen: (agentData.chronoszellen || 0) + Math.round(gutgeschriebenChronos)
+      chronoszellen: (agentData.chronoszellen || 0) + Math.round(gutgeschriebenChronos),
+      ...(level ? { lvl: (agentData.lvl || 1) + level } : {})
     }, { merge: true });
 
     tx.set(baseRef, {
       pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 },
         code: { credits: 0, materiezellen: 0, chronoszellen: 0 },
-        funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0 },
+        funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0, platz7Level: 0 },
       ...(finaleOffen ? { finaleAusgezahlt: true } : {}),
       ...(platz7Offen ? { platz7Ausgezahlt: true } : {}),
       ...(endeOffen ? { platz7EndeAusgezahlt: true } : {}),
+      ...(levelOffen ? { platz7LevelAusgezahlt: true } : {}),
       letzteSammlung: jetzt
     }, { merge: true });
 
@@ -700,6 +706,7 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
       credits: Math.round(gutgeschriebenCredits),
       materiezellen: Math.round(gutgeschriebenMaterie),
       chronoszellen: Math.round(gutgeschriebenChronos),
+      level,
       gekappt
     };
   });

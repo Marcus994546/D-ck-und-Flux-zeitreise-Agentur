@@ -359,9 +359,20 @@ window.closePlatz7 = function() {
 };
 document.getElementById('platz7-schnur').onclick = p7Einstecken;
 
+function p7LevelVormerken() { // einmalig, auch für Schränke, die schon vorher offen waren
+    const s = p7Stand();
+    if (!basisGeladen || s.level) return;
+    s.level = true;
+    ensureAgentsInitialized();
+    gameState.pendingRewards.platz7Level = 1;
+    saveGameState();
+    showInfoToast('Eine Belohnung liegt im Sammel-System.');
+}
 function p7Schrank() {
     const room = document.getElementById(window._roomAreaTargetId || 'room-area');
-    if (!room || p7Stand().schloss < P7_SCHLOESSER || room.querySelector('.item-klappenschrank')) return;
+    if (!room || p7Stand().schloss < P7_SCHLOESSER) return;
+    p7LevelVormerken();
+    if (room.querySelector('.item-klappenschrank')) return;
     const item = zfEl('div', 'fixed-item item-klappenschrank');
     item.innerHTML = '<div class="p7-lampe"></div><div class="p7-buchsen">' + '<i></i>'.repeat(12) + '</div><div class="p7-schild">PLATZ 7</div>';
     if (!window._roomAreaTargetId || window._roomAreaTargetId === 'room-area') {

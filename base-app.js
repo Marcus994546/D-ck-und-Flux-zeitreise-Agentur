@@ -1729,6 +1729,7 @@
     const CK_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
     const P7_LOHN = { credits: 7500, materiezellen: 15, chronoszellen: 5 }; // wie in der Server-Funktion
     const P7_ENDLOHN = { credits: 15000, materiezellen: 30, chronoszellen: 10 }; // ebenso
+    const P7_LEVEL = 3; // ebenso, fürs Freischalten des Klappenschranks
     function sammelSumme() {
         const p = gameState.pendingRewards || {};
         const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : [], p.platz7 ? [P7_LOHN] : [], p.platz7Ende ? [P7_ENDLOHN] : []);
@@ -1737,6 +1738,7 @@
             credits: summe('credits'),
             materiezellen: summe('materiezellen'),
             chronoszellen: summe('chronoszellen'),
+            level: p.platz7Level ? P7_LEVEL : 0,
             rissCredits: (p.riss || {}).credits || 0,
             funkCredits: (p.funk || {}).credits || 0,
             codeCredits: ((p.code || {}).credits || 0) + (p.finale ? CK_FINALE.credits : 0)
@@ -1748,7 +1750,7 @@
         const btn = document.getElementById('btn-sammel-einsammeln');
         if (!overlay || !liste) return;
         const p = sammelSumme();
-        const hatEtwas = (p.credits > 0 || p.materiezellen > 0 || p.chronoszellen > 0);
+        const hatEtwas = (p.credits > 0 || p.materiezellen > 0 || p.chronoszellen > 0 || p.level > 0);
         if (!hatEtwas) {
             liste.innerHTML = '<div style="opacity:0.6;">Noch keine Boni angesammelt.</div>';
         } else {
@@ -1756,6 +1758,7 @@
             if (p.credits > 0) html += '<div>💰 ' + p.credits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.materiezellen > 0) html += '<div>🧬 ' + p.materiezellen + ' Materiezellen</div>';
             if (p.chronoszellen > 0) html += '<div>⏳ ' + p.chronoszellen + ' Chronos-Zellen</div>';
+            if (p.level > 0) html += '<div>⭐ ' + p.level + ' Level</div>';
             if (p.rissCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">⚡ davon aus Zeitrissen: ' + p.rissCredits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.funkCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">📡 davon aus dem Zeitfunk: ' + p.funkCredits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.codeCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">🔐 davon aus Nachrichten: ' + p.codeCredits.toLocaleString('de-DE') + ' Credits</div>';
@@ -1770,7 +1773,7 @@
     };
     window.belohnungEinsammeln = async function() {
         const p = sammelSumme();
-        if (p.credits <= 0 && p.materiezellen <= 0 && p.chronoszellen <= 0) return;
+        if (p.credits <= 0 && p.materiezellen <= 0 && p.chronoszellen <= 0 && p.level <= 0) return;
         // WICHTIG: Statt den behaupteten Betrag direkt selbst zu schreiben, meldet der Client
         // jetzt nur noch "ich will einsammeln" - die Cloud Function "sammelBelohnungEinsammeln"
         // prüft serverseitig, ob der Betrag zur vergangenen Zeit und Agentenzahl plausibel ist,
@@ -1791,7 +1794,7 @@
             if (typeof showCustomAlert === 'function') showCustomAlert('Belohnung konnte nicht eingesammelt werden' + code + ': ' + (e && e.message ? e.message : 'unbekannter Fehler'));
             return;
         }
-        if (!ergebnis || (!ergebnis.credits && !ergebnis.materiezellen && !ergebnis.chronoszellen)) {
+        if (!ergebnis || (!ergebnis.credits && !ergebnis.materiezellen && !ergebnis.chronoszellen && !ergebnis.level)) {
             // Server hat nichts gutgeschrieben, obwohl der Client etwas anzeigt -> nicht still
             // die lokale Liste leeren, sondern melden.
             if (typeof showCustomAlert === 'function') showCustomAlert('Der Server hat keine Belohnung gefunden (Spielstand evtl. noch nicht synchron). Bitte Seite neu laden und erneut versuchen.');
@@ -1800,12 +1803,14 @@
         gameState.credits += ergebnis.credits;
         gameState.materieZellen += ergebnis.materiezellen;
         gameState.chronosZellen += ergebnis.chronoszellen;
-        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0 };
+        gameState.userLevel += ergebnis.level || 0;
+        gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0, platz7Level: 0 };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');
         if (ergebnis.materiezellen > 0) teile.push(ergebnis.materiezellen + ' Materiezellen');
         if (ergebnis.chronoszellen > 0) teile.push(ergebnis.chronoszellen + ' Chronos-Zellen');
+        if (ergebnis.level > 0) teile.push(ergebnis.level + ' Level');
         if (typeof window.logEreignis === 'function') {
             try {
                 await window.logEreignis('Belohnung eingesammelt: ' + teile.join(', ') + (ergebnis.gekappt ? ' (auf plausiblen Höchstwert begrenzt)' : '') + '.');
