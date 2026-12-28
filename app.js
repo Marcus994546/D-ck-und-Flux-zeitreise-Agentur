@@ -88,7 +88,13 @@
         startCoherenceTicker(); 
         aktualisiereStatusWerte();
         f_start();
+        const warnungSeit = Number(localStorage.getItem('flux_warnung'));
         starteSynchronenZyklus();
+        if (warnungSeit) { // noch nicht neu gestartet: Warnung wieder aufnehmen
+            localStorage.setItem('flux_warnung', warnungSeit);
+            currentCoherence = Math.max(4.5, 98.4 - (Date.now() - warnungSeit) / 500);
+            erzeugeWarnSequenz();
+        }
         if (typeof window.starteProtokollAnzeige === 'function') window.starteProtokollAnzeige();
 
         if (window.isAgentVerified) {
@@ -154,8 +160,10 @@
                 currentCoherence = parseFloat(currentCoherence.toFixed(1));
                 if (display) display.innerText = currentCoherence.toFixed(1) + "%";
             } else if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
-                const drop = 0.5 + Math.random() * 1.0;
-                currentCoherence = Math.max(0, currentCoherence - drop);
+                // Fällt bis auf 3 und pendelt dann zwischen 3 und 6, bis neu gestartet wird.
+                currentCoherence = currentCoherence > 6
+                    ? Math.max(3, currentCoherence - (0.5 + Math.random()))
+                    : Math.min(6, Math.max(3, currentCoherence + Math.random() * 1.6 - 0.8));
                 currentCoherence = parseFloat(currentCoherence.toFixed(1));
                 if (display) display.innerText = currentCoherence.toFixed(1) + "%";
 
@@ -209,6 +217,9 @@
 
     function erzeugeWarnSequenz() {
         const navBtn = document.getElementById('status-nav-btn');
+        // Sonst setzt der laufende 30-Sekunden-Zyklus die Warnung von selbst zurück.
+        if (activeAlertTimeout) { clearTimeout(activeAlertTimeout); activeAlertTimeout = null; }
+        if (!localStorage.getItem('flux_warnung')) localStorage.setItem('flux_warnung', Date.now());
         currentSystemStatus = "WARNUNG";
         erzwingeStatus('WARNUNG', 'status-warn', true);
         if (navBtn) navBtn.classList.add('status-warn-pulse');
@@ -220,6 +231,7 @@
         const navBtn = document.getElementById('status-nav-btn');
         currentSystemStatus = "STABIL";
         currentCoherence = 98.4;
+        localStorage.removeItem('flux_warnung');
         erzwingeStatus('STABIL', 'status-ok', false);
         
         if (navBtn) {
@@ -877,6 +889,7 @@ window.startGlobalNotification = function() {
 
         if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
             currentSystemStatus = "STABIL"; // nur einmal gutschreiben
+            localStorage.removeItem('flux_warnung');
             if (typeof updateXP === 'function') updateXP(50);
         }
 
@@ -1985,7 +1998,7 @@ window.f_showDescription = function(withVoice) {
 
     function checkEMPTrigger(originalAction) {
         // Nur das echte Level zählt (früher aus dem Seitentext gelesen, samt "LVL 150" der Modul-Wahl).
-        if (window.playerLevel >= 5 && Math.random() <= 0.10) {
+        if (window.playerLevel >= 5 && Math.random() <= 0.05) {
             document.getElementById('emp-trap').style.setProperty('display', 'block', 'important');
         } else {
             if (typeof originalAction === 'function') originalAction();
