@@ -42,6 +42,10 @@ async function sperren(db, auth, slug, email, tage) {
   await loginSetzen(auth, email, true);
   await db.collection("sperren").doc(slug).set({ bis, tage, seit: FieldValue.serverTimestamp() });
   await profil.update({ gesperrtBis: bis });
+  // Steht im Protokoll des Spielers. Scheitert das, gilt die Sperre trotzdem.
+  await db.collection("protokolle").doc(slug).collection("eintraege")
+    .add({ text: "⛔ Du wurdest für " + tage + (tage === 1 ? " Tag" : " Tage") + " gebannt.", ts: FieldValue.serverTimestamp() })
+    .catch((e) => console.error("Protokoll zur Sperre fehlgeschlagen:", e));
   return { bis };
 }
 
