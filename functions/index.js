@@ -31,6 +31,7 @@ const admin = require("firebase-admin");
 admin.initializeApp();
 const { loescheSpielerDaten } = require("./kontoLoeschen");
 const { wiederherstellen, sicherung } = require("./sicherung");
+const { altlasten } = require("./altlasten");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
 // Datei). Schützt vor Kostenspitzen, falls durch einen Fehler oder Missbrauch plötzlich massenhaft
@@ -115,6 +116,12 @@ exports.adminDeleteAgent = onCall({ timeoutSeconds: 300 }, async (request) => {
   }
 
   return { success: true, agent: targetAgentName, authDeleted };
+});
+
+// Reste gelöschter Konten erst anzeigen, dann auf Wunsch entfernen (siehe altlasten.js).
+exports.adminAltlasten = onCall({ timeoutSeconds: 540 }, async (request) => {
+  await requireAdmin(request);
+  return altlasten(admin.firestore(), admin.auth(), agentSlug, request.data || {});
 });
 
 // Ein Spieler löscht sein eigenes Konto samt allen Spieldaten. Verlangt eine gerade eben

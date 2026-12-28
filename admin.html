@@ -193,6 +193,13 @@
     </div>
 
     <div class="panel">
+      <div class="table-actions"><h2 style="border:none;margin:0;">ALTLASTEN AUFRÄUMEN</h2></div>
+      <div style="font-size:0.75em; color:#aaa; margin-bottom:10px; line-height:1.5;">Findet Reste von Konten, die es nicht mehr gibt. Wer in der Spielerliste steht, wird nicht angefasst. Suchen löscht noch nichts.</div>
+      <button class="btn" id="alt-suchen">NACH ALTLASTEN SUCHEN</button>
+      <div id="alt-ergebnis" style="font-size:0.8em; line-height:1.7; margin-top:10px; overflow-wrap:anywhere;"></div>
+    </div>
+
+    <div class="panel">
       <div id="status-line">Angemeldet als Administrator: <span id="whoami"></span></div>
 
       <div class="table-actions">
@@ -606,6 +613,45 @@
     renderTable();
     plotMap();
   };
+
+  // --- Altlasten: erst anzeigen, dann genau das Angezeigte löschen ---
+  async function altlastenSuchen() {
+    const box = document.getElementById('alt-ergebnis');
+    box.textContent = 'Suche läuft...';
+    let fund;
+    try {
+      fund = (await window.callFunction('adminAltlasten', {})).data;
+    } catch (e) {
+      box.textContent = 'Suche fehlgeschlagen: ' + (e && e.message ? e.message : e);
+      return;
+    }
+    box.textContent = '';
+    box.appendChild(element('div', 'Bleiben unberührt (' + fund.profile.length + '): ' + fund.profile.join(', '), 'color:var(--neon); margin-bottom:8px;'));
+    if (!fund.eintraege.length && !fund.kanaele) {
+      box.appendChild(element('div', '✓ Keine Altlasten gefunden.'));
+      return;
+    }
+    box.appendChild(element('div', 'Reste ohne Konto (' + fund.eintraege.length + '):', 'color:var(--crit);'));
+    fund.eintraege.forEach(e => box.appendChild(element('div', '• ' + e.name + ': ' + e.bereiche.join(', '))));
+    if (fund.kanaele) box.appendChild(element('div', '• dazu ' + fund.kanaele + ' verwaiste Chat-Kanäle'));
+    const knopf = element('button', 'ENDGÜLTIG LÖSCHEN', 'margin-top:10px;');
+    knopf.className = 'btn btn-crit';
+    knopf.onclick = async () => {
+      const ja = await zeigeMeldung('frage', 'ENDGÜLTIG LÖSCHEN?',
+        'Die angezeigten Reste (' + fund.eintraege.length + ' Namen, ' + fund.kanaele + ' Chat-Kanäle) werden gelöscht. Das lässt sich nicht rückgängig machen.', 'LÖSCHEN');
+      if (!ja) return;
+      zeigeMeldung('warten', 'LÖSCHE...', 'Das kann ein paar Minuten dauern.');
+      try {
+        const r = (await window.callFunction('adminAltlasten', { ausfuehren: true, namen: fund.eintraege.map(e => e.name), leereKanaele: fund.kanaele > 0 })).data;
+        zeigeMeldung('erfolg', '✓ AUFGERÄUMT', r.geloescht.length + ' Namen und ' + r.kanaele + ' Chat-Kanäle entfernt.');
+      } catch (e) {
+        zeigeMeldung('fehler', '✗ FEHLGESCHLAGEN', (e && e.message ? e.message : String(e)) + '\n\nEinfach noch einmal suchen.');
+      }
+      altlastenSuchen();
+    };
+    box.appendChild(knopf);
+  }
+  document.getElementById('alt-suchen').onclick = altlastenSuchen;
 
   // --- Meldungen von Spielern ---
   // Alle Texte stammen von Spielern: ausschließlich per textContent einsetzen, nie als HTML.
