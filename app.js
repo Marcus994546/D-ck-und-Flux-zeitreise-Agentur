@@ -105,22 +105,6 @@
         }
     }
 
-    window.triggerSystemOverride = function() {
-        if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
-            clearTimeout(activeAlertTimeout);
-            if (typeof updateXP === 'function') updateXP(50);
-            playBeep(1400, 0.1);
-            const navBtn = document.getElementById('status-nav-btn');
-            if (navBtn) {
-                navBtn.classList.remove('status-warn-pulse');
-                navBtn.classList.remove('alert-pulse');
-            }
-            starteSynchronenZyklus();
-            if (document.getElementById('log-display')) f_start();
-        } else {
-            if (document.getElementById('log-display')) f_start();
-        }
-    };
 
     // Bei jedem Druck auf einen der vier Haupt-Buttons (Flux-Kopplung, Zeit-Stränge, Komm-Link,
     // Status) besteht eine 5%-Chance, dass das System auf "WARNUNG" umspringt - ersetzt den
@@ -986,7 +970,7 @@ window.startGlobalNotification = function() {
         ['header', 'nav', '#xp-leiste-auto'].forEach(s => { const el = document.querySelector(s); if(el) el.style.display = 'none'; });
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
-        if (cmd === '/flux-test' || cmd === '/flux-override' || cmd === '/flux-loeschen' || cmd === 'control') {
+        if (cmd === '/flux-test' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
             if (!window.adminMerkerAktiv) {
                 anzeige.innerHTML = '<p style="color:#f44; padding:20px;">[ FEHLER ]<br>> Zugriff verweigert.<br>> Keine Administrator-Rechte detektiert.</p>';
                 return;
@@ -1008,10 +992,9 @@ window.startGlobalNotification = function() {
                 anzeige.innerHTML = '<div style="color:#ff8800; font-family:monospace; text-align:center; margin-top:10vh;">[ TEST-MODUS AKTIVIERT ]<br>> Warn-Sequenz eingeleitet.<br>> Status: WARNUNG</div>';
                 setTimeout(window.fullSystemRestore, 1500);
                 return;
-            } else if (cmd === '/flux-override') {
-                if (typeof window.triggerSystemOverride === 'function') window.triggerSystemOverride();
-                anzeige.innerHTML = '<div style="color:#0f8; font-family:monospace; text-align:center; margin-top:10vh;">[ EMERGENCY OVERRIDE ]<br>> Zeitlinie gesichert.<br>> Status: STABIL</div>';
-                setTimeout(window.fullSystemRestore, 1500);
+            } else if (cmd === '/flux-crash') {
+                window.fullSystemRestore();
+                window.triggerTrap(); // derselbe Ablauf wie beim zufälligen EMP-Crash
                 return;
             } else if (cmd === '/flux-loeschen') {
                 let geloescht = 0;
@@ -1034,7 +1017,7 @@ window.startGlobalNotification = function() {
         } else if (cmd === 'help') {
             let helpText = '<div style="color:#0f8; padding:20px;">[ BEFEHLE ]<br>> help<br>> log<br>> protokoll<br>> flux-reset<br>> rekrutieren';
             if (window.adminMerkerAktiv) {
-                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-test<br>> /flux-override<br>> /flux-loeschen<br>> control';
+                helpText += '<br><br>[ ADMIN BEFEHLE ]<br>> /flux-test<br>> /flux-crash<br>> /flux-loeschen<br>> control';
             }
             helpText += '</div>';
             anzeige.innerHTML = helpText;
