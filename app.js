@@ -322,7 +322,7 @@
             eintrag('gut', 'Energie-Block', '#0f8', 'Einsammeln! Gibt XP: +1 / +10 / +20') +
             eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −15 / −30') +
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
-            eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP dieser Runde sind weg.') +
+            eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP und Credits dieser Runde sind weg.') +
             eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
             '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
@@ -1795,6 +1795,7 @@ document.addEventListener('click', () => {
         // Was diese Runde wirklich eingebracht hat (samt Raum-Bonus), für den lila-weißen Baustein.
         let rundenXP = 0;
         let portale = 0; // durchquerte Portale in dieser Runde
+        let rundenCredits = 0; // aus Portalen, die Anomalie nimmt sie wieder weg
         const stand = () => window.playerLevel * 100 + window.playerXP;
         function gibXP(wert) {
             if (typeof window.updateXP !== 'function') return;
@@ -1902,7 +1903,7 @@ document.addEventListener('click', () => {
                 zeile('Modul', modell) +
                 zeile('Score', score.toLocaleString('de-DE')) +
                 zeile('Portale durchquert', portale) +
-                zeile('Credits erhalten', (portale * portalCredits).toLocaleString('de-DE')) +
+                zeile('Credits erhalten', rundenCredits.toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
                 (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
                 '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
@@ -1913,7 +1914,7 @@ document.addEventListener('click', () => {
                 untertitel: modell + ' · Flug durch den Zeitstrom',
                 icon: '🚀',
                 boxLabel: 'BILANZ',
-                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'Credits erhalten: ' + (portale * portalCredits).toLocaleString('de-DE'), 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
+                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'Credits erhalten: ' + rundenCredits.toLocaleString('de-DE'), 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
                 ortText: 'Im Zeitstrom',
                 teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + score.toLocaleString('de-DE') + ' Punkte. Schaffst du mehr?',
                 dateiname: 'flug-bericht'
@@ -2041,6 +2042,7 @@ document.addEventListener('click', () => {
                             targetSpeed += PORTAL_PLUS; 
                             
                             window.playerCredits += portalCredits;
+                            rundenCredits += portalCredits;
                             if (typeof window.saveProgress === 'function') window.saveProgress();
                             const statusEl = document.getElementById('mg-status');
                             statusEl.innerText = `+${portalCredits} Credits!`;
@@ -2081,9 +2083,11 @@ document.addEventListener('click', () => {
                             return;
                         } else if (obj.type === 'deadly_penalty') {
                             // Kein Abzug, aber die XP dieser Runde sind weg (+ Winzigkeit gegen Rundungsfehler).
-                            const verloren = rundenXP > 0.001;
-                            if (verloren) gibXP(1e-7 - rundenXP);
-                            gameOver(verloren ? "Anomalie: Runden-XP verloren!" : "Anomalie-Kollision");
+                            const verloren = rundenXP > 0.001 || rundenCredits > 0;
+                            if (rundenCredits > 0) { window.playerCredits -= rundenCredits; rundenCredits = 0; }
+                            if (rundenXP > 0.001) gibXP(1e-7 - rundenXP);
+                            if (typeof window.saveProgress === 'function') window.saveProgress();
+                            gameOver(verloren ? "Anomalie: Runden-Beute verloren!" : "Anomalie-Kollision");
                             return;
                         } else if (obj.type === 'good') {
                             gibXP(xpPlus);
