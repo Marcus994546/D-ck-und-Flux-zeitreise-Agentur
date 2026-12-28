@@ -348,6 +348,7 @@ window.openPlatz7 = function() {
     if (!basisGeladen) return;
     const s = p7Stand();
     window.holeKlang(); // noch im Antippen wecken, falls gleich die Stimme kommt
+    document.getElementById('platz7-laut').style.display = 'none';
     document.getElementById('platz7-mikro').style.display = 'none';
     document.getElementById('platz7-schnur').style.display = s.anruf ? 'none' : 'block';
     document.getElementById('platz7-inhalt').textContent = '';

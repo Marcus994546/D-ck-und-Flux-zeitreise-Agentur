@@ -210,6 +210,7 @@ function zfEmpfange() {
     if (s.bereit > 0) box.appendChild(zfKnopf('NÄCHSTES SIGNAL', 'btn-back', renderZeitfunk));
     box.appendChild(zfBuchKnopf());
     zfMarkiere();
+    if (window.stimmeNachklang) window.stimmeNachklang();
 }
 
 window.openZeitfunk = function() {

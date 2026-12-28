@@ -213,6 +213,79 @@ function stimmeStumm() {
     document.querySelectorAll('#platz7-inhalt .p7-zeile').forEach(z => z.classList.remove('spricht', 'p7-wartet'));
     if (spur.danach) spur.danach();
 }
+// Klang einer alten Leitung: nur die Mitten, leicht verzerrt, darunter Rauschen.
+function stimmeLeitung(ctx, spur) {
+    const { aus } = spur;
+    const tief = ctx.createBiquadFilter(), hoch = ctx.createBiquadFilter(), verzerrt = ctx.createWaveShaper();
+    hoch.type = 'highpass'; hoch.frequency.value = 350;
+    tief.type = 'lowpass'; tief.frequency.value = 2700;
+    verzerrt.curve = Float32Array.from({ length: 256 }, (_, i) => Math.tanh(2.2 * (i / 127.5 - 1)));
+    hoch.connect(tief); tief.connect(verzerrt); verzerrt.connect(aus); aus.connect(ctx.destination);
+    aus.gain.value = 0.9;
+
+    const rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), r = rauschen.getChannelData(0);
+    for (let i = 0; i < r.length; i++) r[i] = Math.random() * 2 - 1;
+    const geraeusch = (ab, dauer, staerke) => {
+        const q = ctx.createBufferSource(), g = ctx.createGain();
+        q.buffer = rauschen; q.loop = true; g.gain.value = staerke;
+        q.connect(g); g.connect(aus);
+        q.start(ab); q.stop(ab + dauer);
+        spur.quellen.push(q);
+        return q;
+    };
+    return { hoch, geraeusch };
+}
+
+// --- Nachklang (siehe zfEmpfange) ---
+const STIMME_NACH = [[51,32],[64,10],[52,38,35,48,50,19,20]];
+let stimmeNachUhr = 0;
+function stimmeNachklang() {
+    clearTimeout(stimmeNachUhr);
+    const zf = zfStand();
+    if (zf.nachklang || zf.anzahl < ZF_TEXT.length) return;
+    stimmeNachUhr = setTimeout(async () => {
+        await stimmeLaden();
+        const offen = () => document.getElementById('zeitfunk-overlay').style.display === 'flex';
+        if (zf.nachklang || !offen() || stimmeSpur || window.klickTonAktiv === false || !stimmeKomplett()) return;
+        const ctx = window.holeKlang(), spur = stimmeSpur = { aus: ctx.createGain(), quellen: [], uhren: [] };
+        const woerter = [];
+        try {
+            for (const gruppe of STIMME_NACH) {
+                const teile = [];
+                for (const i of gruppe) {
+                    const puffer = await stimmeEntpacken(stimmeClips[STIMME_WOERTER[i].toLowerCase()]);
+                    teile.push({ puffer, schnitt: stimmeSchnitt(puffer) });
+                }
+                woerter.push(teile);
+            }
+        } catch (e) {
+            console.error('Nachklang:', e);
+            stimmeStumm();
+            return;
+        }
+        if (spur !== stimmeSpur) return;
+        zf.nachklang = true; // ein einziges Mal
+        saveGameState();
+        const { hoch, geraeusch } = stimmeLeitung(ctx, spur);
+        const beginn = ctx.currentTime + 0.1;
+        let t = beginn + 2.2;
+        woerter.forEach((teile, nr) => {
+            teile.forEach(({ puffer, schnitt }) => {
+                if (!schnitt) return;
+                const q = ctx.createBufferSource(), g = ctx.createGain();
+                q.buffer = puffer; q.playbackRate.value = 0.96;
+                g.gain.value = Math.min(8, 0.6 / schnitt.spitze);
+                q.connect(g); g.connect(hoch);
+                q.start(t, schnitt.start, schnitt.dauer);
+                spur.quellen.push(q);
+                t += schnitt.dauer / 0.96 + 0.05;
+            });
+            t += nr === 0 ? 0.9 : 1.6;
+        });
+        geraeusch(beginn, t - beginn, 0.014).onended = () => { if (spur === stimmeSpur) stimmeStumm(); };
+    }, 6000);
+}
+
 // aufdecken: Jede Zeile erscheint erst, wenn sie gesprochen wird. Noch einmal tippen hält an.
 async function stimmeAbspielen(knopf, aufdecken, danach) {
     if (stimmeSpur) { stimmeStumm(); return; }
@@ -234,25 +307,7 @@ async function stimmeAbspielen(knopf, aufdecken, danach) {
         return;
     }
 
-    // Klang einer alten Leitung: nur die Mitten, leicht verzerrt, darunter Rauschen.
-    const tief = ctx.createBiquadFilter(), hoch = ctx.createBiquadFilter(), verzerrt = ctx.createWaveShaper();
-    hoch.type = 'highpass'; hoch.frequency.value = 350;
-    tief.type = 'lowpass'; tief.frequency.value = 2700;
-    verzerrt.curve = Float32Array.from({ length: 256 }, (_, i) => Math.tanh(2.2 * (i / 127.5 - 1)));
-    hoch.connect(tief); tief.connect(verzerrt); verzerrt.connect(aus); aus.connect(ctx.destination);
-    aus.gain.value = 0.9;
-
-    const rauschen = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), r = rauschen.getChannelData(0);
-    for (let i = 0; i < r.length; i++) r[i] = Math.random() * 2 - 1;
-    const geraeusch = (ab, dauer, staerke) => {
-        const q = ctx.createBufferSource(), g = ctx.createGain();
-        q.buffer = rauschen; q.loop = true; g.gain.value = staerke;
-        q.connect(g); g.connect(aus);
-        q.start(ab); q.stop(ab + dauer);
-        spur.quellen.push(q);
-        return q;
-    };
-
+    const { hoch, geraeusch } = stimmeLeitung(ctx, spur);
     const beginn = ctx.currentTime + 0.1, tempo = 0.97;
     let t = beginn + 0.8;
     P7_ANRUF.forEach((zeile, i) => {
@@ -281,14 +336,22 @@ async function stimmeAbspielen(knopf, aufdecken, danach) {
     geraeusch(beginn, t - beginn + 0.3, 0.012).onended = () => { if (spur === stimmeSpur) stimmeStumm(); };
 }
 
-// Beim allerersten Antippen des Schranks mit fertiger Aufnahme spricht die Stimme von selbst.
+// Beim allerersten Antippen des Schranks mit fertiger Aufnahme spricht die Stimme von selbst,
+// vorher die Bitte, lauter zu drehen.
 function stimmeErstesMal() {
     const s = p7Stand();
     if (document.getElementById('platz7-overlay').style.display !== 'flex' || s.stimmeGehoert || !stimmeKomplett()) return;
-    let danach = null;
     p7FrageStopp();
     p7Zeilen.forEach(clearTimeout);
     p7Zeilen = [];
+    document.getElementById('platz7-laut').style.display = 'flex';
+}
+function stimmeErsteWiedergabe() {
+    document.getElementById('platz7-laut').style.display = 'none';
+    const s = p7Stand();
+    if (s.stimmeGehoert || !stimmeKomplett()) return;
+    window.holeKlang();
+    let danach = null;
     if (!s.anruf) { // die Schnur steckt sich selbst ein
         p7Einstecken(true);
         danach = () => { showInfoToast('Eine Belohnung liegt im Sammel-System.'); p7Raetsel(); };
@@ -324,6 +387,7 @@ document.getElementById('platz7-stimme-weg').onclick = async function() {
     stimmeMarkiere();
 };
 
+document.getElementById('platz7-laut-ok').onclick = stimmeErsteWiedergabe;
 document.getElementById('platz7-mikro').onclick = function() { stimmeAbspielen(this); };
 
 document.addEventListener('visibilitychange', () => {

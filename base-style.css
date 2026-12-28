@@ -1829,3 +1829,7 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-zeile.p7-wartet { visibility: hidden; animation: none; }
 #platz7-stimme-weg { display: none; flex-shrink: 0; align-self: flex-end; margin: -6px 0 10px; padding: 0; border: 0; background: none; color: #776; font-size: 11px; text-decoration: underline; cursor: pointer; }
 .p7-zeile.spricht { color: #ffd97a; text-shadow: 0 0 8px rgba(255,176,48,0.7); }
+#platz7-laut { display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center; background: rgba(0,0,0,0.97); }
+.p7-laut-kasten { box-sizing: border-box; width: min(300px, 86vw); padding: 24px 18px; border: 1px solid #c9a96a; border-radius: 6px; background: #070a14; box-shadow: 0 0 30px rgba(201,169,106,0.4); text-align: center; font-family: sans-serif; color: #eee; line-height: 1.5; }
+.p7-laut-zeichen { font-size: 40px; margin-bottom: 8px; }
+#platz7-laut-ok { display: block; width: 100%; margin-top: 18px; padding: 12px; border: 1px solid #c9a96a; border-radius: 4px; background: #171107; color: #f0d9a0; font-family: 'Orbitron', monospace; cursor: pointer; }
