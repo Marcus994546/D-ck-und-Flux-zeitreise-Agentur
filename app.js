@@ -682,6 +682,35 @@ window.startGlobalNotification = function() {
     window.fortschrittFehlt = () => !!window.agentName && fortschrittVon !== window.agentName;
     let wiederherstellungBeobachtet = false;
 
+    // Zuletzt gespeichertes Level. Die Datenbank lässt kein Level sinken und höchstens 3 auf einmal steigen.
+    let gespeichertesLevel = 1;
+    function levelNichtSinken() {
+        if (window.playerLevel >= gespeichertesLevel) return;
+        window.playerLevel = gespeichertesLevel;
+        window.playerXP = 0;
+        window.updateUI();
+    }
+
+    // Ein Flug wird gebündelt gespeichert statt nach jedem Block. "credits" ist, was seit dem letzten
+    // Mal dazukam (nach einer Anomalie auch negativ). "mittendrin": App im Flug verlassen.
+    window.speichereFlug = function(credits, mittendrin) {
+        if (!window.agentName || fortschrittVon !== window.agentName) return;
+        const ref = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
+        const schreibe = (daten) => window.setDoc(ref, daten, { merge: true }).catch(e => console.error('Flug nicht gespeichert:', e));
+        const daten = { hs1200: window.hs1200, hs3000: window.hs3000, hs4400: window.hs4400 };
+        window.playerCredits += credits;
+        if (credits) daten.credits = window.increment(credits); // dazuzählen, nicht überschreiben
+        if (!mittendrin) levelNichtSinken();
+        // Mitten im Flug bleibt ein neues Level offen: nach einer Anomalie ließe es sich nicht zurücknehmen.
+        if (!mittendrin || window.playerLevel === gespeichertesLevel) {
+            while (window.playerLevel > gespeichertesLevel + 3) { gespeichertesLevel += 3; schreibe({ lvl: gespeichertesLevel }); }
+            gespeichertesLevel = window.playerLevel;
+            daten.xp = window.playerXP;
+            daten.lvl = window.playerLevel;
+        }
+        schreibe(daten);
+    };
+
     window.saveProgress = async function() {
         if (!window.agentName || window.agentName === "") return;
         if (fortschrittVon !== window.agentName) return;
@@ -720,6 +749,7 @@ window.startGlobalNotification = function() {
         const fourteenDaysAgoTs = Date.now() - 14 * 86400000;
         dailyHistory = dailyHistory.filter(h => new Date(h.date + 'T00:00:00').getTime() >= fourteenDaysAgoTs);
 
+        levelNichtSinken();
         const data = { 
             xp: window.playerXP, 
             lvl: window.playerLevel, 
@@ -745,6 +775,7 @@ window.startGlobalNotification = function() {
         if (window.db && window.setDoc) {
             try {
                 const agentRef = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
+                gespeichertesLevel = data.lvl;
                 await window.setDoc(agentRef, data, { merge: true });
             } catch (e) {
                 console.error("Cloud-Fehler:", e);
@@ -767,6 +798,7 @@ window.startGlobalNotification = function() {
                 if (['credits', 'lvl', 'xp', 'registered'].every(feld => data[feld] === undefined)) throw new Error('Profil unvollständig gelesen');
                 window.playerXP = data.xp || 0;
                 window.playerLevel = data.lvl || 1;
+                gespeichertesLevel = window.playerLevel;
                 window.hs1200 = data.hs1200 || 0;
                 window.hs3000 = data.hs3000 || 0;
                 window.hs4400 = data.hs4400 || 0;
@@ -812,7 +844,7 @@ window.startGlobalNotification = function() {
     // adminDeleteProfile entfernt - unerreichbar, da admin.html eine komplett eigenständige
     // Seite ist, die app.js nie lädt.
 
-    window.updateXP = function(val) {
+    window.updateXP = function(val, ohneSpeichern) {
         // Noch nicht geladen: merken und nach dem Laden gutschreiben.
         if (window.agentName && fortschrittVon !== window.agentName) { offeneXP += val; return; }
         // Quanten-Labor-Bonus gilt nur für tatsächliche Belohnungen (val > 0), nicht für
@@ -828,7 +860,7 @@ window.startGlobalNotification = function() {
             else { window.playerXP = 0; break; }
         }
         window.updateUI();
-        window.saveProgress();
+        if (!ohneSpeichern) window.saveProgress();
     };
 
     window.updateUI = function() {
@@ -1798,11 +1830,17 @@ document.addEventListener('click', () => {
         let rundenXP = 0;
         let portale = 0; // durchquerte Portale in dieser Runde
         let rundenCredits = 0; // aus Portalen, die Anomalie nimmt sie wieder weg
+        let gebuchteCredits = 0; // davon schon gespeichert
+        function sichereFlug(mittendrin) {
+            if (typeof window.speichereFlug !== 'function') return;
+            window.speichereFlug(rundenCredits - gebuchteCredits, mittendrin);
+            gebuchteCredits = rundenCredits;
+        }
         const stand = () => window.playerLevel * 100 + window.playerXP;
         function gibXP(wert) {
             if (typeof window.updateXP !== 'function') return;
             const vorher = stand();
-            window.updateXP(wert);
+            window.updateXP(wert, true); // gespeichert wird gesammelt
             rundenXP += stand() - vorher;
         }
 
@@ -1849,7 +1887,6 @@ document.addEventListener('click', () => {
             if (isNewHigh) {
                 const modellName = mode === 1 ? 'FLUX 1200' : (mode === 2 ? 'FLUX 3000' : 'FLUX 4400');
                 if (typeof window.logEreignis === 'function') window.logEreignis('Neuer Highscore bei ' + modellName + ': ' + finalScore + ' Punkte.');
-                if (typeof window.saveProgress === 'function') window.saveProgress(); 
             }
             return isNewHigh;
         }
@@ -1862,6 +1899,7 @@ document.addEventListener('click', () => {
             gameActive = false;
             vibriere([120, 60, 200]);
             let isNewHigh = saveHighscore();
+            sichereFlug(false);
             let finalScore = Math.floor(totalScore);
 
             if (typeof playBeep === 'function') playBeep(200, 0.4);
@@ -2043,9 +2081,7 @@ document.addEventListener('click', () => {
                             
                             targetSpeed += PORTAL_PLUS; 
                             
-                            window.playerCredits += portalCredits;
                             rundenCredits += portalCredits;
-                            if (typeof window.saveProgress === 'function') window.saveProgress();
                             const statusEl = document.getElementById('mg-status');
                             statusEl.innerText = `+${portalCredits} Credits!`;
                             statusEl.style.color = "#ffcc00";
@@ -2086,9 +2122,8 @@ document.addEventListener('click', () => {
                         } else if (obj.type === 'deadly_penalty') {
                             // Kein Abzug, aber die XP dieser Runde sind weg (+ Winzigkeit gegen Rundungsfehler).
                             const verloren = rundenXP > 0.001 || rundenCredits > 0;
-                            if (rundenCredits > 0) { window.playerCredits -= rundenCredits; rundenCredits = 0; }
+                            rundenCredits = 0;
                             if (rundenXP > 0.001) gibXP(1e-7 - rundenXP);
-                            if (typeof window.saveProgress === 'function') window.saveProgress();
                             gameOver(verloren ? "Anomalie: Runden-Beute verloren!" : "Anomalie-Kollision");
                             return;
                         } else if (obj.type === 'good') {
@@ -2114,11 +2149,22 @@ document.addEventListener('click', () => {
         
         bildAnfrage = requestAnimationFrame(loop);
 
+        // Wechselt man mitten im Flug die Ansicht, zählt das wie "Flug beenden".
+        const waechter = setInterval(() => {
+            if (gameActive && container.isConnected) return;
+            clearInterval(waechter);
+            if (!gameActive) return;
+            gameActive = false;
+            saveHighscore();
+            sichereFlug(false);
+        }, 500);
+
         // --- Pause ---
         function beendeFlug() {
             gameActive = false;
             cancelAnimationFrame(bildAnfrage);
             const neuerHighscore = saveHighscore();
+            sichereFlug(false);
             zeigeFlugbericht(Math.floor(totalScore), neuerHighscore);
         }
 
@@ -2142,6 +2188,8 @@ document.addEventListener('click', () => {
         function beimVerlassen() {
             if (!gameActive || !container.isConnected) { document.removeEventListener('visibilitychange', beimVerlassen); return; }
             if (!document.hidden) return;
+            saveHighscore();
+            sichereFlug(true);
             if (pausiert && container.querySelector('#mg-pause button')) return; // Pausenmenü steht schon
             halteAn('Automatisch angehalten - keine Pause verbraucht.');
         }
@@ -2177,7 +2225,7 @@ document.addEventListener('click', () => {
                 menue.appendChild(k);
             };
             knopf('Flug weiterführen', () => weiterNachCountdown(menue));
-            knopf('Flug neu starten', () => { gameActive = false; saveHighscore(); window.startMinigame(modell); });
+            knopf('Flug neu starten', () => { gameActive = false; saveHighscore(); sichereFlug(false); window.startMinigame(modell); });
             knopf('Flug beenden', beendeFlug, '#f44');
             container.appendChild(menue);
         }
@@ -2757,6 +2805,7 @@ window.f_showDescription = function(withVoice) {
 
             if (r.xp > 0) { window.playerXP += r.xp; while (window.playerXP >= 100) { window.playerLevel++; window.playerXP -= 100; } }
             window.playerLevel += r.levelBonus;
+            gespeichertesLevel = window.playerLevel; // hat der Server schon so gespeichert
             window.playerCredits += r.credits;
             window.playerMateriezellen += r.materiezellen;
             window.updateUI();
