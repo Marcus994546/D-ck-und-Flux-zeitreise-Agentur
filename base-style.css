@@ -1853,3 +1853,29 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-laut-kasten { box-sizing: border-box; width: min(300px, 86vw); padding: 24px 18px; border: 1px solid #c9a96a; border-radius: 6px; background: #070a14; box-shadow: 0 0 30px rgba(201,169,106,0.4); text-align: center; font-family: sans-serif; color: #eee; line-height: 1.5; }
 .p7-laut-zeichen { font-size: 40px; margin-bottom: 8px; }
 #platz7-laut-ok { display: block; width: 100%; margin-top: 18px; padding: 12px; border: 1px solid #c9a96a; border-radius: 4px; background: #171107; color: #f0d9a0; font-family: 'Orbitron', monospace; cursor: pointer; }
+
+/* === Das Fenster "Buchse Null" als schmaler alter Wandschrank === */
+.p7-schrank { position: relative; width: min(300px, 82vw); }
+.p7-schrank::before, .p7-schrank::after { content: ''; position: absolute; z-index: 1; border: 1px solid #170c05; }
+.p7-schrank::before { top: -15px; left: -10px; right: -10px; height: 15px; border-radius: 5px 5px 1px 1px; box-shadow: 0 5px 8px rgba(0,0,0,0.75);
+    background: radial-gradient(circle, #d9c9a0 0 1.5px, #6b5a3a 3px, transparent 3.5px) left 16px center / 8px 8px no-repeat,
+        radial-gradient(circle, #d9c9a0 0 1.5px, #6b5a3a 3px, transparent 3.5px) right 16px center / 8px 8px no-repeat,
+        linear-gradient(#8a5f34, #5a3a1d 45%, #38210f 60%, #6a4423); }
+.p7-schrank::after { bottom: -11px; left: -5px; right: -5px; height: 11px; border-radius: 1px 1px 4px 4px; background: linear-gradient(#5a3a1d, #2b1a0c); box-shadow: 0 10px 14px rgba(0,0,0,0.85); }
+#platz7-overlay .p7-fenster {
+    width: 100%; min-height: min(430px, 70vh); max-height: 82vh; padding: 14px 12px; border-radius: 0; border: 10px solid; border-color: #6a4423 #4a2d16 #38210f #5c3a1d;
+    background: repeating-linear-gradient(91deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 9px, rgba(255,205,140,0.06) 9px 11px, transparent 11px 19px), linear-gradient(#4f3018, #2b1a0c);
+    box-shadow: inset 0 0 0 2px #170c05, inset 0 0 24px rgba(0,0,0,0.75), 0 0 0 1px #170c05, 8px 16px 28px rgba(0,0,0,0.9);
+}
+.p7-scharnier, .p7-knauf { position: absolute; z-index: 2; display: block; box-shadow: 1px 2px 3px rgba(0,0,0,0.7); }
+.p7-scharnier { left: 1px; width: 8px; height: 30px; border-radius: 2px; background: radial-gradient(circle, #3a2a10 1.5px, transparent 2px) center 4px / 8px 22px, linear-gradient(90deg, #d2ab62, #8a6a30 55%, #c29c55); }
+.p7-scharnier.oben { top: 34px; }
+.p7-scharnier.unten { bottom: 34px; }
+.p7-knauf { right: -1px; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f3d694, #a07c38 55%, #4a3512); }
+#platz7-overlay .p7-kopf h3 { padding: 6px 12px; font-size: 0.82em; border-radius: 2px; border: 1px solid #5a4218; color: #241505; text-shadow: 0 1px 0 rgba(255,235,180,0.55);
+    background: linear-gradient(#e6c983, #a8854a 70%, #c29c55); box-shadow: 0 2px 4px rgba(0,0,0,0.75); }
+#platz7-inhalt { flex-grow: 1; padding: 9px; border: 1px solid #6b4a28; border-radius: 2px; background: rgba(9,5,2,0.78); box-shadow: inset 0 3px 12px rgba(0,0,0,0.9); }
+.p7-fenster .p7-wort { max-width: 100%; }
+.p7-fenster .p7-steck { min-width: 0; flex-shrink: 1; }
+.p7-fenster .p7-abc { gap: 3px; }
+#platz7-overlay .p7-fenster .btn-back { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#3a2614, #241608); color: #f0d9a0; text-shadow: none; box-shadow: 0 2px 4px rgba(0,0,0,0.6); }
