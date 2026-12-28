@@ -1881,3 +1881,38 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 #platz7-overlay .p7-fenster .btn-back { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#3a2614, #241608); color: #f0d9a0; text-shadow: none; box-shadow: 0 2px 4px rgba(0,0,0,0.6); }
 .p7-buchsen i { transition: background 0.25s, box-shadow 0.25s, border-color 0.25s; }
 .p7-buchsen i.an { background: #ffd97a; border-color: #fff2c8; box-shadow: 0 0 6px 2px #ffb030; }
+
+/* === Zeitfunk und Funkbuch als Hologramm-Projektion === */
+#zeitfunk-overlay, #funkbuch-overlay { background: radial-gradient(ellipse 70% 20% at 50% 100%, rgba(0,210,255,0.3), transparent 70%), rgba(0,3,8,0.94); }
+/* Lichtkegel und Linse am unteren Bildschirmrand */
+#zeitfunk-overlay::before, #funkbuch-overlay::before { content: ''; position: absolute; left: 0; right: 0; bottom: 24px; height: 52%; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,230,255,0.3), rgba(0,230,255,0.02)); clip-path: polygon(3% 0, 97% 0, 56% 100%, 44% 100%); animation: holo-kegel 3s ease-in-out infinite alternate; }
+#zeitfunk-overlay::after, #funkbuch-overlay::after { content: ''; position: absolute; bottom: 14px; left: 50%; width: 100px; height: 15px; margin-left: -50px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(ellipse, #e6fcff 0 12%, #26d8ff 36%, #073040 70%); box-shadow: 0 0 22px #16c8ff, 0 -6px 34px rgba(0,220,255,0.6); }
+#zeitfunk-overlay .ck-fenster, #funkbuch-overlay .ck-fenster {
+    position: relative; z-index: 1; overflow: hidden; max-height: calc(92vh - 56px); margin-bottom: 36px; border-radius: 3px; border: 1px solid rgba(110,230,255,0.3);
+    background:
+        linear-gradient(#8ff0ff, #8ff0ff) left top / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) left top / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) right top / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) right top / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) left bottom / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) left bottom / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) right bottom / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) right bottom / 2px 26px,
+        linear-gradient(rgba(0,120,160,0.2), rgba(0,70,100,0.3));
+    background-repeat: no-repeat;
+    box-shadow: 0 0 26px rgba(0,220,255,0.35), inset 0 0 40px rgba(0,220,255,0.2);
+    animation: holo-auf 0.45s ease-out, holo-flackern 5s steps(1) 0.45s infinite;
+}
+/* Bildzeilen und ein durchlaufender Lichtstreifen */
+#zeitfunk-overlay .ck-fenster::before, #funkbuch-overlay .ck-fenster::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(130,235,255,0.1) 0 1px, transparent 1px 4px); animation: holo-zeilen 0.5s linear infinite; }
+#zeitfunk-overlay .ck-fenster::after, #funkbuch-overlay .ck-fenster::after { content: ''; position: absolute; left: 0; right: 0; top: -60px; height: 54px; z-index: 3; pointer-events: none;
+    background: linear-gradient(transparent, rgba(160,245,255,0.16), transparent); animation: holo-lauf 4.5s linear infinite; }
+#zeitfunk-overlay h3, #funkbuch-overlay h3 { text-align: center; letter-spacing: 3px; color: #c4f7ff;
+    text-shadow: 0 0 10px #19d3ff, 1.5px 0 0 rgba(255,50,130,0.5), -1.5px 0 0 rgba(50,255,215,0.55); }
+#zeitfunk-inhalt, #funkbuch-inhalt { color: #d2f7ff; text-shadow: 0 0 6px rgba(60,210,255,0.6); }
+#zeitfunk-overlay .btn-back, #funkbuch-overlay .btn-back { border: 1px solid rgba(130,235,255,0.55); border-radius: 2px; background: rgba(0,200,255,0.1); color: #c4f7ff; text-shadow: 0 0 6px #19d3ff; box-shadow: inset 0 0 12px rgba(0,210,255,0.2); }
+#zeitfunk-overlay .zf-bild { background: rgba(0,40,60,0.35); border-color: rgba(130,235,255,0.45); box-shadow: inset 0 0 18px rgba(0,210,255,0.25); }
+@keyframes holo-auf { from { opacity: 0; transform: scaleY(0.04); filter: brightness(3); } to { opacity: 1; transform: scaleY(1); filter: brightness(1); } }
+@keyframes holo-flackern { 0%, 100% { opacity: 1; } 47% { opacity: 0.84; } 49% { opacity: 1; } 81% { opacity: 0.93; } 82% { opacity: 1; } }
+@keyframes holo-zeilen { to { background-position: 0 4px; } }
+@keyframes holo-lauf { from { top: -60px; } to { top: 100%; } }
+@keyframes holo-kegel { from { opacity: 0.65; } to { opacity: 1; } }
