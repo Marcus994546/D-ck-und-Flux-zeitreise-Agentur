@@ -875,9 +875,8 @@ window.startGlobalNotification = function() {
         const rbStatus = document.getElementById('reboot-status');
         const rbHeader = document.getElementById('reboot-header');
 
-        const statusEl = document.getElementById('status-val');
-        const currentStatus = statusEl ? statusEl.innerText : "STABIL";
-        if (currentStatus === "WARNUNG" || currentStatus === "INSTABIL") {
+        if (currentSystemStatus === "WARNUNG" || currentSystemStatus === "INSTABIL") {
+            currentSystemStatus = "STABIL"; // nur einmal gutschreiben
             if (typeof updateXP === 'function') updateXP(50);
         }
 
