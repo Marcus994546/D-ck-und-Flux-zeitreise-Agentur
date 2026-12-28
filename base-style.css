@@ -77,7 +77,7 @@
     #interior-screen { display: none; flex-direction: column; flex-grow: 1; background: #000; padding: 20px; padding-bottom: 50px; overflow-y: auto; }
     
     /* Visuelle Raum-Box */
-    .room-box { position: relative; width: 100%; height: 250px; background: #050505; border: 2px solid var(--neon-color); margin-bottom: 20px; overflow: hidden; }
+    .room-box { position: relative; width: 100%; box-sizing: border-box; height: 250px; background: #050505; border: 2px solid var(--neon-color); margin-bottom: 20px; overflow: hidden; }
     .r-ceiling { position: absolute; top: 0; left: 0; width: 100%; height: 30px; background: #1a1a1a; clip-path: polygon(0 0, 100% 0, calc(100% - 40px) 100%, 40px 100%); z-index: 2; }
     .r-floor { position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; background: #111; clip-path: polygon(40px 0, calc(100% - 40px) 0, 100% 100%, 0 100%); overflow: hidden; z-index: 2; }
     .r-floor-grid { position: absolute; top: 0; left: -50%; width: 200%; height: 300%; transform-origin: top; transform: perspective(400px) rotateX(60deg); background-image: linear-gradient(rgba(136, 68, 255, 0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(136, 68, 255, 0.2) 1px, transparent 1px); background-size: 20px 20px; }
@@ -1277,12 +1277,14 @@
 }
 
 .base-view { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: auto; }
-#view-aktive-basis #bunker-view { padding: 0 20px 20px; box-sizing: border-box; }
+/* Die Aktive Basis darf sich nur hoch und runter schieben lassen, nie seitwärts. */
+#view-aktive-basis { overflow-x: hidden; }
+#view-aktive-basis #bunker-view { padding: 0 4px 20px; box-sizing: border-box; margin: 0 auto; }
 
-#bunker-view { display: flex; width: 100%; max-width: 440px; gap: 0; position: relative; }
+#bunker-view { display: flex; width: 100%; max-width: 420px; gap: 0; position: relative; }
 
 #bunker-shaft {
-    position: relative; width: 70px; flex-shrink: 0;
+    position: relative; width: 60px; flex-shrink: 0;
     background: linear-gradient(90deg, #050505, #111 50%, #050505);
     border-right: 2px solid rgba(0,170,255,0.4);
     box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
@@ -1354,16 +1356,17 @@
 
 /* Breiter als vorher: neben der Raum-Vorschau ist jetzt Platz für eine Info-Seitenleiste,
    damit der Beschreibungstext nicht mehr die Möbel im Raum selbst verdeckt. */
-#bunker-floors { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; }
+/* Füllt den Rest der Breite: Die Vorschau bleibt gleich groß, nur die Textspalte passt sich an. */
+#bunker-floors { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .bunker-floor {
     height: 128px; box-sizing: border-box; border-bottom: 2px solid rgba(0,170,255,0.25);
-    cursor: pointer; transition: filter 0.2s; padding: 3px 6px;
+    cursor: pointer; transition: filter 0.2s; padding: 3px 4px;
 }
 .bunker-floor:hover { filter: brightness(1.3); }
 .bunker-floor:last-child { border-bottom: none; }
 
-.bunker-floor-inner { display: flex; gap: 8px; height: 100%; align-items: stretch; }
+.bunker-floor-inner { display: flex; gap: 6px; height: 100%; align-items: stretch; }
 
 .bunker-room-preview-wrap {
     position: relative; width: 160px; flex-shrink: 0; height: 100%; overflow: hidden;
@@ -1373,12 +1376,12 @@
 /* Info-Seitenleiste rechts neben dem Raum - normaler Textblock, verdeckt nichts mehr im Raum. */
 .bunker-floor-sidebar {
     flex-grow: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
-    padding: 4px 2px;
+    padding: 1px 0; overflow-wrap: break-word;
 }
 .bunker-floor-label {
-    font-size: 0.72em; color: #fff; letter-spacing: 0.3px; margin-bottom: 4px;
+    font-size: 0.72em; color: #fff; letter-spacing: 0.3px; margin-bottom: 2px; line-height: 1.2;
 }
-.bunker-floor-buttons { display: flex; gap: 6px; margin-top: 5px; }
+.bunker-floor-buttons { display: flex; gap: 6px; margin-top: 4px; }
 .bunker-floor-btn {
     font-size: 0.6em; padding: 3px 8px; background: rgba(0,255,255,0.1); color: #0ff;
     border: 1px solid rgba(0,255,255,0.5); border-radius: 3px; cursor: pointer; font-family: inherit;
@@ -1504,7 +1507,15 @@
 
 .bunker-floor-info {
     font-size: 0.55em; color: #0f8; opacity: 0.85; margin-top: 2px; font-weight: normal;
-    white-space: normal; line-height: 1.3;
+    white-space: normal; line-height: 1.2;
+}
+/* Schmale Handys: Der Raum-Ausschnitt wird an den Seitenwänden etwas knapper, der Text etwas kleiner. */
+@media (max-width: 385px) {
+    #bunker-shaft { width: 56px; }
+    .bunker-room-preview-wrap { width: 142px; }
+    .bunker-floor-inner { gap: 5px; }
+    .bunker-floor-label { font-size: 0.66em; }
+    .bunker-floor-info { font-size: 0.51em; }
 }
 /* Passive Räume (laufen automatisch, kein Agent nötig) - hellblau statt grün, damit auf
    einen Blick klar ist, ob ein Raum einen Agenten braucht oder nicht. */
