@@ -1733,14 +1733,17 @@ document.addEventListener('click', () => {
 
         let mode = 1; 
         let xpPlus = 1, xpMinus = 2, portalXP = 3;
-        let startSpeed = 2.0;
+        // Jedes Portal macht um PORTAL_PLUS schneller. FLUX 3000 startet so schnell, wie FLUX 1200 nach dem
+        // dritten Portal ist, FLUX 4400 so schnell wie FLUX 3000 nach dem dritten Portal.
+        const PORTAL_PLUS = 0.8;
+        let startSpeed = 2.5;
 
         if (modell.includes('3000')) {
             mode = 2; xpPlus = 10; xpMinus = 15; portalXP = 20;
-            startSpeed = 3.0;
+            startSpeed = 2.5 + 3 * PORTAL_PLUS; // 4.9
         } else if (modell.includes('4400')) {
             mode = 3; xpPlus = 20; xpMinus = 30; portalXP = 30;
-            startSpeed = 4.0;
+            startSpeed = 2.5 + 6 * PORTAL_PLUS; // 7.3
         }
 
         document.getElementById('content-body').innerHTML = `
@@ -2034,7 +2037,7 @@ document.addEventListener('click', () => {
                             themeHue = Math.random() * 360;
                             document.getElementById('mg-date-display').innerText = "Vektor: " + obj.date;
                             
-                            targetSpeed += 0.8; 
+                            targetSpeed += PORTAL_PLUS; 
                             
                             gibXP(portalXP);
                             const statusEl = document.getElementById('mg-status');
