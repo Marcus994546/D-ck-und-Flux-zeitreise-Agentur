@@ -1789,3 +1789,20 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-fenster h3 { color: #c9a96a; text-shadow: 0 0 8px #c9a96a; }
 .p7-zeile { margin-bottom: 10px; line-height: 1.5; animation: ck-auf 1.2s ease-out; }
 #platz7-schnur { display: block; box-sizing: border-box; width: 100%; margin-bottom: 8px; }
+
+.p7-fenster { overflow-y: auto; }
+.p7-fenster h3, .p7-fenster #platz7-schnur, .p7-fenster .ck-zu-knopf, #platz7-raetsel { flex-shrink: 0; }
+#platz7-inhalt { min-height: 80px; max-height: 30vh; }
+.p7-tafel { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-bottom: 12px; }
+.p7-wort { display: flex; gap: 3px; }
+.p7-steck { width: 22px; height: 28px; padding: 0; border: 1px solid #6a5430; border-radius: 3px; background: #100c06; color: #f0d9a0; font-family: monospace; font-size: 16px; cursor: pointer; }
+.p7-steck.an { border-color: #ffb030; box-shadow: 0 0 8px #ffb030; }
+.p7-abc { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-bottom: 12px; }
+.p7-abc button { height: 36px; padding: 0; border: 1px solid #6a5430; border-radius: 3px; background: #171107; color: #f0d9a0; font-family: monospace; font-size: 16px; cursor: pointer; }
+.p7-frage { display: block; width: 28px; height: 28px; margin: 4px auto 10px; padding: 0; border: 2px solid #8a6a3a; border-radius: 50%; background: #3a2708; cursor: pointer; }
+.p7-frage.an { background: #ffc84a; box-shadow: 0 0 22px #ffb030; }
+.p7-band { min-height: 22px; margin-bottom: 10px; text-align: center; font-family: monospace; font-size: 20px; letter-spacing: 4px; color: #f0d9a0; white-space: nowrap; overflow: hidden; }
+.p7-morsetaste { display: block; width: 96px; height: 96px; margin: 0 auto 14px; border: 4px solid #8a6a3a; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e8c67a, #8a6330 55%, #3d2a10); box-shadow: 0 8px 0 #2a1c0a; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.p7-morsetaste:active { transform: translateY(5px); box-shadow: 0 3px 0 #2a1c0a; }
+.p7-fertig .p7-lampe { animation: none; opacity: 1; background: #ffd97a; box-shadow: 0 0 16px 4px #ffb030; }
+.p7-schild { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

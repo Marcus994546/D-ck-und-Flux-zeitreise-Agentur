@@ -159,19 +159,171 @@ window.closeTerminal = function() { document.getElementById('terminal-overlay').
 
 // --- Der Klappenschrank ---
 let p7Zeilen = [];
-function p7ZeigeAnruf(langsam) {
+function p7Schreibe(zeilen, langsam, danach) {
     const box = document.getElementById('platz7-inhalt');
-    box.textContent = '';
-    p7Zeilen.forEach(clearTimeout);
-    p7Zeilen = P7_ANRUF.map((zeile, i) => {
+    zeilen.forEach((zeile, i) => {
         const zeige = () => {
-            box.appendChild(zfEl('div', 'p7-zeile', zeile.replace('{NAME}', currentAgentName)));
+            box.appendChild(zfEl('div', 'p7-zeile', zeile.replace(/\{NAME\}/g, currentAgentName)));
             box.scrollTop = box.scrollHeight;
             if (langsam) playBeepBase(520, 0.03);
         };
-        if (!langsam) { zeige(); return 0; }
-        return setTimeout(zeige, 600 + i * 2400);
+        if (langsam) p7Zeilen.push(setTimeout(zeige, 600 + i * 2400));
+        else zeige();
     });
+    if (danach) p7Zeilen.push(setTimeout(danach, langsam ? 600 + zeilen.length * 2400 : 0));
+}
+
+// --- Das letzte Rätsel: Buchsenfeld, Morsetaste, Anruf ---
+const P7_WOERTER = [7, 6, 7, 7, 3];
+const P7_SATZ = 'FBYNATRWRZNAQMHUBREGOYRVORAJVE'; // ROT13, damit man sich beim Lesen nichts verrät
+const P7_MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..', 0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.' };
+const P7_STRICH_AB_MS = 300;
+const P7_ENDE = [
+    '…jemand nimmt ab.',
+    '„Hallo? Wer spricht da?“',
+    'Du kennst die Stimme nicht.',
+    'Du hörst dich sagen: „Leitung steht.“',
+    '„Nicht auflegen. Ich habe nur diese eine Minute.“',
+    'Und du weißt jedes Wort, das noch kommt.',
+    '{NAME} spricht. {NAME} hört zu.',
+    'Solange jemand zuhört, bleiben wir.'
+];
+let p7Platz = -1, p7Band = '', p7Seit = 0, p7Summer = null, p7Sichern = 0, p7Blinker = [];
+
+const p7Rot = t => t.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 52) % 26 + 65));
+function p7Ziel() { // der eigene Name in Morsezeichen, ohne Pausen
+    const name = currentAgentName.toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS');
+    return name.split('').map(c => P7_MORSE[c] || '').join('') || P7_MORSE.W + P7_MORSE.I + P7_MORSE.R;
+}
+function p7Merken() {
+    clearTimeout(p7Sichern);
+    p7Sichern = setTimeout(() => { p7Sichern = 0; saveGameState(); }, 3000);
+}
+
+function p7Raetsel() {
+    const box = document.getElementById('platz7-raetsel'), s = p7Stand();
+    box.textContent = '';
+    if (!s.anruf || s.ende) return;
+    if (s.offen) { p7Morsepult(box); return; }
+
+    const feld = (s.feld || '').padEnd(30, ' ');
+    const tafel = zfEl('div', 'p7-tafel');
+    let nr = 0;
+    P7_WOERTER.forEach(laenge => {
+        const wort = zfEl('div', 'p7-wort');
+        for (let i = 0; i < laenge; i++, nr++) {
+            const k = nr;
+            wort.appendChild(zfKnopf(feld[k].trim(), 'p7-steck' + (k === p7Platz ? ' an' : ''), () => { p7Platz = k === p7Platz ? -1 : k; p7Raetsel(); }));
+        }
+        tafel.appendChild(wort);
+    });
+    box.appendChild(tafel);
+    if (p7Platz < 0) return;
+    const tasten = zfEl('div', 'p7-abc');
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ⌫'.split('').forEach(c => tasten.appendChild(zfKnopf(c, '', () => p7Stecke(c))));
+    box.appendChild(tasten);
+    tasten.scrollIntoView({ block: 'nearest' });
+}
+function p7Stecke(c) {
+    const s = p7Stand(), feld = (s.feld || '').padEnd(30, ' ').split('');
+    if (s.offen || p7Platz < 0) return;
+    if (c === '⌫') {
+        if (feld[p7Platz] === ' ' && p7Platz > 0) p7Platz--;
+        feld[p7Platz] = ' ';
+        playBeepBase(500, 0.04);
+    } else {
+        feld[p7Platz] = c;
+        if (p7Platz < 29) p7Platz++;
+        playBeepBase(900, 0.04);
+    }
+    s.feld = feld.join('');
+    if (s.feld === p7Rot(P7_SATZ)) { p7Oeffnen(); return; }
+    p7Merken();
+    p7Raetsel();
+}
+function p7Oeffnen() {
+    const s = p7Stand();
+    s.offen = true;
+    p7Platz = -1; p7Band = '';
+    saveGameState();
+    [140, 180, 240].forEach((f, i) => setTimeout(() => playBeepBase(f, 0.15), i * 220));
+    if (window.vibriere) window.vibriere([60, 80, 60, 80, 200]);
+    if (typeof window.logEreignis === 'function') window.logEreignis('An Platz 7 brennt wieder ein Lämpchen.');
+    p7SchrankNeu();
+    p7Raetsel();
+    p7Zeilen.push(setTimeout(p7Frage, 1200));
+}
+
+function p7FrageStopp() {
+    p7Blinker.forEach(clearTimeout);
+    p7Blinker = [];
+    p7Summton(false);
+}
+function p7Summton(an) {
+    if (p7Summer) { p7Summer.ton.stop(); p7Summer.laut.disconnect(); p7Summer = null; }
+    if (!an || window.klickTonAktiv === false) return;
+    try {
+        const ctx = window.holeKlang(), ton = ctx.createOscillator(), laut = ctx.createGain();
+        ton.frequency.value = 700; laut.gain.value = 0.05;
+        ton.connect(laut); laut.connect(ctx.destination);
+        ton.start();
+        p7Summer = { ton, laut };
+    } catch (e) { /* ohne Ton geht es auch */ }
+}
+function p7Frage() { // das Lämpchen stellt seine Frage
+    const lampe = document.querySelector('#platz7-raetsel .p7-frage');
+    if (!lampe) return;
+    p7FrageStopp();
+    let t = 300;
+    'WER'.split('').forEach(buchstabe => {
+        P7_MORSE[buchstabe].split('').forEach(zeichen => {
+            const dauer = zeichen === '-' ? P7_LANG_MS : P7_KURZ_MS;
+            p7Blinker.push(setTimeout(() => { lampe.classList.add('an'); p7Summton(true); }, t));
+            p7Blinker.push(setTimeout(() => { lampe.classList.remove('an'); p7Summton(false); }, t + dauer));
+            t += dauer + P7_PAUSE_MS;
+        });
+        t += 800;
+    });
+}
+function p7Morsepult(box) {
+    const lampe = zfKnopf('', 'p7-frage', p7Frage);
+    const band = zfEl('div', 'p7-band', p7Band.slice(-24));
+    const taste = zfKnopf('', 'p7-morsetaste', null);
+    taste.oncontextmenu = ev => ev.preventDefault();
+    taste.onpointerdown = ev => {
+        ev.preventDefault();
+        p7FrageStopp();
+        lampe.classList.remove('an');
+        try { taste.setPointerCapture(ev.pointerId); } catch (e) { /* ältere Geräte */ }
+        p7Seit = performance.now();
+        p7Summton(true);
+    };
+    taste.onpointerup = () => {
+        if (!p7Seit) return;
+        const dauer = performance.now() - p7Seit;
+        p7Seit = 0;
+        p7Summton(false);
+        p7Band = (p7Band + (dauer < P7_STRICH_AB_MS ? '.' : '-')).slice(-200);
+        band.textContent = p7Band.slice(-24);
+        if (p7Band.endsWith(p7Ziel())) p7Anrufen();
+    };
+    taste.onpointercancel = () => { p7Seit = 0; p7Summton(false); };
+    box.append(lampe, band, taste);
+}
+function p7Anrufen() {
+    const s = p7Stand();
+    if (s.ende) return;
+    s.ende = true;
+    p7Band = '';
+    ensureAgentsInitialized();
+    gameState.pendingRewards.platz7Ende = 1; // Betrag legt die Server-Funktion fest, einmal je Konto
+    saveGameState();
+    if (window.vibriere) window.vibriere([200, 150, 200]);
+    if (typeof window.logEreignis === 'function') window.logEreignis('Du hast den Anruf an Platz 7 selbst geführt.');
+    p7SchrankNeu();
+    p7Raetsel();
+    document.getElementById('platz7-inhalt').textContent = '';
+    p7Schreibe(P7_ENDE, true, () => showInfoToast('Eine Belohnung liegt im Sammel-System.'));
 }
 function p7Einstecken() {
     const s = p7Stand();
@@ -181,8 +333,7 @@ function p7Einstecken() {
         gameState.pendingRewards.platz7 = 1; // Betrag legt die Server-Funktion fest, einmal je Konto
         saveGameState();
         if (typeof window.logEreignis === 'function') window.logEreignis('Anruf an Platz 7 angenommen. Die Belohnung liegt im Sammel-System.');
-        p7ZeigeAnruf(true);
-        p7Zeilen.push(setTimeout(() => showInfoToast('Eine Belohnung liegt im Sammel-System.'), 600 + P7_ANRUF.length * 2400));
+        p7Schreibe(P7_ANRUF, true, () => { showInfoToast('Eine Belohnung liegt im Sammel-System.'); p7Raetsel(); });
     }
     document.getElementById('platz7-schnur').style.display = 'none';
 }
@@ -191,12 +342,19 @@ window.openPlatz7 = function() {
     const s = p7Stand();
     document.getElementById('platz7-schnur').style.display = s.anruf ? 'none' : 'block';
     document.getElementById('platz7-inhalt').textContent = '';
-    if (s.anruf) p7ZeigeAnruf(false);
+    p7Platz = -1;
+    if (s.anruf) p7Schreibe(s.ende ? P7_ENDE : P7_ANRUF, false);
+    p7Raetsel();
     document.getElementById('platz7-overlay').style.display = 'flex';
+    if (!s.ende) document.getElementById('platz7-inhalt').scrollTop = 0;
+    if (s.offen && !s.ende) p7Zeilen.push(setTimeout(p7Frage, 600));
 };
 window.closePlatz7 = function() {
     p7Zeilen.forEach(clearTimeout);
     p7Zeilen = [];
+    p7FrageStopp();
+    p7Seit = 0;
+    if (p7Sichern) { clearTimeout(p7Sichern); p7Sichern = 0; saveGameState(); }
     document.getElementById('platz7-overlay').style.display = 'none';
 };
 document.getElementById('platz7-schnur').onclick = p7Einstecken;
@@ -210,8 +368,16 @@ function p7Schrank() {
         item.classList.add('zf-klickbar');
         item.onclick = (ev) => { ev.stopPropagation(); playBeepBase(1200, 0.05); window.openPlatz7(); };
     }
-    if (p7Stand().anruf) item.classList.add('p7-still');
+    const s = p7Stand();
+    if (s.ende) {
+        item.classList.add('p7-fertig');
+        item.querySelector('.p7-schild').textContent = currentAgentName.toUpperCase();
+    } else if (s.anruf && !s.offen) item.classList.add('p7-still');
     room.appendChild(item);
+}
+function p7SchrankNeu() {
+    const alt = document.querySelector('#room-area .item-klappenschrank');
+    if (alt) { alt.remove(); p7Schrank(); }
 }
 
 // --- Server und Lampe bekommen ihre neue Aufgabe ---

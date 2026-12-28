@@ -607,6 +607,8 @@ const SAMMEL_MAX_CREDITS_PRO_FUNKSIGNAL = 150; // zeitfunk.js
 const SAMMEL_FINALE = { credits: 5000, materiezellen: 10, chronoszellen: 5 };
 // Einmal je Konto für den Anruf an Platz 7 (P7_LOHN in base-app.js)
 const SAMMEL_PLATZ7 = { credits: 7500, materiezellen: 15, chronoszellen: 5 };
+// Einmal je Konto für das Ende des Rätsels (P7_ENDLOHN in base-app.js)
+const SAMMEL_PLATZ7_ENDE = { credits: 15000, materiezellen: 30, chronoszellen: 10 };
 
 exports.sammelBelohnungEinsammeln = onCall(async (request) => {
   const auth = request.auth;
@@ -636,7 +638,11 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const platz7Offen = beansprucht.platz7 === 1 && !baseData.platz7Ausgezahlt
       && (((baseData.zeitfunk || {}).platz7 || {}).schloss || 0) >= 7;
     const platz7 = platz7Offen ? SAMMEL_PLATZ7 : { credits: 0, materiezellen: 0, chronoszellen: 0 };
-    if (!finaleOffen && !platz7Offen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
+    const p7Stand = (baseData.zeitfunk || {}).platz7 || {};
+    const endeOffen = beansprucht.platz7Ende === 1 && !baseData.platz7EndeAusgezahlt
+      && (p7Stand.schloss || 0) >= 7 && p7Stand.ende === true;
+    const ende = endeOffen ? SAMMEL_PLATZ7_ENDE : { credits: 0, materiezellen: 0, chronoszellen: 0 };
+    if (!finaleOffen && !platz7Offen && !endeOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
       return { credits: 0, materiezellen: 0, chronoszellen: 0, gekappt: false };
     }
 
@@ -666,10 +672,10 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const funkCredits = Math.min(funk.credits || 0, maxSignale * SAMMEL_MAX_CREDITS_PRO_FUNKSIGNAL);
     const funkMaterie = Math.min(funk.materiezellen || 0, maxSignale);
 
-    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + funkCredits + finale.credits + platz7.credits;
-    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + funkMaterie + finale.materiezellen + platz7.materiezellen;
-    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos + codeChronos + finale.chronoszellen + platz7.chronoszellen;
-    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + (funk[k] || 0) + finale[k] + platz7[k];
+    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + funkCredits + finale.credits + platz7.credits + ende.credits;
+    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + funkMaterie + finale.materiezellen + platz7.materiezellen + ende.materiezellen;
+    const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos + codeChronos + finale.chronoszellen + platz7.chronoszellen + ende.chronoszellen;
+    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + (funk[k] || 0) + finale[k] + platz7[k] + ende[k];
     const gekappt = gutgeschriebenCredits < verlangt('credits')
       || gutgeschriebenMaterie < verlangt('materiezellen')
       || gutgeschriebenChronos < verlangt('chronoszellen');
@@ -683,9 +689,10 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     tx.set(baseRef, {
       pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 },
         code: { credits: 0, materiezellen: 0, chronoszellen: 0 },
-        funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0 },
+        funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0 },
       ...(finaleOffen ? { finaleAusgezahlt: true } : {}),
       ...(platz7Offen ? { platz7Ausgezahlt: true } : {}),
+      ...(endeOffen ? { platz7EndeAusgezahlt: true } : {}),
       letzteSammlung: jetzt
     }, { merge: true });
 
