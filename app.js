@@ -759,10 +759,12 @@ window.startGlobalNotification = function() {
 
         try {
             const agentRef = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
-            const docSnap = await window.getDoc(agentRef);
+            // Nur vom Server: ein unvollständig gelesenes Profil würde als Nullstand gespeichert.
+            const docSnap = await (window.getDocFromServer || window.getDoc)(agentRef);
             
             if (docSnap.exists()) {
                 const data = docSnap.data();
+                if (['credits', 'lvl', 'xp', 'registered'].every(feld => data[feld] === undefined)) throw new Error('Profil unvollständig gelesen');
                 window.playerXP = data.xp || 0;
                 window.playerLevel = data.lvl || 1;
                 window.hs1200 = data.hs1200 || 0;

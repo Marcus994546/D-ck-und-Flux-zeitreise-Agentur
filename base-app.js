@@ -1312,6 +1312,11 @@
             .then(() => Promise.race([new Promise(fertig => requestAnimationFrame(() => requestAnimationFrame(fertig))), pause(300)]));
     }
 
+    // Jedes echte Profil hat mindestens eines dieser Felder.
+    function profilVollstaendig(snap) {
+        return !!snap && snap.exists() && ['credits', 'lvl', 'xp', 'registered'].some(feld => snap.data()[feld] !== undefined);
+    }
+
     async function loadGameState() {
         basisGeladen = false;
         // Die Basis kommt ausschließlich vom Server. Die frühere Kopie auf dem Gerät hat neuen Agenten
@@ -1327,11 +1332,15 @@
         for (;;) {
             try {
                 if (!window.db || !window.getDoc) throw new Error('Datenbank noch nicht bereit');
+                // Ausschließlich vom Server: aus dem Zwischenspeicher der Datenbank kann ein Profil
+                // unvollständig kommen (nur das Online-Signal), dann stünden überall Nullen.
+                const lies = window.getDocFromServer || window.getDoc;
                 [snap1, snap2, baseSnap] = await Promise.all([
-                    window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName))),
-                    window.getDoc(window.doc(window.db, "SLAs Agent", window.agentSlug(currentAgentName))),
-                    window.getDoc(window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName)))
+                    lies(window.doc(window.db, "agenten", window.agentSlug(currentAgentName))),
+                    lies(window.doc(window.db, "SLAs Agent", window.agentSlug(currentAgentName))),
+                    lies(window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName)))
                 ]);
+                if (!profilVollstaendig(snap1)) throw new Error('Profil unvollständig gelesen');
                 break;
             } catch (e) {
                 console.error("Cloud-Ladefehler:", e);
@@ -1410,11 +1419,7 @@
                     console.error('Fehler beim Nachhol-Tick:', e);
                 }
 
-                // Fusionierten Stand sofort zurück in die kanonische Quelle ("agenten") schreiben.
-                window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
-                    credits: fusedCredits, materiezellen: fusedMz, chronoszellen: fusedChronos
-                }, { merge: true }).catch(e => console.error("Fusions-Speicherfehler:", e));
-                
+                // Beim Laden wird bewusst nichts an Währungen zurückgeschrieben.
                 updateUI(); renderGrid();
                 // Inventar erst NACH abgeschlossener Credits-Fusion nachladen (nicht mehr per
                 // festem 1s-Timer, der bei langsameren Verbindungen zu früh feuern konnte).
@@ -2871,6 +2876,7 @@
     let inventory = new Proxy(_invCache, {
         set: function(target, prop, val) {
             target[prop] = val;
+            if (!basisGeladen) return true; // Einrichten der Liste vor dem Laden speichert nichts
             setTimeout(() => {
                 // WICHTIG: gameState.credits wird hier NICHT mehr aus dem angezeigten DOM-Text
                 // neu abgeleitet. Das lief der asynchronen Credits-Fusion beim Laden den Rang ab
