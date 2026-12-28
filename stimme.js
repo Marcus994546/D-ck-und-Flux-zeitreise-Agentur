@@ -1,16 +1,30 @@
 // === DIE EIGENE STIMME AN PLATZ 7 ===
-// Unter dem Terminal der Server steht, solange es keine Aufnahme gibt, ein getarnter Hinweis
-// ("Leitung nicht abgeglichen"). Wer ihm folgt, spricht einzelne Wörter ein; am Klappenschrank
-// setzt das Spiel daraus einen Satz zusammen. Die Aufnahmen bleiben NUR auf diesem Gerät
-// (IndexedDB) und werden nie übertragen. Läuft nach platz7.js.
+// Unter dem Terminal der Server steht, solange nicht alles aufgenommen ist, ein getarnter Hinweis
+// ("Leitung nicht abgeglichen"). Wer ihm folgt, spricht jedes Wort des Anrufs einmal ein, bunt
+// durcheinander; am Klappenschrank setzt das Spiel daraus die ganze Übertragung zusammen. Die
+// Aufnahmen bleiben NUR auf diesem Gerät (IndexedDB) und werden nie übertragen. Läuft nach platz7.js.
 
-const STIMME_WOERTER = ['Kupfer', 'nie', 'Freitag', 'meine', 'Leuchtturm', 'erkennt', 'Südwind', 'du', 'Lampe', 'Stimme', 'sieben', 'eigene', 'Protokoll', 'nicht', 'man', 'Leitung', 'erkennst', 'die'];
-const STIMME_SATZ = [['du', 'erkennst', 'meine', 'stimme', 'nicht'], ['die', 'eigene', 'erkennt', 'man', 'nie']];
+// Jedes Wort aus P7_ANRUF genau einmal, in fester, verwürfelter Reihenfolge.
+const STIMME_WOERTER = [
+    'dass', 'Anrufen', 'jemanden', 'allem', 'mit', 'erkennt', 'Lämpchen', 'liegt',
+    'wieder', 'du', 'steht', 'meine', 'erkennst', 'brauche', 'eigene', 'früh',
+    'jemand', 'so', 'wie', 'eine', 'Minute', 'hat', 'auf', 'was',
+    'beantwortest', 'dir', 'darf', 'gut', 'man', 'ohne', 'Frage', 'heb',
+    '{NAME}', 'die', 'bist', 'nicht', 'noch', 'danke', 'habe', 'wenn',
+    'wann', 'genau', 'sieben', 'andere', 'ein', 'brennt', 'auflegen', 'stellen',
+    'nur', 'Stimme', 'diese', 'hier', 'ich', 'zu', 'nie', 'hast',
+    'dran', 'sie', 'hinter', 'gesagt', 'sonst', 'geöffnet', 'Schlösser', 'findest',
+    'Leitung'
+];
 const STIMME_MIN_PEGEL = 0.03;
 
 let stimmeClips = null;                     // { wort: Blob }, sobald aufgenommen
-let stimmeStrom = null, stimmeRec = null, stimmeSitzung = 0, stimmeNr = 0, stimmeNeu = {};
+let stimmeStrom = null, stimmeRec = null, stimmeSitzung = 0, stimmeNr = 0;
 let stimmeSpur = null;                      // läuft gerade die Wiedergabe?
+const stimmeFehlt = () => STIMME_WOERTER.findIndex(w => !(stimmeClips && stimmeClips[w.toLowerCase()]));
+const stimmeAnzahl = () => STIMME_WOERTER.filter(w => stimmeClips && stimmeClips[w.toLowerCase()]).length;
+const stimmeKomplett = () => stimmeFehlt() < 0;
+const stimmeTokens = zeile => zeile.match(/(\{NAME\}|[A-Za-zÄÖÜäöüß]+)[^A-Za-zÄÖÜäöüß{]*/g) || [];
 
 function stimmeDb(modus, aktion) {
     return new Promise((ok, fehler) => {
@@ -26,8 +40,17 @@ function stimmeDb(modus, aktion) {
     });
 }
 const stimmeSchluessel = () => window.agentSlug(currentAgentName);
-function stimmeLaden() {
-    return stimmeDb('readonly', s => s.get(stimmeSchluessel())).then(c => { stimmeClips = c || null; }).catch(() => { stimmeClips = null; });
+// Jedes Wort liegt einzeln unter "agent|wort", so kostet jedes Speichern gleich wenig.
+const stimmeBereich = () => IDBKeyRange.bound(stimmeSchluessel() + '|', stimmeSchluessel() + '|\uffff');
+async function stimmeLaden() {
+    try {
+        const alt = await stimmeDb('readonly', s => s.get(stimmeSchluessel())); // erste Fassung: alles in einem Eintrag
+        const einzeln = await stimmeDb('readonly', s => s.getAll(stimmeBereich()));
+        stimmeClips = Object.assign({}, alt, ...einzeln.map(e => ({ [e.wort]: e.blob })));
+    } catch (e) {
+        console.error('Stimme laden:', e);
+        stimmeClips = null;
+    }
 }
 const stimmeGeht = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && window.indexedDB);
 
@@ -71,7 +94,7 @@ function stimmeTerminal() { // beim Öffnen des Terminals
     stimmeAnsicht(false);
     const hinweis = document.getElementById('p7-wartung');
     hinweis.style.display = 'none';
-    stimmeLaden().then(() => { if (!stimmeClips && stimmeGeht()) hinweis.style.display = 'block'; });
+    stimmeLaden().then(() => { if (!stimmeKomplett() && stimmeGeht()) hinweis.style.display = 'block'; });
 }
 function stimmeZurueck() {
     stimmeTerminal();
@@ -87,9 +110,11 @@ function stimmeAnleitung(meldung) {
     stimmeAnsicht(true);
     const box = stimmeBox('LEITUNGSABGLEICH · FERNAMT NORD');
     const liste = zfEl('ol', 'p7-anleitung');
+    const offen = STIMME_WOERTER.length - stimmeAnzahl();
     ['Such dir einen ruhigen Ort.',
      'Halte den Knopf gedrückt, sprich das angezeigte Wort, dann lass los.',
-     'Sprich ruhig und deutlich. ' + STIMME_WOERTER.length + ' Wörter, etwa eine Minute.'].forEach(z => liste.appendChild(zfEl('li', '', z)));
+     'Sprich ruhig und immer gleich laut. Es sind ' + offen + ' Wörter, etwa ' + Math.max(1, Math.round(offen / 17)) + ' Min.',
+     'Du kannst jederzeit aufhören. Alles Aufgenommene bleibt.'].forEach(z => liste.appendChild(zfEl('li', '', z)));
     box.appendChild(liste);
     box.appendChild(zfEl('p', 'p7-klein', 'Das Mikrofon wird nur dafür benutzt. Die Aufnahmen bleiben auf diesem Gerät und können im Spiel wieder abgespielt werden.'));
     if (meldung) box.appendChild(zfEl('p', 'p7-meldung', meldung));
@@ -103,8 +128,10 @@ async function stimmeStarten() {
         const strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         if (sitzung !== stimmeSitzung) { strom.getTracks().forEach(t => t.stop()); return; }
         stimmeStrom = strom;
-        stimmeNr = 0;
-        stimmeNeu = {};
+        await stimmeLaden();
+        if (sitzung !== stimmeSitzung) return;
+        stimmeNr = stimmeFehlt();
+        if (stimmeNr < 0) return stimmeFertig();
         stimmeSchritt();
     } catch (e) {
         console.error('Mikrofon:', e);
@@ -112,8 +139,9 @@ async function stimmeStarten() {
     }
 }
 function stimmeSchritt(meldung) {
-    const box = stimmeBox('WORT ' + (stimmeNr + 1) + ' / ' + STIMME_WOERTER.length);
-    box.appendChild(zfEl('div', 'p7-wortgross', STIMME_WOERTER[stimmeNr]));
+    const box = stimmeBox('AUFGENOMMEN ' + stimmeAnzahl() + ' / ' + STIMME_WOERTER.length);
+    const wort = STIMME_WOERTER[stimmeNr];
+    box.appendChild(zfEl('div', 'p7-wortgross', wort === '{NAME}' ? currentAgentName : wort));
     const taste = zfKnopf('HALTEN UND SPRECHEN', 'p7-halten', null);
     let gedrueckt = 0;
     taste.oncontextmenu = ev => ev.preventDefault();
@@ -133,10 +161,19 @@ function stimmeSchritt(meldung) {
             stimmeRec = null;
             if (zuKurz) return stimmeSchritt('Länger gedrückt halten.');
             if (!gehoert) return stimmeSchritt('Nichts gehört. Noch einmal, etwas lauter.');
-            stimmeNeu[STIMME_WOERTER[stimmeNr].toLowerCase()] = blob;
-            stimmeNr++;
-            if (stimmeNr < STIMME_WOERTER.length) stimmeSchritt();
-            else stimmeFertig();
+            const schluessel = wort.toLowerCase();
+            try {
+                await stimmeDb('readwrite', s => s.put({ wort: schluessel, blob }, stimmeSchluessel() + '|' + schluessel)); // sofort, damit nichts verloren geht
+            } catch (e) {
+                console.error('Stimme speichern:', e);
+                if (sitzung === stimmeSitzung) stimmeSchritt('Speichern hat nicht geklappt. Noch einmal.');
+                return;
+            }
+            stimmeClips = Object.assign({}, stimmeClips, { [schluessel]: blob });
+            if (sitzung !== stimmeSitzung) return;
+            stimmeNr = stimmeFehlt();
+            if (stimmeNr < 0) stimmeFertig();
+            else stimmeSchritt();
         };
         rec.markiereKurz = () => { zuKurz = true; };
         rec.start();
@@ -148,26 +185,16 @@ function stimmeSchritt(meldung) {
         if (performance.now() - gedrueckt < 350) rec.markiereKurz();
         gedrueckt = 0;
         taste.classList.remove('an');
+        taste.classList.add('wartet'); // bis das nächste Wort erscheint
         setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 250); // Wortende nicht abschneiden
     };
     box.appendChild(taste);
     box.appendChild(zfEl('p', 'p7-meldung', meldung || ''));
     if (stimmeNr > 0) box.appendChild(zfKnopf('◂ WORT DAVOR', 'p7-breit p7-leise', () => { if (!stimmeRec) { stimmeNr--; stimmeSchritt(); } }));
-    box.appendChild(zfKnopf('ABBRECHEN', 'p7-breit p7-leise', stimmeZurueck));
+    box.appendChild(zfKnopf('SPÄTER WEITER', 'p7-breit p7-leise', stimmeZurueck));
 }
-async function stimmeFertig() {
+function stimmeFertig() {
     stimmeAus();
-    const clips = {};
-    STIMME_SATZ.flat().forEach(w => { clips[w] = stimmeNeu[w]; }); // nur die Wörter behalten, die gebraucht werden
-    stimmeNeu = {};
-    try {
-        await stimmeDb('readwrite', s => s.put(clips, stimmeSchluessel()));
-        stimmeClips = clips;
-    } catch (e) {
-        console.error('Stimme speichern:', e);
-        stimmeAnleitung('Speichern hat nicht geklappt. Versuch es noch einmal.');
-        return;
-    }
     stimmeBox('LEITUNG ABGEGLICHEN.');
     const sitzung = stimmeSitzung;
     setTimeout(() => { if (sitzung === stimmeSitzung) stimmeZurueck(); }, 2200);
@@ -179,23 +206,29 @@ function stimmeStumm() {
     if (!stimmeSpur) return;
     const spur = stimmeSpur;
     stimmeSpur = null;
+    spur.uhren.forEach(clearTimeout);
     spur.quellen.forEach(q => { try { q.stop(); } catch (e) { /* schon zu Ende */ } });
     spur.aus.disconnect();
     if (spur.knopf) spur.knopf.classList.remove('laeuft');
+    document.querySelectorAll('#platz7-inhalt .p7-zeile.spricht').forEach(z => z.classList.remove('spricht'));
 }
-async function stimmeAbspielen(knopf) {
-    if (stimmeSpur || !stimmeClips) return;
-    const ctx = window.holeKlang(), aus = ctx.createGain(), spur = stimmeSpur = { aus, quellen: [], knopf };
+async function stimmeAbspielen(knopf) { // noch einmal tippen hält an
+    if (stimmeSpur) { stimmeStumm(); return; }
+    if (!stimmeKomplett()) return;
+    const ctx = window.holeKlang(), aus = ctx.createGain(), spur = stimmeSpur = { aus, quellen: [], uhren: [], knopf };
     knopf.classList.add('laeuft');
     const woerter = {};
     try {
-        for (const w of STIMME_SATZ.flat()) if (!woerter[w]) woerter[w] = await stimmeEntpacken(stimmeClips[w]);
+        for (const w of STIMME_WOERTER) {
+            const puffer = await stimmeEntpacken(stimmeClips[w.toLowerCase()]);
+            woerter[w.toLowerCase()] = { puffer, schnitt: stimmeSchnitt(puffer) };
+            if (spur !== stimmeSpur) return; // inzwischen angehalten
+        }
     } catch (e) {
         console.error('Stimme abspielen:', e);
         stimmeStumm();
         return;
     }
-    if (spur !== stimmeSpur) return; // inzwischen geschlossen
 
     // Klang einer alten Leitung: nur die Mitten, leicht verzerrt, darunter Rauschen.
     const tief = ctx.createBiquadFilter(), hoch = ctx.createBiquadFilter(), verzerrt = ctx.createWaveShaper();
@@ -216,37 +249,44 @@ async function stimmeAbspielen(knopf) {
         return q;
     };
 
-    const beginn = ctx.currentTime + 0.1, tempo = 0.95;
+    const beginn = ctx.currentTime + 0.1, tempo = 0.97;
     let t = beginn + 0.8;
-    STIMME_SATZ.forEach(satz => {
-        satz.forEach(w => {
-            const schnitt = stimmeSchnitt(woerter[w]);
-            if (!schnitt) return;
+    const zeilen = document.querySelectorAll('#platz7-inhalt .p7-zeile'); // die ersten sind der Anruf
+    P7_ANRUF.forEach((zeile, i) => {
+        spur.uhren.push(setTimeout(() => {
+            zeilen.forEach(z => z.classList.remove('spricht'));
+            if (!zeilen[i]) return;
+            zeilen[i].classList.add('spricht');
+            zeilen[i].scrollIntoView({ block: 'nearest' });
+        }, (t - ctx.currentTime) * 1000));
+        stimmeTokens(zeile).forEach(token => {
+            const wort = woerter[token.match(/\{NAME\}|[A-Za-zÄÖÜäöüß]+/)[0].toLowerCase()];
+            if (!wort || !wort.schnitt) return;
             const q = ctx.createBufferSource(), g = ctx.createGain();
-            q.buffer = woerter[w]; q.playbackRate.value = tempo;
-            g.gain.value = Math.min(8, 0.6 / schnitt.spitze);
+            q.buffer = wort.puffer; q.playbackRate.value = tempo;
+            g.gain.value = Math.min(8, 0.6 / wort.schnitt.spitze);
             q.connect(g); g.connect(hoch);
-            q.start(t, schnitt.start, schnitt.dauer);
+            q.start(t, wort.schnitt.start, wort.schnitt.dauer);
             spur.quellen.push(q);
-            t += schnitt.dauer / tempo;
-            geraeusch(t, 0.015 + Math.random() * 0.02, 0.07); // Knacken über der Schnittstelle
-            t += 0.06;
+            t += wort.schnitt.dauer / tempo;
+            if (Math.random() < 0.3) geraeusch(t, 0.015 + Math.random() * 0.02, 0.05); // Knacken in der Leitung
+            t += /[.?!…]/.test(token) ? 0.45 : /,/.test(token) ? 0.2 : 0.03;
         });
-        t += 0.5;
+        t += 0.35;
     });
     geraeusch(beginn, t - beginn + 0.3, 0.012).onended = () => { if (spur === stimmeSpur) stimmeStumm(); };
 }
 
-// Setzt das Mikrofon neben den Satz (nur wenn es eine Aufnahme gibt) und den Löschknopf darunter.
+// Setzt das Mikrofon neben den Satz (wenn alles aufgenommen ist) und den Löschknopf darunter.
 function stimmeMarkiere() {
     const zeile = document.querySelector('#platz7-inhalt .p7-zeile[data-stimme]');
-    if (zeile && stimmeClips && !zeile.querySelector('.p7-mikro')) {
+    if (zeile && stimmeKomplett() && !zeile.querySelector('.p7-mikro')) {
         const knopf = zfKnopf('🎙️', 'p7-mikro', () => stimmeAbspielen(knopf));
         knopf.setAttribute('aria-label', 'Stimme auf der Leitung');
         zeile.appendChild(knopf);
     }
     const weg = document.getElementById('platz7-stimme-weg');
-    weg.style.display = stimmeClips && p7Stand().anruf ? 'block' : 'none';
+    weg.style.display = stimmeAnzahl() && p7Stand().anruf ? 'block' : 'none';
     weg.textContent = 'Aufgenommene Stimme löschen';
     delete weg.dataset.sicher;
 }
@@ -257,7 +297,10 @@ document.getElementById('platz7-stimme-weg').onclick = async function() {
         return;
     }
     stimmeStumm();
-    await stimmeDb('readwrite', s => s.delete(stimmeSchluessel())).catch(e => console.error('Stimme löschen:', e));
+    try {
+        await stimmeDb('readwrite', s => s.delete(stimmeSchluessel()));
+        await stimmeDb('readwrite', s => s.delete(stimmeBereich()));
+    } catch (e) { console.error('Stimme löschen:', e); }
     stimmeClips = null;
     document.querySelectorAll('#platz7-inhalt .p7-mikro').forEach(k => k.remove());
     stimmeMarkiere();
