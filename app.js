@@ -3187,7 +3187,7 @@ window.f_showDescription = function(withVoice) {
         gpsMap = L.map('gps-map', { zoomControl: false, attributionControl: false }).setView([0, 0], 18);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22 }).addTo(gpsMap);
 
-        gpsWatchId = navigator.geolocation.watchPosition(
+        starteGpsWache(
             (pos) => {
                 const lat = pos.coords.latitude;
                 const lng = pos.coords.longitude;
@@ -3232,12 +3232,65 @@ window.f_showDescription = function(withVoice) {
                     }
                 }
             },
-            (err) => {
-                document.getElementById('gps-status').innerText = 'GPS-Fehler: ' + (err.message || 'Zugriff verweigert');
-            },
-            { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
         );
     };
+
+    // Startet die laufende Standort-Abfrage der Navigation. Klappt sie nicht, erscheint eine Anleitung.
+    function starteGpsWache(beiPosition) {
+        let wiederholt = false;
+        const los = () => {
+            if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = navigator.geolocation.watchPosition(
+                (pos) => { zeigeGpsHilfe(null); beiPosition(pos); },
+                (err) => {
+                    const status = document.getElementById('gps-status');
+                    // "NoTwaFound": Die Android-Hülle war für Chrome gerade nicht erreichbar - oft hilft ein zweiter Versuch.
+                    if (/NoTwaFound/i.test(err.message || '') && !wiederholt) {
+                        wiederholt = true;
+                        status.innerText = 'GPS wird neu verbunden...';
+                        const wache = gpsWatchId;
+                        setTimeout(() => { if (gpsWatchId === wache) los(); }, 1500); // nicht, wenn abgebrochen wurde
+                        return;
+                    }
+                    if (err.code === 3) { status.innerText = 'Noch kein GPS-Signal. Am besten ins Freie gehen.'; return; }
+                    status.innerText = 'Standort nicht verfügbar';
+                    zeigeGpsHilfe(err, () => { wiederholt = false; status.innerText = 'Suche GPS-Signal...'; los(); });
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+            );
+        };
+        zeigeGpsHilfe(null);
+        los();
+    }
+
+    // Kasten über der Karte; ohne Fehler wird er entfernt.
+    function zeigeGpsHilfe(err, nochmal) {
+        let kasten = document.getElementById('gps-hilfe');
+        if (!err) { if (kasten) kasten.remove(); return; }
+        if (!kasten) {
+            kasten = document.createElement('div');
+            kasten.id = 'gps-hilfe';
+            kasten.style.cssText = 'position:absolute; left:14px; right:14px; top:110px; max-height:calc(100% - 320px); overflow-y:auto; z-index:2000; background:rgba(0,12,10,0.96); border:1px solid #ffcc00; border-radius:8px; padding:14px; color:#cfeee4; font-size:0.8em; line-height:1.5; text-align:left;';
+            document.getElementById('gps-mission-overlay').appendChild(kasten);
+        }
+        let punkte;
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+            punkte = ['iPhone-Einstellungen → <b>Datenschutz &amp; Sicherheit</b> → <b>Ortungsdienste</b> einschalten.',
+                'Dort bei Safari bzw. Dück &amp; Flux <b>Beim Verwenden</b> wählen und <b>Genauer Standort</b> einschalten.',
+                'Das Spiel neu öffnen.'];
+        } else if (/Android/.test(navigator.userAgent)) {
+            punkte = ['Handy-Einstellungen → <b>Apps</b> → Dück &amp; Flux → <b>Berechtigungen</b> → <b>Standort</b> → <b>Nur während der Nutzung der App</b> zulassen und <b>Genauen Standort verwenden</b> einschalten.',
+                'Handy-Einstellungen → <b>Apps</b> → <b>Chrome</b> → <b>Beenden erzwingen</b>. Dabei wird nichts gelöscht.',
+                'Den Standort am Handy eingeschaltet lassen und das Spiel neu öffnen.'];
+        } else {
+            punkte = ['Auf das Symbol links neben der Adresse klicken → <b>Standort</b> zulassen.', 'Die Seite neu laden.'];
+        }
+        kasten.innerHTML = '<b style="color:#ffcc00;">So bekommt das Spiel deinen Standort:</b>' +
+            '<ol style="padding-left:20px; margin:8px 0;">' + punkte.map(p => '<li style="margin-bottom:8px;">' + p + '</li>').join('') + '</ol>' +
+            '<button id="gps-nochmal" style="display:block; width:100%; padding:11px; background:#0f8; color:#000; border:0; border-radius:6px; font-family:inherit; font-weight:bold; cursor:pointer;">NOCHMAL VERSUCHEN</button>' +
+            '<div style="opacity:0.55; font-size:0.85em; margin-top:8px;">Meldung: ' + window.escHtml(err.message || ('Code ' + err.code)) + '</div>';
+        document.getElementById('gps-nochmal').onclick = () => { zeigeGpsHilfe(null); nochmal(); };
+    }
 
     async function generateRoadBasedTarget(lat, lng) {
         gpsTargetReady = false;
@@ -3342,6 +3395,7 @@ window.f_showDescription = function(withVoice) {
 
     function stopGpsTracking() {
         if (gpsWatchId !== null) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
+        zeigeGpsHilfe(null);
     }
 
     function closeGpsOverlay() {
@@ -3383,7 +3437,7 @@ window.f_showDescription = function(withVoice) {
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 22 }).addTo(gpsMap);
         L.marker([zielLat, zielLng], { icon: L.divIcon({ className: 'gps-target-marker', iconSize: [18,18], iconAnchor: [9,9] }) }).addTo(gpsMap);
 
-        gpsWatchId = navigator.geolocation.watchPosition(
+        starteGpsWache(
             (pos) => {
                 const lat = pos.coords.latitude, lng = pos.coords.longitude;
                 gpsLastLat = lat; gpsLastLng = lng;
@@ -3408,10 +3462,6 @@ window.f_showDescription = function(withVoice) {
                     if (popup) popup.style.display = 'flex';
                 }
             },
-            (err) => {
-                document.getElementById('gps-status').innerText = 'GPS-Fehler: ' + (err.message || 'Zugriff verweigert');
-            },
-            { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
         );
     };
 
