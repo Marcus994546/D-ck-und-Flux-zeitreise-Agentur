@@ -1292,6 +1292,26 @@
         return new Promise(weiter => { if (erneut) erneut.onclick = () => weiter(); else weiter(); });
     }
 
+    // Wartet, bis in allen Räumen auch die Bilder und die Schrift da sind (höchstens 8 Sekunden).
+    function warteAufRaeume() {
+        const bilder = new Set();
+        document.querySelectorAll('#bunker-floors *').forEach(el => {
+            if (el.tagName === 'IMG' && el.src) bilder.add(el.src);
+            [null, '::before', '::after'].forEach(teil => {
+                for (const treffer of getComputedStyle(el, teil).backgroundImage.matchAll(/url\("(.*?)"\)/g)) bilder.add(treffer[1]);
+            });
+        });
+        const laden = Array.from(bilder, quelle => new Promise(fertig => {
+            const bild = new Image();
+            bild.onload = bild.onerror = fertig;
+            bild.src = quelle;
+        }));
+        const pause = ms => new Promise(fertig => setTimeout(fertig, ms));
+        return Promise.race([Promise.all([...laden, document.fonts.ready]), pause(8000)])
+            // ... und die fertigen Räume einmal zeichnen lassen
+            .then(() => Promise.race([new Promise(fertig => requestAnimationFrame(() => requestAnimationFrame(fertig))), pause(300)]));
+    }
+
     async function loadGameState() {
         basisGeladen = false;
         const localKey = 'flux_base_cache_' + currentAgentName.toLowerCase();
@@ -2800,7 +2820,7 @@
         window.agentName = currentAgentName;
         await loadGameState();
         window.showAktiveBasis();
-        ladeSperre('fertig');
+        warteAufRaeume().then(() => { if (basisGeladen) ladeSperre('fertig'); });
 
         // WICHTIG: Mehrere Stellen im Code (z.B. moveAgentTo) rufen saveGameState() bisher ohne
         // await auf - ein rein asynchroner Netzwerk-Schreibvorgang zu Firestore. Schließt der

@@ -799,6 +799,7 @@ window.startGlobalNotification = function() {
 
     // Derselbe Ladebildschirm wie in base.html: steht ab dem Antippen, bis die Basis fertig ist.
     window.oeffneBasis = function() {
+        if (document.getElementById('basis-lade-sperre')) return;
         const sperre = document.createElement('div');
         sperre.id = 'basis-lade-sperre';
         sperre.style.cssText = 'position:fixed; inset:0; z-index:100000; background:#000; color:#0f8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:28px; text-align:center; font-family:monospace; line-height:1.6;';
@@ -810,7 +811,16 @@ window.startGlobalNotification = function() {
         zurueck.onclick = () => { window.stop(); sperre.remove(); };
         sperre.append(text, zurueck);
         document.body.appendChild(sperre);
-        window.location.href = 'base.html';
+        // Erst wechseln, wenn der Ladebildschirm wirklich zu sehen ist. Sonst hält der Browser
+        // beim Seitenwechsel noch das alte Bild ohne ihn fest.
+        let losgegangen = false;
+        const los = () => {
+            if (losgegangen || !sperre.isConnected) return;
+            losgegangen = true;
+            window.location.href = 'base.html';
+        };
+        requestAnimationFrame(() => requestAnimationFrame(los));
+        setTimeout(los, 400);
     };
     // Kommt man mit "Zurück" wieder ins Terminal, darf der Ladebildschirm nicht mehr dastehen.
     window.addEventListener('pageshow', () => { const s = document.getElementById('basis-lade-sperre'); if (s) s.remove(); });
