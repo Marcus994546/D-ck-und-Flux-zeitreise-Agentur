@@ -14,6 +14,12 @@
 </head>
 <body>
 
+<!-- Steht schon im HTML, damit nie eine halb geladene Basis zu sehen ist. base-app.js nimmt ihn weg. -->
+<div id="basis-lade-sperre" style="position:fixed; inset:0; z-index:100000; background:#000; color:#0f8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:28px; text-align:center; font-family:monospace; line-height:1.6;">
+    <div style="max-width:420px;">Basis wird geladen …</div>
+    <button style="background:none; color:#888; border:1px solid #555; border-radius:4px; padding:12px 22px; font-family:inherit; cursor:pointer;" onclick="location.href='index.html'">ZURÜCK ZUM TERMINAL</button>
+</div>
+
 <div id="view-aktive-basis" class="base-view">
     <div class="top-bar">
         <div class="ui-header">
@@ -524,7 +530,7 @@
 <script src="sharecard.js?v=20260828e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261227d"></script>
-<script src="base-app.js?v=20261228b"></script>
+<script src="base-app.js?v=20261228c"></script>
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
 <script src="zeitfunk.js?v=20261227e"></script>

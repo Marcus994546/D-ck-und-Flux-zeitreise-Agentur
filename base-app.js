@@ -1394,7 +1394,6 @@
                 gameState.chronosZellen = fusedChronos;
                 ensureAgentsInitialized();
                 basisGeladen = true; // ab hier darf gespeichert werden
-                ladeSperre('fertig');
                 // Stellt die Spielleitung den Stand wieder her, sofort neu laden statt darüberzuspeichern.
                 const marke = (snap1 && snap1.exists() && snap1.data().wiederhergestelltAm) || 0;
                 if (window.onSnapshot) window.onSnapshot(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), (s) => {
@@ -1414,11 +1413,9 @@
                 }
 
                 // Fusionierten Stand sofort zurück in die kanonische Quelle ("agenten") schreiben.
-                try {
-                    await window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
-                        credits: fusedCredits, materiezellen: fusedMz, chronoszellen: fusedChronos
-                    }, { merge: true });
-                } catch(e) { console.error("Fusions-Speicherfehler:", e); }
+                window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
+                    credits: fusedCredits, materiezellen: fusedMz, chronoszellen: fusedChronos
+                }, { merge: true }).catch(e => console.error("Fusions-Speicherfehler:", e));
                 
                 localStorage.setItem(localKey, JSON.stringify(gameState));
                 updateUI(); renderGrid();
@@ -2803,6 +2800,7 @@
         window.agentName = currentAgentName;
         await loadGameState();
         window.showAktiveBasis();
+        ladeSperre('fertig');
 
         // WICHTIG: Mehrere Stellen im Code (z.B. moveAgentTo) rufen saveGameState() bisher ohne
         // await auf - ein rein asynchroner Netzwerk-Schreibvorgang zu Firestore. Schließt der

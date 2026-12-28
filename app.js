@@ -797,6 +797,24 @@ window.startGlobalNotification = function() {
         window.f_einstellungen(); 
     };
 
+    // Derselbe Ladebildschirm wie in base.html: steht ab dem Antippen, bis die Basis fertig ist.
+    window.oeffneBasis = function() {
+        const sperre = document.createElement('div');
+        sperre.id = 'basis-lade-sperre';
+        sperre.style.cssText = 'position:fixed; inset:0; z-index:100000; background:#000; color:#0f8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:28px; text-align:center; font-family:monospace; line-height:1.6;';
+        const text = document.createElement('div');
+        text.textContent = 'Basis wird geladen …';
+        const zurueck = document.createElement('button');
+        zurueck.textContent = 'ZURÜCK ZUM TERMINAL';
+        zurueck.style.cssText = 'background:none; color:#888; border:1px solid #555; border-radius:4px; padding:12px 22px; font-family:inherit; cursor:pointer;';
+        zurueck.onclick = () => { window.stop(); sperre.remove(); };
+        sperre.append(text, zurueck);
+        document.body.appendChild(sperre);
+        window.location.href = 'base.html';
+    };
+    // Kommt man mit "Zurück" wieder ins Terminal, darf der Ladebildschirm nicht mehr dastehen.
+    window.addEventListener('pageshow', () => { const s = document.getElementById('basis-lade-sperre'); if (s) s.remove(); });
+
     window.toggleKlick = function() {
         window.klickTonAktiv = !window.klickTonAktiv;
 
@@ -1215,7 +1233,7 @@ window.startGlobalNotification = function() {
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
                     <button id="missionen-nav-btn" class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em;" onclick="window.showMissionMenu()">MISSIONEN</button>
-                    <button id="basis-nav-btn" class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em; border-color: #8844ff; color: #8844ff; box-shadow: 0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1); text-shadow: 0 0 10px #8844ff;" onmouseover="this.style.background='#8844ff'; this.style.color='#000'; this.style.textShadow='none'; this.style.boxShadow='0 0 25px #8844ff';" onmouseout="this.style.background='rgba(0, 255, 204, 0.05)'; this.style.color='#8844ff'; this.style.textShadow='0 0 10px #8844ff'; this.style.boxShadow='0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1)';" onclick="window.location.href='base.html'">AGENTUR-BASIS</button>
+                    <button id="basis-nav-btn" class="mission-master-btn" style="margin: 0; padding: 10px; font-size: 1em; border-color: #8844ff; color: #8844ff; box-shadow: 0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1); text-shadow: 0 0 10px #8844ff;" onmouseover="this.style.background='#8844ff'; this.style.color='#000'; this.style.textShadow='none'; this.style.boxShadow='0 0 25px #8844ff';" onmouseout="this.style.background='rgba(0, 255, 204, 0.05)'; this.style.color='#8844ff'; this.style.textShadow='0 0 10px #8844ff'; this.style.boxShadow='0 0 15px rgba(136, 68, 255, 0.2), inset 0 0 10px rgba(136, 68, 255, 0.1)';" onclick="window.oeffneBasis()">AGENTUR-BASIS</button>
                 </div>`;
             // WICHTIG: f_start() erzeugt oben ein KOMPLETT NEUES #log-display-Element bei jedem
             // Aufruf. Der Firestore-Listener aus protokoll.js wurde aber nur EINMAL beim Login
