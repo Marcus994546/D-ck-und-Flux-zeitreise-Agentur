@@ -302,11 +302,56 @@
             ? `<div style="font-size: 0.65em; color: #ffcc00; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs4400}</div><button class="modell-btn" onclick="selectFlux('FLUX 4400')">FLUX 4400 (Bereit)</button>` 
             : `<div style="font-size: 0.65em; color: #555; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs4400}</div><button class="modell-btn" style="color: #f44; border-color: #f44; cursor: not-allowed; opacity: 0.5;" onclick="window.lockMessage(150)">FLUX 4400 [ GESPERRT - LVL 150 ]</button>`;
 
-        document.getElementById('content-body').innerHTML = '<h3>Modul-Wahl</h3>' +
+        document.getElementById('content-body').innerHTML = '<div style="position:relative;"><h3>Modul-Wahl</h3>' +
+            '<button id="flux-hilfe-knopf" onclick="window.zeigeFluxHilfe()" aria-label="Erklärung der Blöcke" style="position:absolute; right:0; top:50%; transform:translateY(-50%); flex:none; width:34px; height:34px; padding:0; border-radius:50%; font-size:1em;">?</button></div>' +
             btn1200 + btn3000 + btn4400 +
             '<div id="lock-msg"></div>' +
             '<hr><button onclick="f_start()">Abbrechen</button>';
     }
+
+    // Erklärbereich: die Blöcke so gezeichnet wie im Flug
+    window.zeigeFluxHilfe = function() {
+        triggerScan();
+        const eintrag = (bild, name, farbe, text) => `<div style="display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid rgba(0,255,136,0.25);">
+                <canvas data-bild="${bild}" width="96" height="40" style="flex:none; width:96px; height:40px; background:#000;"></canvas>
+                <div><b style="color:${farbe};">${name}</b><br>${text}</div>
+            </div>`;
+        document.getElementById('content-body').innerHTML = '<h3>Die Blöcke</h3>' +
+            '<div style="text-align:left; font-family:monospace; font-size:0.8em; color:#0f8; line-height:1.5;">' +
+            eintrag('gut', 'Energie-Block', '#0f8', 'Einsammeln! Gibt XP: +1 / +10 / +20') +
+            eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −15 / −30') +
+            eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
+            eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP dieser Runde sind weg.') +
+            eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +3 / +20 / +30 XP, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
+            '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
+            '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
+
+        document.querySelectorAll('#content-body canvas[data-bild]').forEach(leinwand => {
+            const c = leinwand.getContext('2d');
+            const feld = (farbe, x, y, w, h) => { c.fillStyle = farbe; c.fillRect(x, y, w, h); };
+            const art = leinwand.dataset.bild;
+            if (art === 'gut' || art === 'schlecht') {
+                // links wie bei FLUX 1200 (Rahmen), rechts wie bei 3000 und 4400 (gefüllt)
+                const farbe = art === 'gut' ? '#0f8' : '#f44', w = art === 'gut' ? 25 : 35;
+                c.strokeStyle = art === 'gut' ? '#0f0' : '#f44'; c.lineWidth = 2; c.strokeRect(24 - w / 2, 8, w, 25);
+                feld(farbe, 72 - w / 2, 8, w, 25);
+            } else if (art === 'tod') {
+                feld('#fff', 4, 10, 40, 20);
+                c.strokeStyle = '#f00'; c.lineWidth = 3; c.beginPath();
+                c.moveTo(4, 10); c.lineTo(44, 30); c.moveTo(44, 10); c.lineTo(4, 30); c.stroke();
+                feld('#ffcc00', 52, 10, 40, 20);
+                [5, 15, 25].forEach(x => feld('#000', 52 + x, 10, 5, 20));
+            } else if (art === 'anomalie') {
+                c.shadowBlur = 10; c.shadowColor = '#f0f'; feld('#f0f', 28, 10, 40, 20);
+                c.shadowBlur = 0; feld('#fff', 38, 15, 20, 10);
+            } else {
+                feld('#555', 0, 13, 30, 14); feld('#555', 66, 13, 30, 14);
+                const bunt = c.createLinearGradient(30, 0, 66, 0);
+                ['#f44', '#ffcc00', '#0f8', '#0cf', '#f0f'].forEach((f, i) => bunt.addColorStop(i / 4, f));
+                feld(bunt, 30, 13, 36, 14);
+            }
+        });
+    };
 
     window.lockMessage = function(req) {
         if (typeof playBeep === 'function') playBeep(300, 0.1);
@@ -1679,7 +1724,7 @@ document.addEventListener('click', () => {
                 <canvas id="minigame-canvas" style="display: block; width: 100%; height: 100%;"></canvas>
                 <div id="mg-date-display" style="position: absolute; top: 10px; left: 10px; color: #fff; font-size: 12px; font-weight: bold; pointer-events: none; text-shadow: 0 0 5px #000;">Aktuelle Zeitlinie</div>
             </div>
-            <button id="mg-action-btn" style="margin-top: 15px; border-color: #f44; color: #f44; background: rgba(255,0,0,0.1);">Flug pausieren</button>
+            <button id="mg-action-btn" style="margin-top: 15px; border-color: #0f8; color: #0f8; background: rgba(0,255,136,0.1);">Flug pausieren</button>
         `;
 
         const canvas = document.getElementById('minigame-canvas');
