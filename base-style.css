@@ -1495,7 +1495,7 @@
    Agenten-Auswahl/-Bewegung - erscheint kurz unten und verschwindet von selbst. */
 #info-toast-box {
     position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px);
-    z-index: 900; display: none; opacity: 0;
+    z-index: 12500; pointer-events: none; display: none; opacity: 0;
     transition: opacity 0.3s, transform 0.3s;
 }
 #info-toast-box.info-toast-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -1921,3 +1921,5 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .ck-overlay.holo .ck-taste { background: rgba(0,200,255,0.1); border-color: rgba(130,235,255,0.5); border-radius: 3px; box-shadow: inset 0 0 10px rgba(0,210,255,0.2); }
 .ck-overlay.holo .ck-feld { background: rgba(0,30,45,0.5); border-color: rgba(130,235,255,0.35); }
 .ck-overlay.holo .ck-eingabe .ck-feld { border-color: #8ff0ff; box-shadow: 0 0 10px rgba(0,220,255,0.45); }
+.ck-overlay.holo .btn-upgrade-exec.holo-haupt { flex: none; margin: 0 0 10px; border: 1px solid #8ff0ff; border-radius: 2px; background: rgba(0,220,255,0.28); color: #fff; text-shadow: 0 0 8px #19d3ff; box-shadow: 0 0 12px rgba(0,220,255,0.45), inset 0 0 14px rgba(0,220,255,0.35); }
+.ck-overlay.holo .btn-upgrade-exec.holo-haupt.gold { border-color: #ffe08a; background: rgba(255,195,0,0.2); color: #ffeeb8; text-shadow: 0 0 8px #ffb300; box-shadow: 0 0 12px rgba(255,190,0,0.4), inset 0 0 14px rgba(255,190,0,0.25); }

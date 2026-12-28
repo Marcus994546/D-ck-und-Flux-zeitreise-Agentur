@@ -5976,8 +5976,8 @@ window.spawnFurniture = (type, count) => {
 
 // === TRANSFORMATOREN-STATION: Tauschfunktion (Credits -> Materiezellen) ===
 window.openTransformatorPopup = function() {
-    const btn = document.getElementById('btn-transformator-exchange');
-    if (btn) btn.innerText = 'TAUSCHEN (' + scaledTransformatorCostCredits(roomLevelOf('TRANSFORMATOREN-STATION')) + ' C → 1 MZ)';
+    const text = 'TAUSCHEN (' + scaledTransformatorCostCredits(roomLevelOf('TRANSFORMATOREN-STATION')) + ' C → 1 MZ)';
+    ['btn-transformator-exchange', 'btn-transformator-popup'].forEach(id => { const btn = document.getElementById(id); if (btn) btn.innerText = text; });
     const overlay = document.getElementById('transformator-popup-overlay');
     if (overlay) overlay.style.display = 'flex';
 };
