@@ -2801,8 +2801,6 @@
         if (!user) return; // guardBaseAccess leitet in diesem Fall bereits zu index.html um
         currentAgentName = currentAgentName || user.displayName || (user.email || '').split('@')[0];
         window.agentName = currentAgentName;
-        let isM = localStorage.getItem('flux_music_' + currentAgentName.toLowerCase()) === 'true';
-        if (isM) { document.addEventListener('click', () => { document.getElementById('bg-music-base').play().catch(e=>{}); }, {once: true}); }
         await loadGameState();
         window.showAktiveBasis();
 

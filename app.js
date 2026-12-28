@@ -714,11 +714,14 @@ window.startGlobalNotification = function() {
                 const tonGemerkt = localStorage.getItem(tonSchluessel);
                 window.klickTonAktiv = tonGemerkt !== null ? tonGemerkt !== 'false' : data.sound !== false;
                 localStorage.setItem(tonSchluessel, window.klickTonAktiv);
-                localStorage.setItem('flux_music_' + window.agentName.toLowerCase(), data.music || false);
+                const musikSchluessel = 'flux_music_' + window.agentName.toLowerCase();
+                const musikGemerkt = localStorage.getItem(musikSchluessel);
+                const musikAn = musikGemerkt !== null ? musikGemerkt === 'true' : !!data.music;
+                localStorage.setItem(musikSchluessel, musikAn);
                 
                 const bgMusic = document.getElementById('bg-music');
                 if (bgMusic) {
-                    if (data.music) bgMusic.play().catch(e => {});
+                    if (musikAn) bgMusic.play().catch(e => {});
                     else bgMusic.pause();
                 }
             }
