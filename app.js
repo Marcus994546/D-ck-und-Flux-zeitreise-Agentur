@@ -1973,16 +1973,8 @@ window.f_showDescription = function(withVoice) {
     const origStatus = window.f_status;
 
     function checkEMPTrigger(originalAction) {
-        let lvlText = "0";
-        document.querySelectorAll('div, span, p').forEach(el => {
-            if(el.innerText && el.innerText.includes('LVL')) {
-                lvlText = el.innerText.replace(/[^0-9]/g, '');
-            }
-        });
-
-        let currentLvl = parseInt(lvlText) || window.level || window.aktuellesLevel || 0;
-        
-        if (currentLvl >= 5 && Math.random() <= 0.10) {
+        // Nur das echte Level zählt (früher aus dem Seitentext gelesen, samt "LVL 150" der Modul-Wahl).
+        if (window.playerLevel >= 5 && Math.random() <= 0.10) {
             document.getElementById('emp-trap').style.setProperty('display', 'block', 'important');
         } else {
             if (typeof originalAction === 'function') originalAction();
