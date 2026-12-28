@@ -4970,14 +4970,7 @@ function spawnForgeLightning(svgEl) {
 function hatHoloProjektor() { return typeof inventory !== 'undefined' && (parseInt(inventory.holo_projektor) || 0) > 0; }
 
 // Holo-Projektor angetippt: Terminal für den wartenden Agenten öffnen.
-window.aktiviereForge = function() {
-    const readyAgent = gameState.agents.find(a => isForgeRoom(a.location) && a.state === 'forge_ready');
-    if (readyAgent) { window.openForgeTerminal(readyAgent.id); return; }
-    const busyAgent = gameState.agents.find(a => a.state === 'journey_mission' && isForgeRoom(a.location));
-    if (typeof showInfoToast === 'function') showInfoToast(busyAgent
-        ? 'Agent ist auf Zeitreise · Rückkehr in ' + formatAgentCountdown(busyAgent) + '.'
-        : 'Kein Agent bereit. Weise der Forge zuerst einen Agenten zu.');
-};
+window.aktiviereForge = function() { window.openForgeTerminal(); };
 
 function renderForgeStatus() {
     const box = document.getElementById('forge-journey-status');
@@ -5002,33 +4995,72 @@ function renderForgeStatus() {
     }
 }
 
-window.openForgeTerminal = function(agentId) {
-    const agent = gameState.agents.find(a => a.id === agentId);
-    if (!agent || agent.state !== 'forge_ready') { if (typeof showCustomAlert === 'function') showCustomAlert('Agent ist nicht mehr bereit.'); return; }
-    forgeTerminalAgentId = agentId;
-    const yearInput = document.getElementById('forge-terminal-year');
-    const log = document.getElementById('forge-terminal-log');
+let forgeLaeuft = false, forgeUhr = null;
+const FORGE_PHASEN = {
+    journey_mission: '🌀 auf Zeitreise',
+    journey_forge_return: '↩ zurück in der Forge',
+    journey_dekontam: '☢ Dekontamination',
+    journey_archiv: '📦 Archivierung'
+};
+
+function forgeRestzeit(agent) {
+    const s = Math.ceil(Math.max(0, fertigZeitpunkt(agent.taskStartTs, agent.taskDurationMs) - Date.now()) / 1000);
+    return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+// Läuft jede Sekunde, solange das Terminal offen ist.
+function aktualisiereForgeTerminal() {
+    const status = document.getElementById('forge-terminal-status');
     const startBtn = document.getElementById('forge-terminal-start-btn');
-    if (yearInput) yearInput.value = '';
-    if (log) log.innerHTML = '';
-    if (startBtn) { startBtn.disabled = false; startBtn.innerText = 'START'; }
+    if (!status || !startBtn) return;
+    // Abgelaufene Phasen sofort weiterschalten, nicht erst beim nächsten 15-Sekunden-Takt.
+    const jetzt = Date.now();
+    if (gameState.agents.some(a => FORGE_PHASEN[a.state] && a.taskStartTs && effectiveElapsed(a.taskStartTs, jetzt) >= a.taskDurationMs)) tickAgents();
+    const bereit = gameState.agents.find(a => a.id === forgeTerminalAgentId && a.state === 'forge_ready')
+        || gameState.agents.find(a => isForgeRoom(a.location) && a.state === 'forge_ready');
+    forgeTerminalAgentId = bereit ? bereit.id : null;
+    const zeilen = gameState.agents.map(a => {
+        const phase = a.state === 'waiting_in_quartiere' ? (isForgeRoom(a.targetRoom) ? '🛏 ruht in den Quartieren' : null) : FORGE_PHASEN[a.state];
+        if (!phase || !a.taskStartTs) return '';
+        return '<div class="forge-zeile"><span>Agent Lvl ' + a.level + ' · ' + phase + '</span><b>' + forgeRestzeit(a) + '</b></div>';
+    }).join('');
+    status.innerHTML = (bereit ? '<div class="forge-zeile"><span>✔ Agent Lvl ' + bereit.level + ' wartet bereit</span></div>'
+        : zeilen ? '' : '<div class="forge-zeile"><span>Kein Agent in der Forge. Weise ihr zuerst einen Agenten zu.</span></div>') + zeilen;
+    startBtn.disabled = forgeLaeuft || !bereit;
+    startBtn.innerText = forgeLaeuft ? 'LÄUFT...' : 'START';
+}
+
+window.openForgeTerminal = function(agentId) {
+    forgeTerminalAgentId = agentId || null;
+    if (!forgeLaeuft) {
+        const yearInput = document.getElementById('forge-terminal-year');
+        const log = document.getElementById('forge-terminal-log');
+        if (yearInput) yearInput.value = '';
+        if (log) log.innerHTML = '';
+    }
+    aktualisiereForgeTerminal();
     const overlay = document.getElementById('forge-terminal-overlay');
     if (overlay) overlay.style.display = 'flex';
+    clearInterval(forgeUhr);
+    forgeUhr = setInterval(aktualisiereForgeTerminal, 1000);
 };
 
 window.closeForgeTerminal = function() {
     const overlay = document.getElementById('forge-terminal-overlay');
     if (overlay) overlay.style.display = 'none';
+    clearInterval(forgeUhr);
     forgeTerminalAgentId = null;
 };
 
 window.startForgeJourney = function() {
+    if (forgeLaeuft) return;
     const agent = gameState.agents.find(a => a.id === forgeTerminalAgentId);
     if (!agent || agent.state !== 'forge_ready') { if (typeof showCustomAlert === 'function') showCustomAlert('Agent ist nicht mehr bereit.'); window.closeForgeTerminal(); return; }
     const yearInput = document.getElementById('forge-terminal-year');
     const year = (yearInput && yearInput.value.trim()) ? yearInput.value.trim() : 'UNBEKANNT';
     const log = document.getElementById('forge-terminal-log');
     const startBtn = document.getElementById('forge-terminal-start-btn');
+    forgeLaeuft = true;
     if (startBtn) { startBtn.disabled = true; startBtn.innerText = 'LÄUFT...'; }
 
     const lines = [
@@ -5037,7 +5069,7 @@ window.startForgeJourney = function() {
         '> Energie-Bögen stabilisiert.',
         '> Temporale Signatur des Agenten verankert.',
         '> Sprungfenster wird geöffnet...',
-        '> AGENT VERSETZT. Mission gestartet - Rückkehr in ~8h.'
+        '> AGENT VERSETZT. Mission gestartet.'
     ];
     let i = 0;
     function printNext() {
@@ -5067,6 +5099,7 @@ window.startForgeJourney = function() {
                 gameState.horizonMissions.splice(matchIdx, 1);
                 if (typeof renderHorizonStatus === 'function') renderHorizonStatus();
             }
+            forgeLaeuft = false;
             agent.state = 'journey_mission';
             agent.taskStartTs = Date.now();
             const forgeBaseMinutes = Math.max(30, FORGE_MISSION_HOURS * 60 - scaledForgeMissionMinutesReduction(roomLevelOf('TEMPORAL TIME FORGE')));

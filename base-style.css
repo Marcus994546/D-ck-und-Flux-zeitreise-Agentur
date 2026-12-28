@@ -1923,3 +1923,14 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .ck-overlay.holo .ck-eingabe .ck-feld { border-color: #8ff0ff; box-shadow: 0 0 10px rgba(0,220,255,0.45); }
 .ck-overlay.holo .btn-upgrade-exec.holo-haupt { flex: none; margin: 0 0 10px; border: 1px solid #8ff0ff; border-radius: 2px; background: rgba(0,220,255,0.28); color: #fff; text-shadow: 0 0 8px #19d3ff; box-shadow: 0 0 12px rgba(0,220,255,0.45), inset 0 0 14px rgba(0,220,255,0.35); }
 .ck-overlay.holo .btn-upgrade-exec.holo-haupt.gold { border-color: #ffe08a; background: rgba(255,195,0,0.2); color: #ffeeb8; text-shadow: 0 0 8px #ffb300; box-shadow: 0 0 12px rgba(255,190,0,0.4), inset 0 0 14px rgba(255,190,0,0.25); }
+
+/* === Zeitreise-Terminal === */
+#forge-terminal-status { margin-bottom: 12px; font-family: 'Orbitron', monospace; font-size: 0.82em; line-height: 1.5; }
+.forge-zeile { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(130,235,255,0.25); }
+.forge-zeile b { flex-shrink: 0; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.holo-label { display: block; margin-bottom: 6px; font-family: 'Orbitron', monospace; font-size: 0.8em; }
+#forge-terminal-year { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px; border: 1px solid rgba(130,235,255,0.55); border-radius: 2px; background: rgba(0,30,45,0.65); color: #e8fcff; font-family: 'Orbitron', monospace; }
+#forge-terminal-log { height: 110px; overflow-y: auto; box-sizing: border-box; padding: 8px; border: 1px solid rgba(130,235,255,0.3); background: rgba(0,25,40,0.55); font-family: monospace; font-size: 0.85em; }
+#forge-terminal-log:empty { display: none; }
+.ck-overlay.holo .btn-upgrade-exec.holo-haupt:disabled { opacity: 0.3; box-shadow: none; text-shadow: none; cursor: not-allowed; }
+#forge-terminal-overlay h3 { font-size: 1em; letter-spacing: 1px; white-space: nowrap; }

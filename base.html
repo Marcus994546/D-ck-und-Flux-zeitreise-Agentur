@@ -12,7 +12,7 @@
     <style>html { background:#000; }</style>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
-    <link rel="stylesheet" href="base-style.css?v=20261228j">
+    <link rel="stylesheet" href="base-style.css?v=20261228k">
 </head>
 <body>
 
@@ -207,14 +207,17 @@
     </div>
 </div>
 
-<div id="forge-terminal-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;">
-    <div style="background:#0a0514; border:1px solid #c060ff; box-shadow:0 0 30px rgba(192,96,255,0.5); border-radius:6px; padding:20px; width:min(420px, 90vw); font-family:'Orbitron', monospace;">
-        <h3 style="color:#c060ff; text-shadow:0 0 10px #c060ff; margin-top:0;">[ ZEITREISE-TERMINAL ]</h3>
-        <label style="font-size:0.75em; color:#aaa; display:block; margin-bottom:6px;">ZIEL-JAHR</label>
-        <input id="forge-terminal-year" type="text" placeholder="z.B. 1889 oder 3021" style="width:100%; box-sizing:border-box; background:#000; border:1px solid #c060ff; color:#c060ff; padding:8px; font-family:'Orbitron', monospace; margin-bottom:12px;">
-        <button id="forge-terminal-start-btn" class="btn-upgrade-exec" style="width:100%; background:#c060ff; color:#000; border:1px solid #c060ff; margin-bottom:12px;" onclick="window.startForgeJourney()">START</button>
-        <div id="forge-terminal-log" style="background:#000; border:1px solid rgba(192,96,255,0.4); height:120px; overflow-y:auto; padding:8px; font-size:0.75em; color:#c060ff; font-family:monospace; margin-bottom:12px;"></div>
-        <button class="btn-back" style="width:100%;" onclick="window.closeForgeTerminal()">SCHLIESSEN</button>
+<div id="forge-terminal-overlay" class="ck-overlay holo">
+    <div class="ck-fenster">
+        <h3>[ ZEITREISE-TERMINAL ]</h3>
+        <div class="ck-inhalt">
+            <div id="forge-terminal-status"></div>
+            <label class="holo-label" for="forge-terminal-year">ZIEL-JAHR</label>
+            <input id="forge-terminal-year" type="text" placeholder="z.B. 1889 oder 3021">
+            <div id="forge-terminal-log"></div>
+        </div>
+        <button id="forge-terminal-start-btn" class="btn-upgrade-exec holo-haupt" onclick="window.startForgeJourney()">START</button>
+        <button class="btn-back ck-zu-knopf" onclick="window.closeForgeTerminal()">SCHLIESSEN</button>
     </div>
 </div>
 
@@ -537,7 +540,7 @@
 <script src="sharecard.js?v=20261228c"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
-<script src="base-app.js?v=20261228j"></script>
+<script src="base-app.js?v=20261228k"></script>
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
 <script src="zeitfunk.js?v=20261228a"></script>
