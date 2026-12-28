@@ -654,6 +654,9 @@ window.startGlobalNotification = function() {
 
     window.isAgentVerified = false;
     window.agentName = "";
+    // Kommt jemand über einen Rekrutierungs-Link, merken wir uns den Namen für die Registrierung.
+    const werberAusLink = new URLSearchParams(window.location.search).get('werber');
+    if (werberAusLink) localStorage.setItem('flux_werber', werberAusLink.slice(0, 40));
     // Klickgeräusche: gleich ab dem ersten Tippen so, wie zuletzt auf diesem Gerät eingestellt.
     window.klickTonAktiv = localStorage.getItem('flux_sound_' + (localStorage.getItem('flux_last_agent') || '').toLowerCase()) !== 'false';
     window.playerXP = 0;
@@ -1124,7 +1127,7 @@ window.startGlobalNotification = function() {
             anzeige.innerHTML = helpText;
         } else if (cmd === 'rekrutieren') {
             window.f_shareVideo = function() {
-                const webLink = "https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/"; 
+                const webLink = "https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/?werber=" + encodeURIComponent(window.agentName);
                 const videoLink = "https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/Flux%20Agentur%20Werbung.mp4";
                 const shareText = "Die Realität, die du kennst, ist fehlerhaft. Sieh dir diese geleakte Übertragung an:\n" + videoLink + "\n\nWir brauchen fähige Agenten. Klinke dich in das Terminal ein und stabilisiere die Zeitlinie:\n" + webLink;
                 const shareData = { title: 'Dück & Flux Zeitreise-Agentur', text: shareText };
@@ -1138,6 +1141,7 @@ window.startGlobalNotification = function() {
                     <h3 style="text-shadow: 0 0 10px #0f8;">[ REKRUTIERUNGS-SIGNAL ]</h3>
                     <video src="Audio%20%26%20Bild/Flux%20Agentur%20Werbung.mp4" controls autoplay style="width:100%; max-width:400px; border:1px solid #0f8; margin-bottom:15px; box-shadow: 0 0 10px rgba(0,255,204,0.3);"></video>
                     <p style="font-size:0.8em; color:#aaa; margin-bottom:15px;">Leite dieses Signal weiter, um neue Agenten für den Sektor zu rekrutieren. Die Zeitlinie ist instabil.</p>
+                    <p style="font-size:0.8em; margin-bottom:15px;">Erreicht dein Rekrut <b>Level 5</b>, bekommst du <b style="color:#ffcc00;">2.000 Credits und 3 Materiezellen</b> ins Sammel-System (bis zu 10 Rekruten). Der Neue erhält 500 Credits. Nennt er bei der Anmeldung deinen Agentennamen, zählt das auch ohne Link.</p>
                     <button class="modell-btn" style="border-color:#ffcc00; color:#ffcc00;" onclick="window.f_shareVideo()">SIGNAL TEILEN</button>
                 </div>
             `;
@@ -1494,6 +1498,7 @@ document.addEventListener('click', () => {
             <div style="font-size: 16px; font-weight: bold; color: #ffaa00; margin-bottom: 15px; text-align: center;">[ REKRUTIERUNG ]</div>
             <input type="text" id="auth-name" placeholder="NEUE AGENTEN-ID..." style="padding: 10px; background: #000; border: 1px solid #ffaa00; color: #ffaa00; margin-bottom: 10px; text-transform: uppercase; outline: none; font-family: monospace;">
             ${window.f_pwFeld('auth-pass', 'PASSWORT WÄHLEN...', '#ffaa00', 10)}
+            <input type="text" id="auth-werber" maxlength="40" placeholder="GEWORBEN VON (FREIWILLIG)" style="padding: 10px; background: #000; border: 1px dashed #ffaa00; color: #ffaa00; margin-bottom: 10px; outline: none; font-family: monospace;">
             
             <button class="setup-btn" style="background: rgba(0,255,204,0.1); border: 1px dashed #0f8; color: #0f8; font-size: 0.7em; padding: 5px; margin-bottom: 10px;" onclick="window.f_showAGB()">KODEX LESEN</button>
             
@@ -1506,6 +1511,8 @@ document.addEventListener('click', () => {
             <button class="setup-btn" style="background: #ffaa00; border-color: #ffaa00;" onclick="window.f_executeRegister()">REGISTRIEREN</button>
             <button class="setup-btn" style="background: transparent; color: #aaa; border: none; margin-top: 10px; font-size: 0.8em;" onclick="window.f_showAuthMain()"><< ZURÜCK</button>
         `;
+        // Als Wert gesetzt, nicht ins HTML geschrieben: der Name kann aus einem fremden Link stammen.
+        document.getElementById('auth-werber').value = localStorage.getItem('flux_werber') || '';
     };
 
     window.f_showAGB = function() {
@@ -1580,7 +1587,8 @@ document.addEventListener('click', () => {
             // Account UND Profil legt die Cloud Function "registrieren" an - sie prüft dabei auch
             // das Registrierungs-Limit (aus dem Admin-Dashboard einstellbar) und ob der Name noch
             // frei ist. Das lässt sich nur serverseitig wirklich durchsetzen.
-            await window.callFunction('registrieren', { name: nameInput, passwort: passInput, agbBestaetigt: true, kodexVersion: window.KODEX_VERSION });
+            await window.callFunction('registrieren', { name: nameInput, passwort: passInput, agbBestaetigt: true, kodexVersion: window.KODEX_VERSION, werber: document.getElementById('auth-werber').value.trim() });
+            localStorage.removeItem('flux_werber');
 
             // Erst jetzt existiert der Account - normal einloggen.
             await window.fbSignIn(window.auth, email, passInput);

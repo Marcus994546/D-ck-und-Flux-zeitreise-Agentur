@@ -39,6 +39,7 @@ async function suche(db, auth, agentSlug) {
   await jedes("dual_tageslimit", (d) => (d.spieler || []).forEach((n) => merke(n, "Tageslimit")));
   await jedes("wiederherstellungen", (d) => merke(d.slug, "Wiederherstellung"));
   await jedes("meldungen", (d) => { merke(d.ziel, "Meldungen"); merke(d.melder, "Meldungen"); });
+  await jedes("werbungen", (d, doc) => { merke(doc.id, "Werbung"); if (d.werber) merke(d.werber, "Werbung"); });
   const rang = await db.collection("netzwerk_cache").doc("rangliste").get();
   ((rang.exists && rang.data().entries) || []).forEach((e) => merke(e.slug, "Rangliste"));
 

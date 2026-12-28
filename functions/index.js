@@ -24,7 +24,7 @@
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { FieldValue } = require("firebase-admin/firestore");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
@@ -32,6 +32,7 @@ admin.initializeApp();
 const { loescheSpielerDaten } = require("./kontoLoeschen");
 const { wiederherstellen, sicherung } = require("./sicherung");
 const { altlasten } = require("./altlasten");
+const { findeWerber, vermerkeWerbung, beiLevelAufstieg, offeneWerbung } = require("./werbung");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
 // Datei). Schützt vor Kostenspitzen, falls durch einen Fehler oder Missbrauch plötzlich massenhaft
@@ -200,7 +201,7 @@ const START_CREDITS = 6500; // reicht für den vollen Ausbau der Zentrale (6150)
 const START_MATERIEZELLEN = 5;
 
 exports.registrieren = onCall(async (request) => {
-  const { name, passwort, agbBestaetigt, kodexVersion } = request.data || {};
+  const { name, passwort, agbBestaetigt, kodexVersion, werber } = request.data || {};
   if (typeof name !== "string" || typeof passwort !== "string") {
     throw new HttpsError("invalid-argument", "Daten unvollständig!");
   }
@@ -233,6 +234,8 @@ exports.registrieren = onCall(async (request) => {
   if ((await agentRef.get()).exists) {
     throw new HttpsError("already-exists", "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.");
   }
+
+  const geworbenVon = await findeWerber(db, werber, slug, agentSlug);
 
   let user;
   try {
@@ -270,6 +273,11 @@ exports.registrieren = onCall(async (request) => {
       throw new HttpsError("already-exists", "Agenten-ID bereits vergeben! Bitte einen anderen Namen wählen.");
     }
     throw new HttpsError("internal", "Profil konnte nicht angelegt werden.");
+  }
+
+  if (geworbenVon) {
+    try { await vermerkeWerbung(db, geworbenVon, slug, anzeigeName); }
+    catch (e) { console.error("Werbung konnte nicht vermerkt werden:", e); } // darf die Registrierung nie blockieren
   }
 
   try {
@@ -619,6 +627,18 @@ const SAMMEL_PLATZ7_ENDE = { credits: 15000, materiezellen: 30, chronoszellen: 1
 // Einmal je Konto dafür, dass der Klappenschrank freigeschaltet ist (P7_LEVEL in base-app.js)
 const SAMMEL_PLATZ7_LEVEL = 3;
 
+// Geworbener Agent erreicht Level 5 -> Belohnung bereitlegen.
+exports.werbungLevel = onDocumentUpdated("agenten/{slug}", async (event) => {
+  await beiLevelAufstieg(admin.firestore(), event.params.slug, event.data.before.data(), event.data.after.data());
+});
+
+// Was liegt für den Aufrufer an Werbe-Belohnung bereit? (Anzeige im Sammel-System)
+exports.werbeStand = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
+  const slug = agentSlug((request.auth.token.email || "").split("@")[0]);
+  return (await offeneWerbung(admin.firestore(), slug, (ref) => ref.get())).summe;
+});
+
 exports.sammelBelohnungEinsammeln = onCall(async (request) => {
   const auth = request.auth;
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
@@ -653,7 +673,8 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const ende = endeOffen ? SAMMEL_PLATZ7_ENDE : { credits: 0, materiezellen: 0, chronoszellen: 0 };
     const levelOffen = beansprucht.platz7Level === 1 && !baseData.platz7LevelAusgezahlt && (p7Stand.schloss || 0) >= 7;
     const level = levelOffen ? SAMMEL_PLATZ7_LEVEL : 0;
-    if (!finaleOffen && !platz7Offen && !endeOffen && !levelOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
+    const werbung = await offeneWerbung(db, callerSlug, (ref) => tx.get(ref));
+    if (!werbung.summe.anzahl && !finaleOffen && !platz7Offen && !endeOffen && !levelOffen && [beansprucht, riss, code, funk].every(b => (b.credits || 0) <= 0 && (b.materiezellen || 0) <= 0 && (b.chronoszellen || 0) <= 0)) {
       return { credits: 0, materiezellen: 0, chronoszellen: 0, level: 0, gekappt: false };
     }
 
@@ -683,10 +704,10 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
     const funkCredits = Math.min(funk.credits || 0, maxSignale * SAMMEL_MAX_CREDITS_PRO_FUNKSIGNAL);
     const funkMaterie = Math.min(funk.materiezellen || 0, maxSignale);
 
-    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + funkCredits + finale.credits + platz7.credits + ende.credits;
-    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + funkMaterie + finale.materiezellen + platz7.materiezellen + ende.materiezellen;
+    const gutgeschriebenCredits = Math.min(beansprucht.credits || 0, deckelCredits) + rissCredits + codeCredits + funkCredits + finale.credits + platz7.credits + ende.credits + werbung.summe.credits;
+    const gutgeschriebenMaterie = Math.min(beansprucht.materiezellen || 0, deckelMaterie) + rissMaterie + codeMaterie + funkMaterie + finale.materiezellen + platz7.materiezellen + ende.materiezellen + werbung.summe.materiezellen;
     const gutgeschriebenChronos = Math.min(beansprucht.chronoszellen || 0, deckelChronos) + rissChronos + codeChronos + finale.chronoszellen + platz7.chronoszellen + ende.chronoszellen;
-    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + (funk[k] || 0) + finale[k] + platz7[k] + ende[k];
+    const verlangt = k => (beansprucht[k] || 0) + (riss[k] || 0) + (code[k] || 0) + (funk[k] || 0) + finale[k] + platz7[k] + ende[k] + (werbung.summe[k] || 0);
     const gekappt = gutgeschriebenCredits < verlangt('credits')
       || gutgeschriebenMaterie < verlangt('materiezellen')
       || gutgeschriebenChronos < verlangt('chronoszellen');
@@ -697,6 +718,7 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
       chronoszellen: (agentData.chronoszellen || 0) + Math.round(gutgeschriebenChronos),
       ...(level ? { lvl: (agentData.lvl || 1) + level } : {})
     }, { merge: true });
+    werbung.marken.forEach((m) => tx.update(m.ref, { [m.feld]: true }));
 
     tx.set(baseRef, {
       pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 },

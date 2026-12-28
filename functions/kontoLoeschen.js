@@ -12,6 +12,8 @@
 const ERSTATTBAR = ["credits", "materiezellen", "chronoszellen"];
 
 // Alle Dokumente, in denen der Spieler in einem der beiden Felder steht (ohne Doppelte).
+const { loescheWerbung } = require("./werbung");
+
 async function beideSeiten(db, sammlung, feldA, feldB, slug) {
   const [a, b] = await Promise.all([
     db.collection(sammlung).where(feldA, "==", slug).get(),
@@ -122,6 +124,7 @@ async function loescheSpielerDaten(db, slug) {
   for (const doc of protokolle.docs) await doc.ref.delete();
   await entferneAusRangliste(db, slug);
   await loescheModeration(db, slug);
+  await loescheWerbung(db, slug);
 
   // Protokoll und Missionsverlauf (Untersammlungen).
   await db.recursiveDelete(db.collection("protokolle").doc(slug));

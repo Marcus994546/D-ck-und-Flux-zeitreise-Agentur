@@ -1753,9 +1753,10 @@
     const P7_LOHN = { credits: 7500, materiezellen: 15, chronoszellen: 5 }; // wie in der Server-Funktion
     const P7_ENDLOHN = { credits: 15000, materiezellen: 30, chronoszellen: 10 }; // ebenso
     const P7_LEVEL = 3; // ebenso, fürs Freischalten des Klappenschranks
+    let werbeLohn = { credits: 0, materiezellen: 0, anzahl: 0 }; // liegt beim Server, siehe werbeStand
     function sammelSumme() {
         const p = gameState.pendingRewards || {};
-        const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : [], p.platz7 ? [P7_LOHN] : [], p.platz7Ende ? [P7_ENDLOHN] : []);
+        const toepfe = [p, p.riss || {}, p.code || {}, p.funk || {}].concat(p.finale ? [CK_FINALE] : [], p.platz7 ? [P7_LOHN] : [], p.platz7Ende ? [P7_ENDLOHN] : [], [werbeLohn]);
         const summe = k => toepfe.reduce((s, t) => s + (t[k] || 0), 0);
         return {
             credits: summe('credits'),
@@ -1764,10 +1765,20 @@
             level: p.platz7Level ? P7_LEVEL : 0,
             rissCredits: (p.riss || {}).credits || 0,
             funkCredits: (p.funk || {}).credits || 0,
-            codeCredits: ((p.code || {}).credits || 0) + (p.finale ? CK_FINALE.credits : 0)
+            codeCredits: ((p.code || {}).credits || 0) + (p.finale ? CK_FINALE.credits : 0),
+            werbeCredits: werbeLohn.credits
         };
     }
     window.openSammelSystem = function() {
+        zeigeSammelListe();
+        if (!window.callFunction) return;
+        window.callFunction('werbeStand', {}).then(r => {
+            werbeLohn = r.data;
+            const overlay = document.getElementById('sammel-system-overlay');
+            if (overlay && overlay.style.display === 'flex') zeigeSammelListe();
+        }).catch(e => console.error('Werbe-Belohnung nicht abrufbar:', e));
+    };
+    function zeigeSammelListe() {
         const overlay = document.getElementById('sammel-system-overlay');
         const liste = document.getElementById('sammel-system-liste');
         const btn = document.getElementById('btn-sammel-einsammeln');
@@ -1783,6 +1794,7 @@
             if (p.chronoszellen > 0) html += '<div>⏳ ' + p.chronoszellen + ' Chronos-Zellen</div>';
             if (p.level > 0) html += '<div>⭐ ' + p.level + ' Level</div>';
             if (p.rissCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">⚡ davon aus Zeitrissen: ' + p.rissCredits.toLocaleString('de-DE') + ' Credits</div>';
+            if (p.werbeCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">📨 davon aus Rekrutierung: ' + p.werbeCredits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.funkCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">📡 davon aus dem Zeitfunk: ' + p.funkCredits.toLocaleString('de-DE') + ' Credits</div>';
             if (p.codeCredits > 0) html += '<div style="opacity:0.7; font-size:0.8em;">🔐 davon aus Nachrichten: ' + p.codeCredits.toLocaleString('de-DE') + ' Credits</div>';
             liste.innerHTML = html;
@@ -1828,6 +1840,7 @@
         gameState.chronosZellen += ergebnis.chronoszellen;
         gameState.userLevel += ergebnis.level || 0;
         gameState.pendingRewards = { credits: 0, materiezellen: 0, chronoszellen: 0, riss: { credits: 0, materiezellen: 0, chronoszellen: 0 }, code: { credits: 0, materiezellen: 0, chronoszellen: 0 }, funk: { credits: 0, materiezellen: 0, chronoszellen: 0 }, finale: 0, platz7: 0, platz7Ende: 0, platz7Level: 0 };
+        werbeLohn = { credits: 0, materiezellen: 0, anzahl: 0 };
         updateUI();
         const teile = [];
         if (ergebnis.credits > 0) teile.push(ergebnis.credits + ' Credits');
