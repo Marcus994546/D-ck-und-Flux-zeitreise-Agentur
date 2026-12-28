@@ -29,7 +29,7 @@ stil.textContent = `
 @keyframes echo-aufloesen { from { opacity:0.8; transform:scale(1); filter:blur(0); } to { opacity:0; transform:scale(1.7); filter:blur(5px); } }
 .echo-splitter { position:fixed; width:9px; height:14px; z-index:9000; pointer-events:none;
     background:linear-gradient(135deg,#fff,#8ef 60%,#48a); clip-path:polygon(50% 0,100% 62%,38% 100%,0 40%); }
-.echo-spiegel { position:absolute; left:50px; top:40px; width:42px; height:58px; margin:0; padding:2px; box-sizing:border-box;
+.echo-spiegel { position:absolute; right:52px; top:36px; width:42px; height:58px; margin:0; padding:2px; box-sizing:border-box;
     background:#04060a; border:2px solid #6b5a8a; border-radius:45% 45% 3px 3px; box-shadow:0 0 6px rgba(160,200,255,0.25); z-index:3; overflow:hidden; }
 .echo-glas { position:relative; width:100%; height:100%; border-radius:45% 45% 1px 1px; overflow:hidden; }
 .echo-scherbe { position:absolute; inset:0; background:linear-gradient(135deg,rgba(210,240,255,0.75),rgba(90,140,190,0.45) 55%,rgba(200,230,255,0.6)); }
@@ -200,10 +200,10 @@ function schlussSzene() {
     const el = baueGestalt(agent);
     el.classList.add('fixed-item');
     el.onclick = null;
-    el.style.cssText = 'animation:none; top:auto; bottom:26px; left:76%; transition:left 3.2s linear;';
+    el.style.cssText = 'animation:none; top:auto; bottom:26px; left:12%; transition:left 3.2s linear;';
     raum.appendChild(el);
     void el.offsetWidth;
-    el.style.left = (71 - 17) + 'px';
+    el.style.left = 'calc(100% - 90px)';
     setTimeout(() => { el.style.transition = 'bottom 1.6s ease-in, opacity 1.6s ease-in, transform 1.6s ease-in';
         el.style.bottom = '158px'; el.style.opacity = '0'; el.style.transform = 'scale(0.5)'; }, 4700);
     setTimeout(() => {
