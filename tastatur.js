@@ -16,8 +16,11 @@
         ['y', 'x', 'c', 'v', 'b', 'n', 'm', 'ß', '⌫'],
         ['/', '-', '.', 'LEER']
     ];
+    // Was oben im Fenster steht. Die Admin-Befehle sieht nur die Spielleitung.
+    const BEFEHLE = ['log', 'protokoll', 'flugbericht', 'flux-reset', 'rekrutieren'];
+    const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', 'control'];
     const MAX_LAENGE = 60;
-    let fenster = null, anzeige = null, text = '', wiederholung = null;
+    let fenster = null, anzeige = null, liste = null, text = '', wiederholung = null;
 
     const stil = document.createElement('style');
     stil.textContent = `
@@ -31,6 +34,11 @@
     const vibriere = () => { if (navigator.vibrate) navigator.vibrate(15); };
     const zeige = () => { anzeige.textContent = text; };
     const stopp = () => { clearTimeout(wiederholung); wiederholung = null; };
+
+    function zeigeBefehle() {
+        const spalte = (titel, befehle) => '<div><div style="margin-bottom:4px;">[ ' + titel + ' ]</div>' + befehle.map(b => '<div>&gt; ' + b + '</div>').join('') + '</div>';
+        liste.innerHTML = spalte('BEFEHLE', BEFEHLE) + (window.adminMerkerAktiv ? spalte('ADMIN', ADMIN_BEFEHLE) : '');
+    }
 
     function tippe(taste) {
         if (taste === '⌫') text = text.slice(0, -1);
@@ -75,7 +83,7 @@
         fenster = document.createElement('div');
         fenster.id = 'tastatur';
         fenster.className = 'top-level'; // sonst blendet style.css es aus
-        fenster.style.cssText = 'position:fixed; inset:0; z-index:69000; background:rgba(0,0,0,0.92); display:none; flex-direction:column; justify-content:flex-end; padding:10px 6px calc(14px + env(safe-area-inset-bottom)); box-sizing:border-box;';
+        fenster.style.cssText = 'position:fixed; inset:0; z-index:69000; background:rgba(0,0,0,0.98); display:none; flex-direction:column; justify-content:flex-end; padding:10px 6px calc(14px + env(safe-area-inset-bottom)); box-sizing:border-box;';
 
         const tafel = document.createElement('div');
         tafel.style.cssText = 'width:100%; max-width:480px; margin:0 auto; display:flex; flex-direction:column; gap:6px; overflow-y:auto;';
@@ -100,7 +108,10 @@
         marke.style.animation = 'tastatur-blinken 1s step-end infinite';
         eingabe.append(anzeige, marke);
         zeile.append(vorne, eingabe);
-        tafel.append(zu, zeile);
+        liste = document.createElement('div');
+        liste.id = 'tastatur-befehle';
+        liste.style.cssText = 'display:flex; gap:28px; justify-content:center; text-align:left; margin:0 0 10px; color:#0f8; font-family:monospace; font-size:15px; line-height:1.55; text-shadow:0 0 6px rgba(0,255,136,0.6);';
+        tafel.append(zu, liste, zeile);
 
         REIHEN.forEach(reihe => {
             const r = document.createElement('div');
@@ -124,6 +135,7 @@
         if (!fenster) baue();
         text = '';
         zeige();
+        zeigeBefehle();
         fenster.style.display = 'flex';
     };
     window.schliesseTastatur = function () {
