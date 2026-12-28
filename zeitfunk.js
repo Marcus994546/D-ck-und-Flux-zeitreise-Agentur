@@ -282,7 +282,7 @@ function zfLampeAntippen() {
     } catch (e) { /* ohne Ton geht es auch */ }
 }
 
-// --- Antenne auf der Zentrale und Hinweiszeile in der Basis-Übersicht ---
+// --- Blinkender Schreibtisch und Hinweiszeile in der Basis-Übersicht ---
 function zfMarkiere() {
     if (!basisGeladen) return;
     zfAuffuellen();
@@ -293,14 +293,6 @@ function zfMarkiere() {
     const raum = idx === 0 ? document.getElementById('bunker-room-0') : null;
     if (!raum) return;
     const etage = raum.closest('.bunker-floor');
-    let antenne = etage.querySelector('.zf-antenne');
-    if (zfEmpfaenger() && !antenne) {
-        antenne = zfKnopf('📡', 'zf-antenne', ev => { ev.stopPropagation(); playBeepBase(1200, 0.05); window.openZeitfunk(); });
-        antenne.title = 'Zeitfunk';
-        raum.parentElement.appendChild(antenne);
-    }
-    if (antenne) antenne.classList.toggle('zf-wartet', wartet);
-
     const seite = etage.querySelector('.bunker-floor-sidebar');
     let info = seite.querySelector('.zf-info');
     if (!info) { info = zfEl('div', 'bunker-floor-info zf-info'); seite.appendChild(info); }

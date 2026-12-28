@@ -2254,7 +2254,7 @@
     const ROOM_DETAILED_INFO = {
         'ZENTRALE': 'Der Ausgangspunkt der gesamten Basis. Von hier aus gehen neu rekrutierte und zurückkehrende Agenten los, und hier warten sie zwischen zwei Einsätzen. Die Zentrale hat keine Level.<br><br>' +
             '<b style="color:#0ff;">📡 Zeitfunk</b><br>Mit dem Smart-Schreibtisch empfängt die Zentrale Signale aus anderen Zeiten. Alle 4 Stunden trifft eines ein, und ein paar bleiben gespeichert, bis du sie abholst.<br><br>' +
-            '<b>Empfangen:</b> Schreibtisch oder 📡 antippen, dann Frequenz und Phase schieben, bis die blaue Welle auf der lilafarbenen liegt.<br>' +
+            '<b>Empfangen:</b> In der Zentrale den Schreibtisch antippen, dann Frequenz und Phase schieben, bis die blaue Welle auf der lilafarbenen liegt.<br>' +
             '<b>Lohn:</b> Jedes Signal bringt Credits, manchmal auch eine Materiezelle. Beides landet im Sammel-System.<br>' +
             '<b>Funkbuch:</b> Hier liest du alle empfangenen Signale nach. Du öffnest es im Empfänger. Mit dem Kartographen lassen sie sich nach Herkunft ordnen.<br><br>' +
             'Die Signale gehören zusammen. Sie treffen der Reihe nach ein.',

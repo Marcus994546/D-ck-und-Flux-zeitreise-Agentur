@@ -1751,8 +1751,6 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .item-desk.zf-wartet::before { border-color: #0ff; box-shadow: 0 0 16px #0ff; animation-duration: 0.5s; }
 .item-desk.zf-wartet .desk-console { position: relative; }
 .item-desk.zf-wartet .desk-console::after { content: '📡'; position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); font-size: 18px; text-shadow: 0 0 8px #0ff; animation: ck-blink 0.8s ease-in-out infinite alternate; }
-.zf-antenne { position: absolute; left: 6px; top: 6px; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid #456; background: rgba(0,0,0,0.65); font-size: 17px; line-height: 1; cursor: pointer; z-index: 55; }
-.zf-antenne.zf-wartet { border-color: #0ff; box-shadow: 0 0 12px #0ff; animation: ck-blink 0.8s ease-in-out infinite alternate; }
 .zf-bild { display: block; width: 100%; height: 100px; background: #02040a; border: 1px solid rgba(0,255,255,0.3); border-radius: 4px; }
 .zf-regler { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-family: 'Orbitron', monospace; font-size: 0.7em; color: #0ff; }
 .zf-regler span { width: 80px; flex-shrink: 0; }
