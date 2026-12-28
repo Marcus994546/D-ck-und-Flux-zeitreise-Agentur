@@ -1724,7 +1724,7 @@ document.addEventListener('click', () => {
                 <canvas id="minigame-canvas" style="display: block; width: 100%; height: 100%;"></canvas>
                 <div id="mg-date-display" style="position: absolute; top: 10px; left: 10px; color: #fff; font-size: 12px; font-weight: bold; pointer-events: none; text-shadow: 0 0 5px #000;">Aktuelle Zeitlinie</div>
             </div>
-            <button id="mg-action-btn" style="margin-top: 15px; border-color: #0f8; color: #0f8; background: rgba(0,255,136,0.1);">Flug pausieren</button>
+            <button id="mg-action-btn" style="margin-top: 15px; border-color: #0f8; color: #0f8; background: rgba(0,255,136,0.1);">Flug pausieren (noch 3)</button>
         `;
 
         const canvas = document.getElementById('minigame-canvas');
@@ -1737,6 +1737,7 @@ document.addEventListener('click', () => {
 
         let gameActive = true;
         let pausiert = false; // gilt auch während des Countdowns beim Weiterfliegen
+        let pausenUebrig = 3; // pro Flug
         let bildAnfrage = 0;
         let anlauf = null; // nach der Pause: von Startgeschwindigkeit zurück aufs alte Tempo
         const ANLAUF_MS = 4000;
@@ -1861,7 +1862,22 @@ document.addEventListener('click', () => {
                 zeile('Portale durchquert', portale) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
                 (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
-                '</div><button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
+                '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
+                '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
+
+            const karte = {
+                titel: neuerHighscore ? 'NEUER HIGHSCORE' : 'FLUG-BERICHT',
+                untertitel: modell + ' · Flug durch den Zeitstrom',
+                icon: '🚀',
+                boxLabel: 'BILANZ',
+                belohnungZeilen: ['Score: ' + score.toLocaleString('de-DE'), 'Portale durchquert: ' + portale, 'XP erhalten: ' + (Math.round(rundenXP) || 0).toLocaleString('de-DE')],
+                ortText: 'Im Zeitstrom',
+                teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + score.toLocaleString('de-DE') + ' Punkte. Schaffst du mehr?',
+                dateiname: 'flug-bericht'
+            };
+            document.getElementById('flug-teilen').onclick = () => {
+                if (window.zeigeShareKarte) window.zeigeShareKarte(karte);
+            };
         }
 
         function drawBackground() {
@@ -2040,8 +2056,26 @@ document.addEventListener('click', () => {
         loop();
 
         // --- Pause ---
+        function beendeFlug() {
+            gameActive = false;
+            cancelAnimationFrame(bildAnfrage);
+            const neuerHighscore = saveHighscore();
+            zeigeFlugbericht(Math.floor(totalScore), neuerHighscore);
+        }
+
+        // Sind die Pausen verbraucht, beendet derselbe Knopf den Flug - sonst käme man nur noch durch Absturz raus.
+        function zeigeFlugKnopf() {
+            actionBtn.style.visibility = '';
+            if (pausenUebrig > 0) { actionBtn.textContent = 'Flug pausieren (noch ' + pausenUebrig + ')'; return; }
+            actionBtn.textContent = 'Flug beenden';
+            actionBtn.style.borderColor = actionBtn.style.color = '#f44';
+            actionBtn.style.background = 'rgba(255,0,0,0.1)';
+        }
+
         function pausiere() {
             if (!gameActive || pausiert) return;
+            if (pausenUebrig <= 0) { beendeFlug(); return; }
+            pausenUebrig--;
             pausiert = true;
             cancelAnimationFrame(bildAnfrage);
             actionBtn.style.visibility = 'hidden';
@@ -2053,6 +2087,10 @@ document.addEventListener('click', () => {
             titel.textContent = 'PAUSE';
             titel.style.cssText = 'color:#0f8; font-size:22px; font-weight:bold; margin-bottom:8px;';
             menue.appendChild(titel);
+            const rest = document.createElement('div');
+            rest.textContent = pausenUebrig === 0 ? 'Das war deine letzte Pause.' : 'Noch ' + pausenUebrig + (pausenUebrig === 1 ? ' Pause' : ' Pausen') + ' in diesem Flug';
+            rest.style.cssText = 'color:#0f8; opacity:0.7; font-size:12px; margin-bottom:8px;';
+            menue.appendChild(rest);
             const knopf = (text, klick, farbe) => {
                 const k = document.createElement('button');
                 k.className = 'modell-btn';
@@ -2065,11 +2103,7 @@ document.addEventListener('click', () => {
             };
             knopf('Flug weiterführen', () => weiterNachCountdown(menue));
             knopf('Flug neu starten', () => { gameActive = false; saveHighscore(); window.startMinigame(modell); });
-            knopf('Flug beenden', () => {
-                gameActive = false;
-                const neuerHighscore = saveHighscore();
-                zeigeFlugbericht(Math.floor(totalScore), neuerHighscore);
-            }, '#f44');
+            knopf('Flug beenden', beendeFlug, '#f44');
             container.appendChild(menue);
         }
 
@@ -2085,7 +2119,7 @@ document.addEventListener('click', () => {
                 if (!container.isConnected) return; // inzwischen woanders hingewechselt
                 if (rest === 0) {
                     menue.remove();
-                    actionBtn.style.visibility = '';
+                    zeigeFlugKnopf();
                     pausiert = false;
                     // Wurde schon während eines Anlaufs pausiert, zählt dessen Zieltempo.
                     anlauf = { ziel: anlauf ? anlauf.ziel : speed, beginn: performance.now() };
