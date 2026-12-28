@@ -24,15 +24,20 @@
         window.agentName = currentAgentName;
         if (!currentAgentName) { window.location.href = 'index.html'; return; }
 
-        try {
-            const snap = await window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)));
-            isAdminSession = snap.exists() && !!snap.data().isAdmin;
-        } catch (e) { isAdminSession = false; }
-
-        const cheatBtn = document.getElementById('btn-cheat-boost');
-        if (cheatBtn) cheatBtn.style.display = isAdminSession ? 'inline-block' : 'none';
-
-        if (!isAdminSession) starteVipPostUeberwachung();
+        // Klappt die Admin-Abfrage nicht (Funkloch), wird weiter gefragt, statt Admin ohne Rechte zu lassen.
+        const pruefeAdmin = async (versuch) => {
+            try {
+                const snap = await window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)));
+                isAdminSession = snap.exists() && !!snap.data().isAdmin;
+            } catch (e) {
+                setTimeout(() => pruefeAdmin(versuch + 1), Math.min(30000, 2000 * (versuch + 1)));
+                return;
+            }
+            const cheatBtn = document.getElementById('btn-cheat-boost');
+            if (cheatBtn) cheatBtn.style.display = isAdminSession ? 'inline-block' : 'none';
+            if (!isAdminSession) starteVipPostUeberwachung();
+        };
+        await pruefeAdmin(0);
 
         window.klickTonAktiv = localStorage.getItem('flux_sound_' + currentAgentName.toLowerCase()) !== 'false';
 

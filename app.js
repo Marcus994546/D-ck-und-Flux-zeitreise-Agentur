@@ -1231,6 +1231,20 @@ window.startGlobalNotification = function() {
         }
     };
 
+    // Admin-Status vom Server lesen. Klappt das nicht (Funkloch, Netzwechsel), wird weiter gefragt -
+    // sonst bliebe die Spielleitung bis zum nächsten Neuladen ohne Rechte.
+    window.ladeAdminStatus = async function(versuch = 0) {
+        try {
+            const snap = await window.getDoc(window.doc(window.db, "agenten", window.agentSlug(window.agentName)));
+            const ist = snap.exists() && !!snap.data().isAdmin;
+            if (ist === window.adminMerkerAktiv) return;
+            window.adminMerkerAktiv = ist;
+            if (versuch && document.getElementById('log-display')) window.f_start(); // Startseite neu zeichnen
+        } catch (e) {
+            setTimeout(() => window.ladeAdminStatus(versuch + 1), Math.min(30000, 2000 * (versuch + 1)));
+        }
+    };
+
     window.addEventListener('load', async () => {
         const startupLayer = document.getElementById('startup-layer');
         const bootContainer = document.getElementById('startup-boot-container');
@@ -1243,11 +1257,7 @@ window.startGlobalNotification = function() {
         if (fbUser) {
             window.agentName = fbUser.displayName || (fbUser.email || '').split('@')[0];
             window.isAgentVerified = true;
-            try {
-                const agentRef = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
-                const snap = await window.getDoc(agentRef);
-                window.adminMerkerAktiv = snap.exists() && !!snap.data().isAdmin;
-            } catch (e) { window.adminMerkerAktiv = false; }
+            await window.ladeAdminStatus();
 
             window.loadPassiveRoomEffects();
 
