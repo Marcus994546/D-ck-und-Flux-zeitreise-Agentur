@@ -2229,7 +2229,12 @@
     // Ausführliche, mehrsätzige Erklärungen pro Raum für den Info-Button - bewusst eigenständig
     // formuliert, nicht nur aus Flavor-Text + Mechanik-Kurztext zusammengesetzt.
     const ROOM_DETAILED_INFO = {
-        'ZENTRALE': 'Der Ausgangspunkt der gesamten Basis. Von hier aus gehen neu rekrutierte und zurückkehrende Agenten los, und hier warten sie zwischen zwei Einsätzen. Die Zentrale selbst produziert nichts und hat keine Level. Mit dem Smart-Schreibtisch empfängt sie aber den Zeitfunk: Alle 4 Stunden trifft ein Signal aus einer anderen Zeit ein.',
+        'ZENTRALE': 'Der Ausgangspunkt der gesamten Basis. Von hier aus gehen neu rekrutierte und zurückkehrende Agenten los, und hier warten sie zwischen zwei Einsätzen. Die Zentrale hat keine Level.<br><br>' +
+            '<b style="color:#0ff;">📡 Zeitfunk</b><br>Mit dem Smart-Schreibtisch empfängt die Zentrale Signale aus anderen Zeiten. Alle 4 Stunden trifft eines ein, und ein paar bleiben gespeichert, bis du sie abholst.<br><br>' +
+            '<b>Empfangen:</b> Schreibtisch oder 📡 antippen, dann Frequenz und Phase schieben, bis die blaue Welle auf der lilafarbenen liegt.<br>' +
+            '<b>Lohn:</b> Jedes Signal bringt Credits, manchmal auch eine Materiezelle. Beides landet im Sammel-System.<br>' +
+            '<b>Funkbuch:</b> Hier liest du alle empfangenen Signale nach. Du öffnest es im Empfänger. Mit dem Kartographen lassen sie sich nach Herkunft ordnen.<br><br>' +
+            'Die Signale gehören zusammen. Sie treffen der Reihe nach ein.',
         'FLUX-REAKTOR': 'Ein einfacher Energiewandler, der einem zugewiesenen Agenten stündlich eine feste Menge Credits abwirft. Die Ausbeute pro Zyklus wächst linear mit dem Raum-Level - ein Level-2-Reaktor liefert doppelt so viel wie auf Level 1, ein Level-3-Reaktor das Dreifache.',
         'MATERIE-DEKOMPRESSOR': 'Zerlegt geborgene Fundstücke in nutzbare Materiezellen. Ein Zyklus dauert 8 Stunden. Die Ausbeute steigt nicht gleichmäßig, sondern in Stufen: bis Level 4 gibt es 1 Materiezelle pro Zyklus, ab Level 5 sind es 2, ab Level 10 schließlich 3.',
         'KINETIK-LABOR': 'Wandelt die Bewegungsenergie eines arbeitenden Agenten in Spieler-Erfahrungspunkte um - hilft also nicht dem Agenten, sondern deinem eigenen Spieler-Fortschritt. Die XP-Ausbeute pro Zyklus wächst linear mit dem Raum-Level.',
@@ -2732,12 +2737,11 @@
                         (room.type !== 'ZENTRALE' ? ' · LVL ' + room.lvl : ' · EINGANGSEBENE') +
                         '</div>' +
                         (agentRoomInfoText(room.type) ? '<div class="bunker-floor-info' + roomInfoColorClass(room.type) + '">' + agentRoomInfoText(room.type) + '</div>' : '') +
-                        (room.type === 'ZENTRALE' ? '' :
                         '<div class="bunker-floor-buttons">' +
                             '<button class="bunker-floor-btn" onclick="event.stopPropagation(); window.showRoomInfoPopup(\'' + room.type.replace(/"/g, '&quot;') + '\')">ℹ INFO</button>' +
-                            (NOT_LEVELABLE_ROOMS.includes(room.type) ? '' :
+                            (room.type === 'ZENTRALE' || NOT_LEVELABLE_ROOMS.includes(room.type) ? '' :
                             '<button class="bunker-floor-btn bunker-floor-btn-level" onclick="event.stopPropagation(); window.showRoomLevelPopup(\'' + room.type.replace(/"/g, '&quot;') + '\')">⬆ LEVEL</button>') +
-                        '</div>') +
+                        '</div>' +
                     '</div>' +
                 '</div>';
             floorsEl.appendChild(floor);
