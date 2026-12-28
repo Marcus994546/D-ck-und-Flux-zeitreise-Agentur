@@ -248,6 +248,7 @@
         if (window.klickTonAktiv === false) return;
         
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume(); // z.B. nach dem Wechsel aus dem Hintergrund
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'square';
