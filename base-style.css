@@ -1806,3 +1806,20 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-morsetaste:active { transform: translateY(5px); box-shadow: 0 3px 0 #2a1c0a; }
 .p7-fertig .p7-lampe { animation: none; opacity: 1; background: #ffd97a; box-shadow: 0 0 16px 4px #ffb030; }
 .p7-schild { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* === Stimme an Platz 7 (siehe stimme.js) === */
+.p7-terminal { max-height: 92vh; overflow-y: auto; }
+#p7-wartung { display: none; box-sizing: border-box; width: 100%; margin-top: 14px; padding: 8px; border: 1px dashed #7a5a10; border-radius: 4px; background: none; color: #d8a520; font-family: monospace; font-size: 12px; line-height: 1.6; cursor: pointer; }
+#p7-abgleich { display: none; text-align: center; }
+.p7-titel { margin-bottom: 12px; font-size: 14px; letter-spacing: 1px; }
+.p7-anleitung { margin: 0 0 10px; padding-left: 20px; text-align: left; font-size: 13px; line-height: 1.6; }
+.p7-klein { font-size: 11px; line-height: 1.5; color: #6a9; }
+.p7-meldung { min-height: 16px; margin: 8px 0; font-size: 12px; color: #d8a520; }
+.p7-wortgross { margin: 20px 0; font-size: 30px; color: #cfe; }
+.p7-breit { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 11px; border: 1px solid #3f8; border-radius: 4px; background: #04100a; color: #3f8; font-family: monospace; font-size: 13px; cursor: pointer; }
+.p7-breit.p7-leise { border-color: #243; color: #687; }
+.p7-halten { display: block; width: 130px; height: 130px; margin: 0 auto; border: 2px solid #3f8; border-radius: 50%; background: #04100a; color: #3f8; font-family: monospace; font-size: 12px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.p7-halten.an { border-color: #f55; background: #2a0505; color: #f88; box-shadow: 0 0 25px rgba(255,60,60,0.6); }
+.p7-mikro { margin-left: 8px; padding: 2px 8px; vertical-align: middle; border: 1px solid #c9a96a; border-radius: 12px; background: #171107; font-size: 15px; cursor: pointer; }
+.p7-mikro.laeuft { animation: ck-blink 0.4s steps(2) infinite alternate; box-shadow: 0 0 10px #ffb030; }
+#platz7-stimme-weg { display: none; flex-shrink: 0; align-self: flex-end; margin: -6px 0 10px; padding: 0; border: 0; background: none; color: #776; font-size: 11px; text-decoration: underline; cursor: pointer; }

@@ -10,7 +10,7 @@
     <title>Dück & Flux | Agency Base</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
     
-    <link rel="stylesheet" href="base-style.css?v=20261227h">
+    <link rel="stylesheet" href="base-style.css?v=20261227i">
 </head>
 <body>
 
@@ -177,12 +177,15 @@
         <div id="terminal-lampen"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
         <div class="p7-zeileneingabe"><span id="terminal-anzeige"></span><span class="p7-cursor">_</span></div>
         <div id="terminal-tasten"></div>
+        <button type="button" id="p7-wartung">⚠ LEITUNG 7 NICHT ABGEGLICHEN<br>Anleitung folgen ▸</button>
+        <div id="p7-abgleich"></div>
     </div>
 </div>
 <div id="platz7-overlay" class="ck-overlay">
     <div class="ck-fenster p7-fenster">
         <h3>[ BUCHSE NULL ]</h3>
         <div id="platz7-inhalt" class="ck-inhalt"></div>
+        <button type="button" id="platz7-stimme-weg"></button>
         <div id="platz7-raetsel"></div>
         <button type="button" id="platz7-schnur" class="btn-back">SCHNUR EINSTECKEN</button>
         <button class="btn-back ck-zu-knopf" onclick="window.closePlatz7()">SCHLIESSEN</button>
@@ -527,7 +530,8 @@
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
 <script src="zeitfunk.js?v=20261227d"></script>
-<script src="platz7.js?v=20261227d"></script>
+<script src="platz7.js?v=20261227e"></script>
+<script src="stimme.js?v=20261227a"></script>
 <script src="backnav.js?v=20260828e"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert alle Raum-/Popup-Paare der Basis.

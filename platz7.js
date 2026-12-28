@@ -149,9 +149,13 @@ window.openTerminal = function() {
     if (!basisGeladen) return;
     p7Eingabe = ''; p7Meldung = ''; p7Gesperrt = false;
     p7Male();
+    stimmeTerminal();
     document.getElementById('terminal-overlay').style.display = 'flex';
 };
-window.closeTerminal = function() { document.getElementById('terminal-overlay').style.display = 'none'; };
+window.closeTerminal = function() {
+    stimmeAus();
+    document.getElementById('terminal-overlay').style.display = 'none';
+};
 ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '⏎'].forEach(z => {
     const taste = zfKnopf(z, '', () => p7Taste(z));
     document.getElementById('terminal-tasten').appendChild(taste);
@@ -163,7 +167,10 @@ function p7Schreibe(zeilen, langsam, danach) {
     const box = document.getElementById('platz7-inhalt');
     zeilen.forEach((zeile, i) => {
         const zeige = () => {
-            box.appendChild(zfEl('div', 'p7-zeile', zeile.replace(/\{NAME\}/g, currentAgentName)));
+            const el = zfEl('div', 'p7-zeile', zeile.replace(/\{NAME\}/g, currentAgentName));
+            if (zeile === P7_ANRUF[4]) el.dataset.stimme = '1'; // siehe stimme.js
+            box.appendChild(el);
+            stimmeMarkiere();
             box.scrollTop = box.scrollHeight;
             if (langsam) playBeepBase(520, 0.03);
         };
@@ -343,7 +350,8 @@ window.openPlatz7 = function() {
     document.getElementById('platz7-schnur').style.display = s.anruf ? 'none' : 'block';
     document.getElementById('platz7-inhalt').textContent = '';
     p7Platz = -1;
-    if (s.anruf) p7Schreibe(s.ende ? P7_ENDE : P7_ANRUF, false);
+    if (s.anruf) p7Schreibe(s.ende ? P7_ANRUF.concat('— — —', P7_ENDE) : P7_ANRUF, false);
+    stimmeLaden().then(stimmeMarkiere);
     p7Raetsel();
     document.getElementById('platz7-overlay').style.display = 'flex';
     if (!s.ende) document.getElementById('platz7-inhalt').scrollTop = 0;
@@ -353,6 +361,7 @@ window.closePlatz7 = function() {
     p7Zeilen.forEach(clearTimeout);
     p7Zeilen = [];
     p7FrageStopp();
+    stimmeStumm();
     p7Seit = 0;
     if (p7Sichern) { clearTimeout(p7Sichern); p7Sichern = 0; saveGameState(); }
     document.getElementById('platz7-overlay').style.display = 'none';
