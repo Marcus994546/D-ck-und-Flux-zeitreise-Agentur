@@ -413,3 +413,16 @@ window.reloadFurniture = (type) => {
     p7Reload(type);
     if (type === 'ZENTRALE') p7Schrank();
 };
+
+// Ab und zu glimmt eine der zwölf Buchsen auf, nie zweimal dieselbe hintereinander. Reine Zierde.
+let p7Glimmer = 0;
+(function p7Glimmen() {
+    setTimeout(() => {
+        p7Glimmer = (p7Glimmer + 1 + Math.floor(Math.random() * 11)) % 12;
+        document.querySelectorAll('.item-klappenschrank:not(.p7-still) .p7-buchsen i:nth-child(' + (p7Glimmer + 1) + ')').forEach(el => {
+            el.classList.add('an');
+            setTimeout(() => el.classList.remove('an'), 900);
+        });
+        p7Glimmen();
+    }, 3000 + Math.random() * 5000);
+})();

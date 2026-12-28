@@ -1879,3 +1879,5 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-fenster .p7-steck { min-width: 0; flex-shrink: 1; }
 .p7-fenster .p7-abc { gap: 3px; }
 #platz7-overlay .p7-fenster .btn-back { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#3a2614, #241608); color: #f0d9a0; text-shadow: none; box-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+.p7-buchsen i { transition: background 0.25s, box-shadow 0.25s, border-color 0.25s; }
+.p7-buchsen i.an { background: #ffd97a; border-color: #fff2c8; box-shadow: 0 0 6px 2px #ffb030; }
