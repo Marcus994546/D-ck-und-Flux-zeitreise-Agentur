@@ -1679,7 +1679,7 @@ document.addEventListener('click', () => {
                 <canvas id="minigame-canvas" style="display: block; width: 100%; height: 100%;"></canvas>
                 <div id="mg-date-display" style="position: absolute; top: 10px; left: 10px; color: #fff; font-size: 12px; font-weight: bold; pointer-events: none; text-shadow: 0 0 5px #000;">Aktuelle Zeitlinie</div>
             </div>
-            <button id="mg-action-btn" style="margin-top: 15px; border-color: #f44; color: #f44; background: rgba(255,0,0,0.1);" onclick="stopMinigame()">Flug Beenden & XP sichern</button>
+            <button id="mg-action-btn" style="margin-top: 15px; border-color: #f44; color: #f44; background: rgba(255,0,0,0.1);">Flug pausieren</button>
         `;
 
         const canvas = document.getElementById('minigame-canvas');
@@ -1691,6 +1691,8 @@ document.addEventListener('click', () => {
         canvas.height = canvas.clientHeight;
 
         let gameActive = true;
+        let pausiert = false; // gilt auch während des Countdowns beim Weiterfliegen
+        let bildAnfrage = 0;
         let speed = startSpeed;
         let targetSpeed = startSpeed; 
         let shipX = canvas.width / 2;
@@ -1717,6 +1719,7 @@ document.addEventListener('click', () => {
         }
 
         function moveShip(x) {
+            if (pausiert) return; // in der Pause wird nicht heimlich ausgewichen
             shipX = Math.max(shipW, Math.min(canvas.width - shipW, x));
         }
 
@@ -1848,7 +1851,7 @@ document.addEventListener('click', () => {
         }
 
         function loop() {
-            if (!gameActive) return;
+            if (!gameActive || pausiert) return;
             frameCount++;
             
             if (speed < targetSpeed) speed += 0.002; 
@@ -1980,16 +1983,68 @@ document.addEventListener('click', () => {
             }
 
             drawShip(shipX, canvas.height - 40);
-            requestAnimationFrame(loop);
+            bildAnfrage = requestAnimationFrame(loop);
         }
         
         loop();
 
-        window.stopMinigame = function() {
-            gameActive = false;
-            saveHighscore(); 
-            if (typeof window.f_start === 'function') window.f_start();
-        };
+        // --- Pause ---
+        function pausiere() {
+            if (!gameActive || pausiert) return;
+            pausiert = true;
+            cancelAnimationFrame(bildAnfrage);
+            actionBtn.style.visibility = 'hidden';
+
+            const menue = document.createElement('div');
+            menue.id = 'mg-pause';
+            menue.style.cssText = 'position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; justify-content:center; gap:12px; padding:24px; background:rgba(0,0,0,0.85); text-align:center; font-family:monospace;';
+            const titel = document.createElement('div');
+            titel.textContent = 'PAUSE';
+            titel.style.cssText = 'color:#0f8; font-size:22px; font-weight:bold; margin-bottom:8px;';
+            menue.appendChild(titel);
+            const knopf = (text, klick, farbe) => {
+                const k = document.createElement('button');
+                k.className = 'modell-btn';
+                k.textContent = text;
+                k.style.flex = 'none';
+                k.style.margin = '0';
+                if (farbe) { k.style.color = farbe; k.style.borderColor = farbe; }
+                k.onclick = () => { if (typeof playBeep === 'function') playBeep(1200, 0.03); klick(); };
+                menue.appendChild(k);
+            };
+            knopf('Flug weiterführen', () => weiterNachCountdown(menue));
+            knopf('Flug neu starten', () => { gameActive = false; saveHighscore(); window.startMinigame(modell); });
+            knopf('Flug beenden', () => {
+                gameActive = false;
+                const neuerHighscore = saveHighscore();
+                zeigeFlugbericht(Math.floor(totalScore), neuerHighscore);
+            }, '#f44');
+            container.appendChild(menue);
+        }
+
+        // 3-2-1, damit der Finger wieder am Schiff ist, bevor es weitergeht.
+        function weiterNachCountdown(menue) {
+            menue.textContent = '';
+            const zahl = document.createElement('div');
+            zahl.style.cssText = 'color:#fff; font-size:64px; font-weight:bold;';
+            menue.style.background = 'rgba(0,0,0,0.35)';
+            menue.appendChild(zahl);
+            let rest = 3;
+            const zaehle = () => {
+                if (!container.isConnected) return; // inzwischen woanders hingewechselt
+                if (rest === 0) {
+                    menue.remove();
+                    actionBtn.style.visibility = '';
+                    pausiert = false;
+                    bildAnfrage = requestAnimationFrame(loop);
+                    return;
+                }
+                zahl.textContent = rest--;
+                setTimeout(zaehle, 700);
+            };
+            zaehle();
+        }
+        actionBtn.onclick = pausiere;
     };
 
 
