@@ -898,6 +898,7 @@
         gameState.deadAgents.push({
             id: agent.id,
             level: agent.level,
+            ...(agent.name ? { name: agent.name } : {}),
             isStarter: !!agent.isStarter,
             diedIn: diedIn,
             diedAt: Date.now()
@@ -2327,6 +2328,49 @@
     // Zeigt Level, den daraus resultierenden Zeit-Boost (und den Starter-Extra-Bonus, falls
     // zutreffend) in einem Popup mit zwei klaren Aktionen: Menü schließen, oder den Agenten zur
     // Zuweisung auswählen (identisch zum bisherigen Klick-Verhalten, nur jetzt über den Button).
+    // Überschrift des Agenten-Fensters. Ein Tipp auf den Namen (bzw. "AGENT") benennt ihn um.
+    const AGENT_NAME_MAX = 16;
+    function zeigeAgentTitel(agent, titel) {
+        const alt = document.getElementById('agent-name-zeile');
+        if (alt) alt.remove();
+        const name = document.createElement('span');
+        name.id = 'agent-name-knopf';
+        name.style.cssText = 'cursor:pointer; border-bottom:1px dashed rgba(0,255,255,0.6); overflow-wrap:anywhere;';
+        name.textContent = agent.name || (agent.isStarter ? 'STARTER-AGENT' : 'AGENT');
+        name.onclick = () => bearbeiteAgentName(agent, titel);
+        titel.textContent = '';
+        titel.append(agent.isStarter ? '★ ' : '', name, ' · LVL ' + agent.level);
+    }
+
+    function bearbeiteAgentName(agent, titel) {
+        if (document.getElementById('agent-name-zeile')) return;
+        const zeile = document.createElement('div');
+        zeile.id = 'agent-name-zeile';
+        zeile.style.cssText = 'display:flex; gap:8px; margin-bottom:12px;';
+        // Beschreibbares Feld statt <input>, damit das Handy keine Ausfüll-Leiste einblendet.
+        zeile.innerHTML = '<div id="agent-name-feld" class="schreibfeld" contenteditable="plaintext-only" role="textbox" aria-label="Name des Agenten" enterkeyhint="done" autocapitalize="words" data-platzhalter="Name..." style="background:#000; color:#0ff; border:1px solid #0ff; border-radius:4px; padding:8px; font-family:sans-serif;"></div>' +
+            '<button type="button" class="btn-upgrade-exec" style="width:auto; margin:0; background:#0ff; color:#000; border:1px solid #0ff;">OK</button>';
+        titel.after(zeile);
+        const feld = zeile.querySelector('#agent-name-feld');
+        feld.textContent = agent.name || '';
+        const fertig = () => {
+            const name = feld.textContent.replace(/\s+/g, ' ').trim().slice(0, AGENT_NAME_MAX).trim();
+            if (name) agent.name = name; else delete agent.name;
+            playBeepBase(1200, 0.05);
+            zeigeAgentTitel(agent, titel);
+            saveGameState();
+        };
+        feld.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fertig(); } });
+        feld.addEventListener('input', () => {
+            if (feld.textContent.length <= AGENT_NAME_MAX) return;
+            feld.textContent = feld.textContent.slice(0, AGENT_NAME_MAX);
+            const auswahl = window.getSelection();
+            auswahl.selectAllChildren(feld); auswahl.collapseToEnd();
+        });
+        zeile.querySelector('button').onclick = fertig;
+        feld.focus();
+    }
+
     window.showAgentInfoPopup = function(agentId) {
         const agent = gameState.agents.find(a => a.id === agentId);
         if (!agent) return;
@@ -2341,7 +2385,7 @@
         const starterBonusPct = agent.isStarter ? 5 : 0;
         const totalBonusPct = levelBonusPct + starterBonusPct;
 
-        titleEl.innerText = (agent.isStarter ? '★ STARTER-AGENT' : 'AGENT') + ' · LVL ' + agent.level;
+        zeigeAgentTitel(agent, titleEl);
         bodyEl.innerHTML =
             '<div>Level: <b style="color:#0ff;">' + agent.level + '</b></div>' +
             '<div>Zeit-Boost durch Level: <b style="color:#0f8;">' + levelBonusPct + '%</b> schneller</div>' +
@@ -2352,7 +2396,7 @@
         assignBtn.onclick = () => {
             window.selectedAgentId = agentId;
             renderBunkerAgentVisuals();
-            if (typeof showInfoToast === 'function') showInfoToast('Agent ausgewählt (Lvl ' + agent.level + '). Ziel-Stockwerk antippen.');
+            if (typeof showInfoToast === 'function') showInfoToast((agent.name || 'Agent') + ' ausgewählt (Lvl ' + agent.level + '). Ziel-Stockwerk antippen.');
             window.closeAgentInfoPopup();
         };
 
@@ -6296,7 +6340,7 @@ window.openBioKapsel = function() {
         } else {
             list.innerHTML = dead.map((d, i) =>
                 '<div class="upgrade-card" style="text-align:left;">' +
-                    '<b>' + (d.isStarter ? '★ Starter-Agent' : 'Agent') + ' · Lvl ' + d.level + '</b>' +
+                    '<b>' + (d.isStarter ? '★ ' : '') + (d.name ? String(d.name).replace(/[&<>"]/g, z => '&#' + z.charCodeAt(0) + ';') : (d.isStarter ? 'Starter-Agent' : 'Agent')) + ' · Lvl ' + d.level + '</b>' +
                     '<p style="font-size:0.7em; color:#aaa; margin:4px 0;">Gestorben in: ' + d.diedIn + '</p>' +
                     '<button class="btn-upgrade-exec" style="background:#0f8; color:#000; border:1px solid #0f8;" onclick="window.reviveDeadAgent(' + i + ')">WIEDERBELEBEN (25 Chronos-Zellen)</button>' +
                 '</div>'
@@ -6323,6 +6367,7 @@ window.reviveDeadAgent = async function(idx) {
     const newAgent = {
         id: 'agent_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         level: dead.level,
+        ...(dead.name ? { name: dead.name } : {}),
         location: 'SUBRAUM-NEXUS',
         state: 'idle',
         targetRoom: null,
