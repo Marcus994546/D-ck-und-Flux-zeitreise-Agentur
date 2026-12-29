@@ -606,6 +606,10 @@
         } else {
             html += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(90px, 1fr)); gap:6px;">';
             collected.forEach(function(name) {
+                if (artefaktUnterwegs(name)) {
+                    html += '<div class="artifact-shelf-slot artefakt-fehlt" onclick="window.showArtifactDetail(\'' + name.replace(/'/g, "\\'") + '\')">leer · unterwegs</div>';
+                    return;
+                }
                 html += '<div class="artifact-shelf-slot" title="' + name.replace(/"/g, '&quot;') + '" onclick="window.showArtifactDetail(\'' + name.replace(/'/g, "\\'") + '\')">' + name + ((gameState.artefaktSpuren || []).includes(name) ? ' <span style="color:#4dd0ff;">◈</span>' : '') + '</div>';
             });
             html += '</div>';
@@ -807,6 +811,11 @@
     // gebauten Archiv-Regale - verteilt auf alle vorhandenen Fächer, mehrere Icons pro Fach
     // möglich, falls mehr Artefakte als physische Fächer vorhanden sind. Jedes Icon ist
     // anklickbar und öffnet dasselbe Detail-Popup wie die Liste im Panel.
+    // Trägt gerade ein Agent dieses Artefakt mit sich herum?
+    function artefaktUnterwegs(name) {
+        return gameState.agents.some(a => a.spurArtefakt === name);
+    }
+
     function placeArtifactsInShelves() {
         // Nur im aktuell aktiven Container suchen (nie gemischt über kleine Vorschau UND große
         // Detailansicht hinweg - das hat die Verteilung der Icons durcheinandergebracht, siehe
@@ -840,6 +849,7 @@
             fallback.innerHTML = '';
             if (collected.length === 0) return;
             collected.forEach(function(name) {
+                if (artefaktUnterwegs(name)) return;
                 const a = findArtefaktByName(name);
                 const icon = document.createElement('span');
                 icon.className = 'regal-artifact-icon';
@@ -863,7 +873,7 @@
         faecher.forEach(f => { f.innerHTML = ''; });
         collected.forEach(function(name, i) {
             const fach = faecher[i % faecher.length];
-            if (!fach) return;
+            if (!fach || artefaktUnterwegs(name)) return;
             const a = findArtefaktByName(name);
             const icon = document.createElement('span');
             icon.className = 'regal-artifact-icon';
@@ -983,6 +993,7 @@
         playBeepBase(1200, 0.08);
         saveGameState();
         renderGrid();
+        renderArtifactCollection();
         if (typeof playElevatorAnimation === 'function') playElevatorAnimation('ARTEFAKT-ARCHIV', 'PARADOXON-FILTER', agent.isStarter, agent.id);
         if (typeof showInfoToast === 'function') showInfoToast('Agent bringt das Artefakt in den Paradoxon-Filter.');
         zeichneSpurBox();
@@ -1115,7 +1126,8 @@
                     weiterePruefungNoetig = true;
                 }
             } else if (agent.state === 'spur_rueckweg') {
-                if (effectiveElapsed(agent.taskStartTs, now) >= agent.taskDurationMs) {
+                const faehrtNoch = bunkerActive && (fahrgaeste.has(agent.id) || elevatorQueue.some(q => q.agentId === agent.id));
+                if (!faehrtNoch && effectiveElapsed(agent.taskStartTs, now) >= agent.taskDurationMs) {
                     liefereSpurAb(agent);
                     changed = true;
                 }
@@ -2259,7 +2271,8 @@
             } else if (agent.state === 'journey_archiv') {
                 statusLabel = '<div class="bunker-agent-timer">📦 Archivierung · ' + countdown + '</div>';
             }
-            wrap.innerHTML = '<div class="bunker-agent-level">' + (agent.isStarter ? '★ ' : '') + 'Lvl ' + agent.level + '</div><div class="bunker-figure"></div>' + statusLabel;
+            const fracht = agent.spurArtefakt && findArtefaktByName(agent.spurArtefakt);
+            wrap.innerHTML = (fracht ? '<div class="bunker-agent-fracht">' + fracht.icon + '</div>' : '') + '<div class="bunker-agent-level">' + (agent.isStarter ? '★ ' : '') + 'Lvl ' + agent.level + '</div><div class="bunker-figure"></div>' + statusLabel;
             wrap.onclick = (ev) => {
                 ev.stopPropagation();
                 if (agent.state === 'journey_mission' || agent.state === 'journey_forge_return' || agent.state === 'journey_dekontam' || agent.state === 'journey_archiv') {

@@ -1945,3 +1945,8 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 /* === Zeitachsen-Archiv: Meilensteine zu je zwei nebeneinander === */
 .meilenstein-gitter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
 .meilenstein-gitter .btn-back { width: 100%; margin: 0; padding: 8px 4px; font-size: 0.68em; line-height: 1.4; box-sizing: border-box; border-color: #c060ff; color: #c060ff; }
+
+/* Artefakt, das ein Agent gerade mit sich trägt (Geschichte erforschen) */
+.bunker-agent-fracht { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: -1px;
+    font-size: 19px; line-height: 1; pointer-events: none; filter: drop-shadow(0 0 4px #4dd0ff) drop-shadow(0 0 2px #fff); z-index: 33; }
+.artifact-shelf-slot.artefakt-fehlt { opacity: 0.45; border-style: dashed; font-style: italic; }
