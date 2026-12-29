@@ -159,7 +159,7 @@
         'FLUX-REAKTOR':         { hours: 1, effect: 'credits', amount: 5 },
         'MATERIE-DEKOMPRESSOR':{ hours: 8, effect: 'materiezelle', amount: 1 },
         'KINETIK-LABOR':        { hours: 1, effect: 'player_xp', amount: 5 },
-        // Höchstes Risiko: 20min Zyklus, 50% Chance den Agenten dauerhaft zu verlieren -
+        // Höchstes Risiko: 20min Zyklus, 30% Chance den Agenten dauerhaft zu verlieren -
         // Sonderbehandlung direkt in tickAgents(), da applyAgentReward() kein Löschen kennt.
         'IMPULS-KONDENSATOR':   { hours: 20 / 60, effect: 'life_risk' },
         // Nur der Starter-Agent darf hier arbeiten (siehe moveAgentTo).
@@ -1180,7 +1180,8 @@
                 if (elapsed >= agent.taskDurationMs) {
                     if (agent.location === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', fertigZeitpunkt(agent.taskStartTs, agent.taskDurationMs));
                     if (task.effect === 'life_risk') {
-                        const survived = Math.random() < 0.5;
+                        // 70% - hier gibt es beim Tod nichts, anders als beim Verteiler mit seinem Overdrive.
+                        const survived = Math.random() < 0.7;
                         if (survived) {
                             const roomLvl = roomLevelOf('IMPULS-KONDENSATOR');
                             const lvlBonus = scaledImpulsAgentLevelBonus(roomLvl);
@@ -2468,7 +2469,7 @@
         'FLUX-REAKTOR': 'Ein einfacher Energiewandler, der einem zugewiesenen Agenten stündlich eine feste Menge Credits abwirft. Die Ausbeute pro Zyklus wächst linear mit dem Raum-Level - ein Level-2-Reaktor liefert doppelt so viel wie auf Level 1, ein Level-3-Reaktor das Dreifache.',
         'MATERIE-DEKOMPRESSOR': 'Zerlegt geborgene Fundstücke in nutzbare Materiezellen. Ein Zyklus dauert 8 Stunden. Die Ausbeute steigt nicht gleichmäßig, sondern in Stufen: bis Level 4 gibt es 1 Materiezelle pro Zyklus, ab Level 5 sind es 2, ab Level 10 schließlich 3.',
         'KINETIK-LABOR': 'Wandelt die Bewegungsenergie eines arbeitenden Agenten in Spieler-Erfahrungspunkte um - hilft also nicht dem Agenten, sondern deinem eigenen Spieler-Fortschritt. Die XP-Ausbeute pro Zyklus wächst linear mit dem Raum-Level.',
-        'IMPULS-KONDENSATOR': 'Ein Hochrisiko-Raum: Der zugewiesene Agent hat nur eine 50/50-Chance, die Entladung zu überstehen. Überlebt er, steigt er im Level auf (ab Raum-Level 5 gleich um zwei Stufen, ab Level 10 um drei) und bringt Credits sowie Materiezellen mit, die ebenfalls mit dem Raum-Level wachsen. Stirbt er, ist er dauerhaft verloren - landet aber im Friedhof des Subraum-Nexus und kann dort gegen Chronos-Zellen wiederbelebt werden. Einmal drin, bleibt der Agent die vollen 20 Minuten: kein Abbruch und kein Zeit-Boost. Der Starter-Agent (★) darf diesen Raum aus Sicherheitsgründen nie betreten.',
+        'IMPULS-KONDENSATOR': 'Ein Hochrisiko-Raum: Der zugewiesene Agent hat eine Chance von 70 %, die Entladung zu überstehen. Überlebt er, steigt er im Level auf (ab Raum-Level 5 gleich um zwei Stufen, ab Level 10 um drei) und bringt Credits sowie Materiezellen mit, die ebenfalls mit dem Raum-Level wachsen. Stirbt er, ist er dauerhaft verloren - landet aber im Friedhof des Subraum-Nexus und kann dort gegen Chronos-Zellen wiederbelebt werden. Einmal drin, bleibt der Agent die vollen 20 Minuten: kein Abbruch und kein Zeit-Boost. Der Starter-Agent (★) darf diesen Raum aus Sicherheitsgründen nie betreten.',
         'OSZILLATIONS-KAMMER': 'Ein exklusiver Raum, der ausschließlich vom allerersten Agenten (★) betreten werden darf. Ein Zyklus dauert 15 Stunden und liefert Materiezellen nach der generischen Zwei-Level-Formel. Solange der Starter-Agent hier aktiv arbeitet, bekommen ZUSÄTZLICH alle Agenten in der Basis einen Zeit-Boost: 5% auf Level 1, +0,5% pro weiterem Level - unabhängig von einem eventuell laufenden Hochspannungs-Verteiler-Overdrive, beide können gleichzeitig aktiv sein.',
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level. Nach dem Bericht geht der Agent über die Schlafkammer in die TEMPORAL TIME FORGE und wartet dort auf den Start.',
         'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der gewonnene Vorsprung bleibt den anderen auch danach erhalten. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
@@ -2858,7 +2859,7 @@
             return 'Pflicht-Zwischenstopp bei jedem Raumwechsel · wartet hier 1h';
         }
         if (roomType === 'IMPULS-KONDENSATOR') {
-            return '⚠ Agent bleibt volle 20 Minuten, kein Abbruch, kein Zeit-Boost · 50% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
+            return '⚠ Agent bleibt volle 20 Minuten, kein Abbruch, kein Zeit-Boost · 30% Todesrisiko · bei Erfolg: +' + scaledImpulsAgentLevelBonus(roomLevelOf('IMPULS-KONDENSATOR')) + ' Agentenlevel, ' + scaledImpulsMaterie(roomLevelOf('IMPULS-KONDENSATOR')) + ' MZ, ' + scaledImpulsCredits(roomLevelOf('IMPULS-KONDENSATOR')) + ' Credits';
         }
         if (isForgeRoom(roomType)) {
             // Gestartet wird nur am Holo-Projektor - ohne ihn keine Zeitreise.

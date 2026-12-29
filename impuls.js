@@ -1,6 +1,6 @@
 // ============================================================
 // IMPULS-KONDENSATOR: Sichtfenster-Kammer, Schaltpult, Lebenszeichen, Gefallenen-Tafel,
-// Test-Ente und Hufeisen. Alles nur Anschauung: Die 50/50-Chance bleibt, wie sie ist, und wird
+// Test-Ente und Hufeisen. Alles nur Anschauung: Die Überlebenschance (70 %) steht in base-app.js und wird
 // weiterhin erst am Ende des Zyklus ausgewürfelt (tickAgents in base-app.js).
 // ============================================================
 (function () {
@@ -324,7 +324,7 @@
         an('.i-chef', chefTipp);
         an('.i-tafel', tafel);
         an('.i-ente', ente);
-        an('.i-eisen', () => sagen(zufall(['Hufeisen. Laut Messprotokoll ohne jede Wirkung.', 'Jemand hat es trotzdem poliert.', 'Die Chance bleibt 50 zu 50. Nachgerechnet.'])));
+        an('.i-eisen', () => sagen(zufall(['Hufeisen. Laut Messprotokoll ohne jede Wirkung.', 'Jemand hat es trotzdem poliert.', 'Die Chance bleibt 70 zu 30. Nachgerechnet.'])));
         an('.item-supraleiter', frost);
         an('.item-decken-entlader', entladung);
         an('.item-impuls-kern', summen);
