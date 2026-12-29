@@ -19,8 +19,8 @@
     // Was oben im Fenster steht. Die Admin-Befehle sieht nur die Spielleitung.
     const BEFEHLE = ['log', 'protokoll', 'flugbericht', 'flux-reset', 'rekrutieren'];
     const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', '/kontakt', 'control'];
-    const MAX_LAENGE = 60;
-    let fenster = null, anzeige = null, liste = null, text = '', wiederholung = null;
+    const MAX_LAENGE = 200;
+    let fenster = null, anzeige = null, liste = null, text = '', wiederholung = null, ersatz = null;
 
     const stil = document.createElement('style');
     stil.textContent = `
@@ -43,6 +43,24 @@
         if (taste === '⌫') text = text.slice(0, -1);
         else if (text.length < MAX_LAENGE) text += taste === 'LEER' ? ' ' : taste;
         zeige();
+    }
+
+    function fuegeEin(roh) {
+        const stueck = String(roh || '').replace(/\s+/g, ' ').trim();
+        if (!stueck) return false;
+        text = (text + stueck).slice(0, MAX_LAENGE);
+        zeige();
+        ersatz.style.display = 'none';
+        return true;
+    }
+
+    // Knopf EINFÜGEN. Darf die App die Zwischenablage nicht lesen, erscheint ein Feld,
+    // in das man wie gewohnt durch langes Drücken einfügt (die Handy-Tastatur bleibt zu).
+    function einfuegen() {
+        vibriere();
+        const zeigeErsatz = () => { ersatz.value = ''; ersatz.style.display = 'block'; };
+        if (!navigator.clipboard || !navigator.clipboard.readText) return zeigeErsatz();
+        navigator.clipboard.readText().then(roh => { if (!fuegeEin(roh)) zeigeErsatz(); }, zeigeErsatz);
     }
 
     function ausfuehren() {
@@ -106,14 +124,28 @@
         marke.textContent = '▌';
         marke.style.animation = 'tastatur-blinken 1s step-end infinite';
         eingabe.append(anzeige, marke);
-        zeile.append(vorne, eingabe);
+        eingabe.style.flex = '1';
+        const einfuegeKnopf = document.createElement('button');
+        einfuegeKnopf.type = 'button';
+        einfuegeKnopf.id = 'tastatur-einfuegen';
+        einfuegeKnopf.textContent = 'EINFÜGEN';
+        einfuegeKnopf.style.cssText = 'flex:none; align-self:center; height:34px; padding:0 8px; font-size:11px;';
+        einfuegeKnopf.onclick = einfuegen;
+        zeile.append(vorne, eingabe, einfuegeKnopf);
+        ersatz = document.createElement('input');
+        ersatz.type = 'text';
+        ersatz.id = 'tastatur-ersatz';
+        ersatz.setAttribute('inputmode', 'none');
+        ersatz.autocomplete = 'off';
+        ersatz.placeholder = 'Hier lange drücken → Einfügen';
+        ersatz.style.cssText = 'display:none; flex:none; width:100%; box-sizing:border-box; margin:-8px 0 14px; padding:12px 10px; border:1px dashed #00ffcc; border-radius:4px; background:#000; color:#00ffcc; font-family:monospace; font-size:14px;';
         liste = document.createElement('div');
         liste.id = 'tastatur-befehle';
         liste.style.cssText = 'display:flex; gap:18px; text-align:left; color:#0f8; font-family:monospace; font-size:15px; line-height:1.55; text-shadow:0 0 6px rgba(0,255,136,0.6);';
         const kopf = document.createElement('div');
         kopf.style.cssText = 'flex:none; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin:0 0 auto; padding:4px 2px 10px;';
         kopf.append(liste, zu);
-        tafel.append(kopf, zeile);
+        tafel.append(kopf, zeile, ersatz);
 
         REIHEN.forEach(reihe => {
             const r = document.createElement('div');
@@ -136,6 +168,7 @@
     window.oeffneTastatur = function () {
         if (!fenster) baue();
         text = '';
+        ersatz.style.display = 'none';
         zeige();
         zeigeBefehle();
         fenster.style.display = 'flex';
@@ -149,6 +182,13 @@
 
     const offen = () => !!fenster && fenster.style.display !== 'none';
     bereich.addEventListener('click', () => { if (!offen()) { feld.blur(); vibriere(); window.oeffneTastatur(); } });
+
+    // Einfügen über das Menü des Handys oder mit Strg+V.
+    document.addEventListener('paste', e => {
+        if (!offen() || !e.clipboardData) return;
+        e.preventDefault();
+        fuegeEin(e.clipboardData.getData('text'));
+    });
 
     // Am Rechner tippt man wie gewohnt mit der echten Tastatur.
     document.addEventListener('keydown', e => {
