@@ -920,10 +920,46 @@
         if (typeof playElevatorAnimation === 'function') playElevatorAnimation(oldLocation, 'ZENTRALE', agent.isStarter, agent.id);
     }
 
+    function basisSichtbar() {
+        const ansicht = document.getElementById('bunker-view');
+        return !!ansicht && ansicht.getBoundingClientRect().width > 0;
+    }
+    // Zurück ist er erst, wenn die Zeit um UND die Aufzugfahrt wirklich gezeigt ist.
+    function spurAngekommen(agent, now) {
+        if (agent.spurFahrt || fahrgaeste.has(agent.id) || elevatorQueue.some(q => q.agentId === agent.id)) return false;
+        return effectiveElapsed(agent.taskStartTs, now) >= agent.taskDurationMs;
+    }
+    function starteSpurFahrten() {
+        if (!bunkerActive || !basisSichtbar()) return;
+        gameState.agents.forEach(agent => {
+            if (!agent.spurFahrt) return;
+            const hin = agent.spurFahrt === 'hin';
+            delete agent.spurFahrt;
+            elevatorQueue.push({ oldLocation: hin ? 'ARTEFAKT-ARCHIV' : 'PARADOXON-FILTER', newLocation: hin ? 'PARADOXON-FILTER' : 'ARTEFAKT-ARCHIV', isStarter: agent.isStarter, agentId: agent.id });
+            if (!aufzugLaeuft) { aufzugLaeuft = true; setTimeout(aufzugBetrieb, 0); }
+        });
+    }
+    // Wer im Archiv selbst nachsieht, muss nicht auf die Fahrt warten.
+    function holeSpurenImArchivAb() {
+        const fertig = gameState.agents.filter(a => a.state === 'spur_rueckweg' && effectiveElapsed(a.taskStartTs, Date.now()) >= a.taskDurationMs);
+        if (!fertig.length) return;
+        fertig.forEach(liefereSpurAb);
+        saveGameState();
+        renderGrid();
+        renderArtifactCollection();
+    }
+    setInterval(() => {
+        if (!basisSichtbar()) return;
+        if (gameState.agents.some(a => a.spurFahrt)) { renderBunkerAgentVisuals(); return; }
+        const da = gameState.agents.filter(a => a.state === 'spur_rueckweg' && spurAngekommen(a, Date.now()));
+        if (da.length) { da.forEach(liefereSpurAb); saveGameState(); renderGrid(); }
+    }, 700);
+
     // Der Agent ist mit der erforschten Geschichte zurück im Archiv.
     function liefereSpurAb(agent) {
         const name = agent.spurArtefakt;
         delete agent.spurArtefakt;
+        delete agent.spurFahrt;
         agent.state = 'idle';
         agent.taskStartTs = null;
         agent.taskDurationMs = null;
@@ -954,6 +990,7 @@
         if (!box || !aktuellOffenesArtefakt || !overlay || overlay.style.display === 'none') { clearInterval(spurTimer); spurTimer = null; return; }
         const name = aktuellOffenesArtefakt.name;
         if (!window.VERBORGENE_SPUREN || !window.VERBORGENE_SPUREN[name]) { box.style.display = 'none'; return; }
+        if (!basisSichtbar()) holeSpurenImArchivAb();
         const stand = spurStand(name);
         const kopf = (titel) => '<div style="font-size:0.65em; letter-spacing:2px; color:#4dd0ff; margin-bottom:6px;">' + titel + '</div>';
         const hinweis = (text) => '<div style="font-size:0.75em; color:#8ab; margin-top:6px; font-family:sans-serif;">' + text + '</div>';
@@ -985,6 +1022,7 @@
         if (stand.art !== 'bereit' || !(gameState.collectedArtifacts || []).includes(name)) { zeichneSpurBox(); return; }
         const agent = stand.agent;
         agent.spurArtefakt = name;
+        agent.spurFahrt = 'hin';
         agent.targetRoom = null;
         agent.location = 'PARADOXON-FILTER';
         agent.state = 'working';
@@ -994,7 +1032,6 @@
         saveGameState();
         renderGrid();
         renderArtifactCollection();
-        if (typeof playElevatorAnimation === 'function') playElevatorAnimation('ARTEFAKT-ARCHIV', 'PARADOXON-FILTER', agent.isStarter, agent.id);
         if (typeof showInfoToast === 'function') showInfoToast('Agent bringt das Artefakt in den Paradoxon-Filter.');
         zeichneSpurBox();
     };
@@ -1126,8 +1163,7 @@
                     weiterePruefungNoetig = true;
                 }
             } else if (agent.state === 'spur_rueckweg') {
-                const faehrtNoch = bunkerActive && (fahrgaeste.has(agent.id) || elevatorQueue.some(q => q.agentId === agent.id));
-                if (!faehrtNoch && effectiveElapsed(agent.taskStartTs, now) >= agent.taskDurationMs) {
+                if (spurAngekommen(agent, now)) {
                     liefereSpurAb(agent);
                     changed = true;
                 }
@@ -1173,7 +1209,7 @@
                             agent.state = 'spur_rueckweg';
                             agent.taskStartTs = fertig;
                             agent.taskDurationMs = Math.round(FORGE_RETURN_MS * adminTimeFactor());
-                            if (typeof playElevatorAnimation === 'function') playElevatorAnimation('PARADOXON-FILTER', 'ARTEFAKT-ARCHIV', agent.isStarter, agent.id);
+                            agent.spurFahrt = 'zurueck';
                             weiterePruefungNoetig = true;
                         } else {
                             agent.state = 'idle'; agent.taskStartTs = null; agent.taskDurationMs = null;
@@ -2190,6 +2226,7 @@
         const riderSlot = document.getElementById('bunker-elevator-rider-slot');
         if (riderSlot) riderSlot.innerHTML = '';
         if (!car || !gameState.agentSystemUnlocked) return;
+        starteSpurFahrten();
 
         document.querySelectorAll('#bunker-floors .bunker-agent-figure').forEach(el => el.remove());
 
@@ -3028,6 +3065,7 @@
     // festem setTimeout - das eliminiert den Wettlauf mit der Credits-Fusion.
 
     window.openRoom = (type) => {
+        if (type === 'ARTEFAKT-ARCHIV') holeSpurenImArchivAb();
         window._roomOpenedFromView = (document.getElementById('view-ausbaumenu').style.display !== 'none') ? 'ausbaumenu' : 'aktive-basis';
         document.getElementById('view-aktive-basis').style.display = 'none';
         document.getElementById('view-ausbaumenu').style.display = 'none';
