@@ -1,5 +1,5 @@
 // ============================================================
-// OFFIZIERS-SUITE: antippbare Möbel, Fenster, Standuhr, Grammophon und Katze.
+// OFFIZIERS-SUITE: antippbare Möbel, Fenster, Wanduhr, Grammophon und Katze.
 // Reine Atmosphäre - es gibt hier nichts zu verdienen. Die Texte liegen verpackt in T,
 // damit niemand beim Blick in die Datei über eine Auflösung stolpert.
 // ============================================================
@@ -284,7 +284,7 @@
         sagen('„' + zufall(T.trinksprueche) + '“');
     }
 
-    // --- Standuhr ---
+    // --- Wanduhr ---
     function stelleUhr() {
         const d = new Date();
         const s = (d.getHours() % 12) * 30 + d.getMinutes() / 2, m = d.getMinutes() * 6;
@@ -334,7 +334,7 @@
         if (!eingerichtet() || raum.querySelector('.s-fenster')) return;
         neu(raum, 's-fenster', '<span class="f-strom"></span><span class="f-gestalt"></span><span class="f-kreuz"></span><span class="f-sims"></span>');
         neu(raum, 's-uhr', '<span class="u-kopf"><span class="u-blatt"><i class="z-std"></i><i class="z-min"></i></span></span><span class="u-leib"><span class="u-pendel"></span></span><span class="u-fuss"></span>');
-        neu(raum, 's-gramo', '<span class="g-trichter"></span><span class="g-platte"></span><span class="g-kiste"></span><span class="g-hocker"></span><span class="g-note n1">♪</span><span class="g-note n2">♫</span>');
+        neu(raum, 's-gramo', '<svg viewBox="0 0 46 60" width="46" height="60"><path d="M12 49 L9 59 M38 49 L41 59" stroke="#3b2113" stroke-width="3" fill="none"/><rect x="7" y="46" width="36" height="3.5" rx="1" fill="#5a361f"/><rect x="10" y="36" width="31" height="10" rx="1.5" fill="#6d4326" stroke="#1c0d06"/><path d="M11 39 H40" stroke="#d9a441" stroke-width="0.8"/><path d="M41 41 H45 V45" stroke="#c9992f" stroke-width="1.4" fill="none"/><circle cx="45" cy="45.5" r="1.6" fill="#f1d48a"/><ellipse cx="25" cy="35.5" rx="14" ry="3.8" fill="#0d0d0d" stroke="#555" stroke-width="0.8"/><ellipse class="g-rille" cx="25" cy="35.5" rx="9.5" ry="2.5" fill="none" stroke="#777" stroke-width="0.7"/><ellipse cx="25" cy="35.5" rx="3.6" ry="1.2" fill="#b3271f"/><path d="M36 35 C41 28 39 20 29 20.5" stroke="#c9992f" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M30 18.5 C23 17 17 10 13 1.5 L6 23.5 C14 21.5 22 21.5 30 23 Z" fill="#c9992f" stroke="#6b4a10" stroke-width="0.8"/><path d="M29 20 L13 5 M29 21.5 L9 19" stroke="#f6dd9a" stroke-width="0.8" fill="none"/><ellipse cx="9.5" cy="12.5" rx="6.2" ry="11.6" transform="rotate(18 9.5 12.5)" fill="#e8bd55" stroke="#fbe7a6" stroke-width="1.4"/><ellipse cx="10" cy="12.7" rx="3.6" ry="7.6" transform="rotate(18 10 12.7)" fill="#7a5410"/><ellipse cx="11" cy="13" rx="1.6" ry="3.4" transform="rotate(18 11 13)" fill="#2a1a03"/></svg><span class="g-note n1">♪</span><span class="g-note n2">♫</span>');
         const platz = katzenPlatz();
         if (platz !== 'weg') {
             neu(raum, 's-katze auf-' + platz, '<svg viewBox="0 0 30 24" width="28" height="22"><path class="k-schwanz" d="M22 20 Q30 19 27 11" fill="none" stroke="#c9884a" stroke-width="3" stroke-linecap="round"/><ellipse cx="17" cy="17" rx="9" ry="6.5" fill="#d99a55"/><circle cx="9" cy="11" r="6" fill="#e0a562"/><path d="M4 8 L4.5 1.5 L9 6 Z M10 6 L14.5 2 L14.5 9 Z" fill="#c9884a"/><path d="M19 11 q1 4 -1 7 M23 13 q1 3 -1 6" stroke="#b0723a" stroke-width="1.4" fill="none"/><circle cx="6.8" cy="10.5" r="1.1" fill="#153b12"/><circle cx="11.2" cy="10.5" r="1.1" fill="#153b12"/><path d="M8.2 13 L9.8 13 L9 14 Z" fill="#7a3b3b"/></svg>');
