@@ -6415,7 +6415,9 @@ window.reviveDeadAgent = async function(idx) {
     }
     const dead = gameState.deadAgents[idx];
     gameState.chronosZellen -= cost;
-    gameState.deadAgents.splice(idx, 1);
+    // Auch doppelte Einträge desselben Agenten (aus einem früheren Fehler) verschwinden mit.
+    if (dead.id) gameState.deadAgents = gameState.deadAgents.filter(d => d.id !== dead.id);
+    else gameState.deadAgents.splice(idx, 1);
     const newAgent = {
         id: 'agent_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         level: dead.level,

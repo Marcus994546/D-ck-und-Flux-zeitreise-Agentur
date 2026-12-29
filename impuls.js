@@ -34,6 +34,9 @@
         return s;
     }
 
+    // Nur wer noch im Friedhof liegt, ist geblieben. Wiederbelebte stehen nicht mehr auf der Tafel.
+    const geblieben = () => daten().gefallen.filter(g => (gameState.deadAgents || []).some(d => d.id === g.id));
+
     // --- Ton: kurz, selbst erzeugt, nie bei ausgeschaltetem Ton ---
     function klang(liste) {
         if (window.klickTonAktiv === false) return;
@@ -74,7 +77,7 @@
     }
     const PLAETZE = [[25, 33], [68, 50], [37, 54], [62, 22], [19, 52], [75, 30], [33, 20], [55, 58]];
     function zeichneSchatten(raum) {
-        const liste = daten().gefallen.slice(-PLAETZE.length);
+        const liste = geblieben().slice(-PLAETZE.length);
         if (raum.querySelectorAll('.i-schatten').length === liste.length) return;
         raum.querySelectorAll('.i-schatten').forEach(s => s.remove());
         liste.forEach((g, i) => {
@@ -130,7 +133,7 @@
             monitor.querySelector('.im-zeit').textContent = erster ? Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0') : 'LEER';
         }
         const tafel = raum.querySelector('.i-tafel span');
-        if (tafel) tafel.textContent = '✝ ' + s.gefallen.length;
+        if (tafel) tafel.textContent = '✝ ' + geblieben().length;
         const chef = raum.querySelector('.i-chef'), a = starter();
         if (chef) chef.style.display = a && a.state === 'idle' ? 'block' : 'none';
     }
@@ -230,7 +233,7 @@
         const a = drin()[0];
         const s = daten();
         if (a) sagen(name(a) + ' klopft von innen gegen die Scheibe.');
-        else if (s.letzter) sagen('Eine Dienstmarke: ' + s.letzter.name + '.');
+        else if (s.letzter && geblieben().some(g => g.name === s.letzter.name)) sagen('Eine Dienstmarke: ' + s.letzter.name + '.');
         else sagen('Die Kammer ist leer. Es riecht noch nach Ozon.');
     }
     function sprechen(k) {
@@ -258,14 +261,13 @@
     }
     // Die Namen stehen graviert auf einer goldenen Tafel (Aussehen in base-style.css).
     function tafel() {
-        const s = daten(), inhalt = el('i-namen');
-        inhalt.appendChild(el('i-bilanz', 'Überstanden: ' + (s.ueberlebt || 0) + ' · Geblieben: ' + s.gefallen.length));
-        if (!s.gefallen.length) inhalt.appendChild(el('i-leer', 'Noch kein Name. Möge es so bleiben.'));
-        s.gefallen.slice().reverse().forEach(g => {
-            const zurueck = !(gameState.deadAgents || []).some(d => d.id === g.id);
+        const s = daten(), namen = geblieben(), inhalt = el('i-namen');
+        inhalt.appendChild(el('i-bilanz', 'Überstanden: ' + (s.ueberlebt || 0) + ' · Geblieben: ' + namen.length));
+        if (!namen.length) inhalt.appendChild(el('i-leer', 'Noch kein Name. Möge es so bleiben.'));
+        namen.slice().reverse().forEach(g => {
             const zeile = el('i-eintrag');
             zeile.appendChild(el('i-name', g.name));
-            zeile.appendChild(el('i-wann', 'Level ' + g.level + ' · ' + new Date(g.ts).toLocaleDateString('de-DE') + (zurueck ? ' · ↩ zurückgeholt' : '')));
+            zeile.appendChild(el('i-wann', 'Level ' + g.level + ' · ' + new Date(g.ts).toLocaleDateString('de-DE')));
             inhalt.appendChild(zeile);
         });
         window.suiteFensterAuf('IN GEDENKEN', inhalt);
