@@ -4257,11 +4257,11 @@ const menuImpuls = `
         <button id="btn-buy-impuls-kammer" onclick="window.buyFurniture('impuls_kammer', 2000)" class="btn-upgrade-exec">KAUFEN (2000 C)</button>
     </div>
     <div class="upgrade-card">
-        <b>[ SCHALTPULT ]</b><p style="font-size: 0.7em; color: #aaa;">Mit Not-Aus unter Glas. Dein ★-Agent wacht daneben.</p>
+        <b>[ SCHALTPULT ]</b><p style="font-size: 0.7em; color: #aaa;">Antippen öffnet die Sprechverbindung zur Kammer. Mit Not-Aus, dein ★-Agent wacht daneben.</p>
         <button id="btn-buy-impuls-pult" onclick="window.buyFurniture('impuls_pult', 1200)" class="btn-upgrade-exec">KAUFEN (1200 C)</button>
     </div>
     <div class="upgrade-card">
-        <b>[ LEBENSZEICHEN-MONITOR ]</b><p style="font-size: 0.7em; color: #aaa;">Herzschlag, Restzeit und eine Gegensprechanlage.</p>
+        <b>[ LEBENSZEICHEN-MONITOR ]</b><p style="font-size: 0.7em; color: #aaa;">Herzschlag und Restzeit an der Wand.</p>
         <button id="btn-buy-impuls-monitor" onclick="window.buyFurniture('impuls_monitor', 1500)" class="btn-upgrade-exec">KAUFEN (1500 C)</button>
     </div>
     <div class="upgrade-card">

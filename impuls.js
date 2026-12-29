@@ -1,5 +1,5 @@
 // ============================================================
-// IMPULS-KONDENSATOR: Sichtfenster-Kammer, Schaltpult, Lebenszeichen, Gefallenen-Tafel,
+// IMPULS-KONDENSATOR: Sichtfenster-Kammer, Schaltpult mit Sprechverbindung, Lebenszeichen, Gefallenen-Tafel,
 // Test-Ente und Hufeisen. Alles nur Anschauung: Die Überlebenschance (70 %) steht in base-app.js und wird
 // weiterhin erst am Ende des Zyklus ausgewürfelt (tickAgents in base-app.js).
 // ============================================================
@@ -59,7 +59,7 @@
         + '<path d="M5 17 L1.5 29 M15 17 L18.5 29 M7.5 31 L6.5 44 M12.5 31 L13.5 44" stroke="' + rand + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
         + (stern ? '<text x="10" y="25.5" font-size="8" text-anchor="middle" fill="#ffd45c">★</text>' : '') + '</svg>';
     const ENTE = '<svg viewBox="0 0 26 22" width="26" height="22"><path class="e-leib" d="M4 12 Q2 8 6 9 Q9 11 12 11 Q11 3 17 3 Q22 3 22 8 Q22 11 20 12 Q23 20 13 20 Q5 20 4 12 Z" fill="#ffd23c"/><path class="e-schnabel" d="M21.5 7 L26 8.5 L21.5 10 Z" fill="#ff8a1c"/><circle cx="18" cy="6.8" r="1.1" fill="#111"/><path d="M9 14 Q13 17 17 14" stroke="#d9a400" stroke-width="1.2" fill="none"/></svg>';
-    const EISEN = '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M5 19 C1 10 3 2.5 11 2.5 C19 2.5 21 10 17 19" fill="none" stroke="#9aa3b0" stroke-width="4" stroke-linecap="round"/><g fill="#2a2f38"><circle cx="4.6" cy="15" r="0.8"/><circle cx="4" cy="10" r="0.8"/><circle cx="7" cy="4.8" r="0.8"/><circle cx="15" cy="4.8" r="0.8"/><circle cx="18" cy="10" r="0.8"/><circle cx="17.4" cy="15" r="0.8"/></g></svg>';
+    const EISEN = '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M5 19 C1 10 3 2.5 11 2.5 C19 2.5 21 10 17 19" fill="none" stroke="#9aa3b0" stroke-width="4" stroke-linecap="round"/><circle cx="11" cy="2.6" r="1.6" fill="#d9a441"/><g fill="#2a2f38"><circle cx="4.6" cy="15" r="0.8"/><circle cx="4" cy="10" r="0.8"/><circle cx="7" cy="4.8" r="0.8"/><circle cx="15" cy="4.8" r="0.8"/><circle cx="18" cy="10" r="0.8"/><circle cx="17.4" cy="15" r="0.8"/></g></svg>';
     const BLITZE = '<svg class="ik-blitze" viewBox="0 0 56 96" preserveAspectRatio="none" fill="none" stroke="#bff6ff" stroke-width="1.3" stroke-linejoin="round">'
         + '<path d="M8 0 L16 22 L7 34 L18 56 L10 70"/><path d="M48 4 L38 24 L47 40 L36 62 L44 82"/><path d="M28 0 L22 14 L33 26 L26 40"/>'
         + '<path d="M2 60 L16 66 L9 78 L22 96"/><path d="M54 50 L40 56 L50 70 L34 96"/></svg>';
@@ -93,10 +93,7 @@
             neu(raum, 'i-pult', '<span class="ip-platte"><i></i><i></i><i></i></span><span class="ip-notaus"><b></b></span><span class="ip-fuss"></span>');
             neu(raum, 'i-chef', figur('#ffd45c', true));
         }
-        if (hat('impuls_monitor') && !da('monitor')) {
-            neu(raum, 'i-monitor', '<span class="im-linie">' + SCHREIBER + SCHREIBER + '</span><span class="im-puls"></span><span class="im-zeit"></span>');
-            neu(raum, 'i-sprech', '<i></i><i></i><i></i><i></i><b></b>');
-        }
+        if (hat('impuls_monitor') && !da('monitor')) neu(raum, 'i-monitor', '<span class="im-linie">' + SCHREIBER + SCHREIBER + '</span><span class="im-puls"></span><span class="im-zeit"></span>');
         if (hat('impuls_tafel') && !da('tafel')) neu(raum, 'i-tafel', '<b>GEDENKEN</b><i></i><span></span>');
         if (hat('impuls_eisen') && !da('eisen')) neu(raum, 'i-eisen', EISEN);
         if (hat('impuls_ente') && !da('ente')) neu(raum, 'i-ente' + (localStorage.getItem('flux_ente_kokel') ? ' kokel' : ''), ENTE);
@@ -319,7 +316,7 @@
         if (!raum) return;
         const an = (auswahl, tat) => raum.querySelectorAll(auswahl).forEach(k => antippbar(k, tat));
         an('.i-kammer', kammerTipp);
-        an('.i-sprech', sprechen);
+        an('.i-pult', sprechen); // der Not-Aus fängt sein Antippen selbst ab
         an('.ip-notaus', notaus);
         an('.i-chef', chefTipp);
         an('.i-tafel', tafel);
