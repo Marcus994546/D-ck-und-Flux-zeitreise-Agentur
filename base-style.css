@@ -1923,13 +1923,22 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .s-tresor::before { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -11px 0 0 -11px; border: 2px solid #c9ced6; border-radius: 50%; background: #3a4048; }
 .s-tresor::after { content: ''; position: absolute; left: 50%; top: 13px; width: 2px; height: 16px; margin-left: -1px; background: #f1d48a; transform: rotate(40deg); }
 
-/* Fenster zum Zeitstrom */
-.s-fenster { top: 46px; left: 52px; width: 56px; height: 60px; z-index: 1; border: 3px solid #7a4c2c; border-radius: 26px 26px 2px 2px; box-sizing: border-box; background: #0b1b3a; box-shadow: 0 0 0 1px #d9a441, 0 0 14px rgba(80,170,255,0.35); }
-.f-strom { position: absolute; inset: 0; overflow: hidden; border-radius: 22px 22px 0 0; background: radial-gradient(1px 1px at 12px 14px, #fff, transparent), radial-gradient(1px 1px at 38px 30px, #fff, transparent), radial-gradient(1px 1px at 24px 44px, #bdf, transparent), linear-gradient(180deg, #16386e, #5a2d86 60%, #b5568a); }
-.f-strom::before { content: ''; position: absolute; left: -60px; top: -10px; width: 180px; height: 80px; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(150,230,255,0.4) 14px 15px, transparent 15px 30px); animation: s-strom 2.4s linear infinite; }
-@keyframes s-strom { to { transform: translateX(31px); } }
-.s-fenster.nachts .f-strom { background: radial-gradient(1px 1px at 10px 12px, #fff, transparent), radial-gradient(1px 1px at 36px 20px, #fff, transparent), radial-gradient(1px 1px at 20px 36px, #fff, transparent), radial-gradient(1px 1px at 42px 46px, #cdf, transparent), radial-gradient(1.5px 1.5px at 28px 9px, #fff, transparent), linear-gradient(180deg, #02030c, #0c1440 70%, #1d1a52); }
-.s-fenster.nachts .f-strom::before { opacity: 0.45; animation-duration: 5s; }
+/* Fenster zum Zeitstrudel (die Basis liegt unter der Erde - draußen ist keine Nacht, sondern Zeit) */
+.s-fenster { top: 46px; left: 52px; width: 56px; height: 60px; z-index: 1; border: 3px solid #7a4c2c; border-radius: 26px 26px 2px 2px; box-sizing: border-box; background: #0a0424; box-shadow: 0 0 0 1px #d9a441, 0 0 16px rgba(110,130,255,0.55); }
+.f-strom { position: absolute; inset: 0; overflow: hidden; border-radius: 22px 22px 0 0; background: radial-gradient(circle at 50% 52%, #7fe9ff 0, #3b4fd0 18%, #2a0f66 48%, #0a0424 80%); }
+.f-strom svg { display: block; width: 100%; height: 100%; }
+.st-weit { animation: s-strudel 7s linear infinite; }
+.st-nah { animation: s-strudel 3.5s linear infinite; }
+.st-blasen .blase { transform-origin: 0 0; animation: s-sog 3.2s ease-in infinite; }
+.st-blasen .b2 { animation-delay: -0.5s; } .st-blasen .b3 { animation-delay: -1.1s; } .st-blasen .b4 { animation-delay: -1.6s; } .st-blasen .b5 { animation-delay: -2.2s; } .st-blasen .b6 { animation-delay: -2.7s; }
+.st-kern { position: absolute; left: 50%; top: 52%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 4px #9ff6ff, 0 0 18px 9px rgba(150,90,255,0.7); animation: s-kern 2.2s ease-in-out infinite; }
+@keyframes s-strudel { to { transform: rotate(-360deg); } }
+@keyframes s-sog { 0% { transform: rotate(0deg) scale(1.15); opacity: 0; } 20% { opacity: 1; } 100% { transform: rotate(-260deg) scale(0.08); opacity: 0.2; } }
+@keyframes s-kern { 50% { transform: scale(1.35); } }
+/* Nachts läuft er ruhiger und dunkler */
+.s-fenster.nachts .f-strom { background: radial-gradient(circle at 50% 52%, #8aa6ff 0, #25228a 20%, #140845 50%, #04021a 80%); }
+.s-fenster.nachts .st-weit { animation-duration: 14s; opacity: 0.75; }
+.s-fenster.nachts .st-nah { animation-duration: 7s; }
 .f-gestalt { position: absolute; left: 50%; bottom: 0; width: 18px; height: 34px; margin-left: -9px; display: none; border-radius: 9px 9px 0 0; background: #000; }
 .f-gestalt::before { content: ''; position: absolute; top: 8px; left: 4px; width: 3px; height: 2px; background: #cff; box-shadow: 7px 0 0 #cff; }
 .s-fenster.drei .f-gestalt { display: block; animation: s-gestalt 9s ease-in-out infinite; }
@@ -2008,3 +2017,25 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .suite-zahl { width: 46px; padding: 8px 0; text-align: center; font: bold 1.4em 'Orbitron', monospace; color: #fff; background: #000; border: 1px solid #555; border-radius: 3px; }
 .suite-griff { padding: 10px 22px; }
 .suite-meldung { color: #a8875a; font-size: 0.85em; }
+
+/* Zeitreisen als Hologramm - gleicher Look wie Zeitfunk und Funkbuch */
+#suite-popup.holo { padding-bottom: 62px; background: radial-gradient(ellipse 70% 20% at 50% 100%, rgba(0,210,255,0.3), transparent 70%), rgba(0,3,8,0.94); }
+#suite-popup.holo::before { content: ''; position: absolute; left: 0; right: 0; bottom: 24px; height: 52%; pointer-events: none; background: linear-gradient(to top, rgba(0,230,255,0.3), rgba(0,230,255,0.02)); clip-path: polygon(3% 0, 97% 0, 56% 100%, 44% 100%); animation: holo-kegel 3s ease-in-out infinite alternate; }
+#suite-popup.holo::after { content: ''; position: absolute; bottom: 14px; left: 50%; width: 100px; height: 15px; margin-left: -50px; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse, #e6fcff 0 12%, #26d8ff 36%, #073040 70%); box-shadow: 0 0 22px #16c8ff, 0 -6px 34px rgba(0,220,255,0.6); }
+#suite-popup.holo .suite-karte { position: relative; z-index: 1; overflow: hidden; border-radius: 3px; border: 1px solid rgba(110,230,255,0.3);
+    background:
+        linear-gradient(#8ff0ff, #8ff0ff) left top / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) left top / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) right top / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) right top / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) left bottom / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) left bottom / 2px 26px,
+        linear-gradient(#8ff0ff, #8ff0ff) right bottom / 26px 2px, linear-gradient(#8ff0ff, #8ff0ff) right bottom / 2px 26px,
+        linear-gradient(rgba(0,120,160,0.2), rgba(0,70,100,0.3));
+    background-repeat: no-repeat; box-shadow: 0 0 26px rgba(0,220,255,0.35), inset 0 0 40px rgba(0,220,255,0.2);
+    animation: holo-auf 0.45s ease-out, holo-flackern 5s steps(1) 0.45s infinite; }
+#suite-popup.holo .suite-karte::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(130,235,255,0.1) 0 1px, transparent 1px 4px); animation: holo-zeilen 0.5s linear infinite; }
+#suite-popup.holo .suite-karte::after { content: ''; position: absolute; left: 0; right: 0; top: -60px; height: 54px; z-index: 3; pointer-events: none; background: linear-gradient(transparent, rgba(160,245,255,0.16), transparent); animation: holo-lauf 4.5s linear infinite; }
+#suite-popup.holo .suite-titel { text-align: center; letter-spacing: 3px; color: #c4f7ff; text-shadow: 0 0 10px #19d3ff, 1.5px 0 0 rgba(255,50,130,0.5), -1.5px 0 0 rgba(50,255,215,0.55); }
+#suite-popup.holo .suite-inhalt { color: #d2f7ff; text-shadow: 0 0 6px rgba(60,210,255,0.6); }
+#suite-popup.holo .suite-reise { border-bottom-color: rgba(130,235,255,0.3); }
+#suite-popup.holo .suite-jahr { color: #8ff0ff; }
+#suite-popup.holo .suite-fund { color: #7fc4d8; }
+#suite-popup.holo .suite-zu { border: 1px solid rgba(130,235,255,0.55); border-radius: 2px; background: rgba(0,200,255,0.1); color: #c4f7ff; text-shadow: 0 0 6px #19d3ff; box-shadow: inset 0 0 12px rgba(0,210,255,0.2); }
