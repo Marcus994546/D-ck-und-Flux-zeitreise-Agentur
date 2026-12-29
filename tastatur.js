@@ -18,7 +18,7 @@
     ];
     // Was oben im Fenster steht. Die Admin-Befehle sieht nur die Spielleitung.
     const BEFEHLE = ['log', 'protokoll', 'flugbericht', 'flux-reset', 'rekrutieren'];
-    const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', 'control'];
+    const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', '/kontakt', 'control'];
     const MAX_LAENGE = 60;
     let fenster = null, anzeige = null, liste = null, text = '', wiederholung = null;
 
