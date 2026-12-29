@@ -991,7 +991,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261229zf'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261229zg'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1571,7 +1571,16 @@ window.startGlobalNotification = function() {
         }, 1000);
     });
 
+// Die App aus dem Play Store (ab dem Vollbild-Paket: Startadresse mit ?app=voll) und die als Vollbild
+// installierte Web-App sind von selbst im Vollbild. Schaltet die Seite dann noch selbst um, blendet
+// Chrome nach jedem Seitenwechsel seinen Hinweis ein.
+try { if (new URLSearchParams(location.search).get('app') === 'voll') sessionStorage.setItem('flux_vollbild_app', '1'); } catch (e) {}
+function istVollbildApp() {
+    try { if (sessionStorage.getItem('flux_vollbild_app')) return true; } catch (e) {}
+    return window.matchMedia('(display-mode: fullscreen)').matches;
+}
 window.activateFullscreen = function() {
+    if (istVollbildApp()) return;
     const elem = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) return; // schon aktiv
     if (elem.requestFullscreen) {
