@@ -579,119 +579,114 @@
         background-image: repeating-linear-gradient(135deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px);
     }
 
+    /* 1. Gemälde: Goldrahmen mit Eckrosetten, Messinglampe und Schild */
     .item-offiziers-bild {
-        position: absolute; top: 45px; left: 50%; transform: translateX(-50%);
-        width: 50px; height: 75px; background-color: #111;
-        border: 4px ridge #5c3a21; outline: 2px solid #27140c; border-radius: 2px;
-        box-shadow: 0 10px 20px rgba(0,0,0,0.9);
+        position: absolute; top: 40px; left: 50%; transform: translateX(-50%);
+        width: 50px; height: 75px; background-color: #111; border: 1px solid #1c1204;
+        box-shadow: 0 0 0 2px #9c7122, 0 0 0 3px #f1d48a, 0 0 0 6px #8a611b, 0 0 0 7px #d9b25a, 0 0 0 8px #2a1a05, 0 12px 22px 6px rgba(0,0,0,0.85);
         background-image: url('Audio%20%26%20Bild/Mona-Lisa.png'); background-size: cover; background-position: center; z-index: 1;
     }
+    .bild-rosette { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2bf, #c9992f 55%, #5a3d0c); box-shadow: 0 1px 2px #000; }
+    .bild-rosette.r1 { left: -9px; top: -9px; } .bild-rosette.r2 { right: -9px; top: -9px; }
+    .bild-rosette.r3 { left: -9px; bottom: -9px; } .bild-rosette.r4 { right: -9px; bottom: -9px; }
     .bild-licht {
-        position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
-        width: 40px; height: 3px; background: #fff; box-shadow: 0 0 15px #ffcc00; border-radius: 2px;
+        position: absolute; top: -19px; left: 50%; transform: translateX(-50%);
+        width: 36px; height: 5px; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, #f6dd9a, #8a611b); box-shadow: 0 3px 6px #ffcc55;
     }
+    .bild-licht::before { content: ''; position: absolute; top: -4px; left: 50%; margin-left: -1px; width: 2px; height: 4px; background: #8a611b; }
+    .bild-licht::after {
+        content: ''; position: absolute; top: 5px; left: -10px; width: 56px; height: 66px; pointer-events: none;
+        background: linear-gradient(180deg, rgba(255,214,120,0.38), rgba(255,214,120,0)); clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+    }
+    .bild-schild { position: absolute; left: 50%; bottom: -17px; width: 20px; height: 5px; margin-left: -10px; border-radius: 1px; background: linear-gradient(180deg, #f1d48a, #9c7122); box-shadow: 0 1px 3px #000; }
+    .bild-schild::after { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 1px; background: #4a3208; }
 
-    /* 2. Offiziers-Bett mit rotem Teppich */
-    .item-offiziers-bett {
-        position: absolute; 
-        bottom: 55px; /* Ein Ticken nach unten/vorne geschoben */
-        left: 45px;
-        width: 120px; 
-        height: 45px;
-        z-index: 2; 
-        display: flex; 
-        align-items: flex-end; 
-        justify-content: flex-start;
-    }
-    
-    /* Der rote Teppich flach auf dem Boden und parallel zur Wand */
+    /* 2. Offiziers-Bett mit Teppich */
+    .item-offiziers-bett { position: absolute; bottom: 55px; left: 45px; width: 120px; height: 45px; z-index: 2; }
+
+    /* Teppich flach auf dem Boden, parallel zur linken Wand */
     .bett-teppich {
-        position: absolute; 
-        top: 30px; /* Gleicht die Bett-Verschiebung aus -> Startet exakt an der Hinterwand */
-        left: -5px; /* Greift exakt in die linke Raumecke (Bett 45px - 5px = 40px Kante) */
-        width: 150px; 
-        height: 60px; 
-        background: #600000; 
-        border-bottom: 2px solid #ffaa00; 
-        border-top: 2px solid #ffaa00;
-        z-index: 0; 
-        transform-origin: top left; 
-        /* Perspective für die Bodentiefe + skewX für die exakte Parallele zur linken Wand */
-        transform: perspective(400px) rotateX(60deg) skewX(-22deg); 
-        box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
-        background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.2) 5px, rgba(0,0,0,0.2) 10px);
+        position: absolute; top: 30px; left: -5px; width: 150px; height: 60px; z-index: 0; transform-origin: top left;
+        transform: perspective(400px) rotateX(60deg) skewX(-22deg);
+        background:
+            radial-gradient(ellipse 30px 17px at 50% 50%, #d9a441 0 18%, #3a0710 20% 34%, #d9a441 36% 42%, #7a0f1c 44% 70%, rgba(217,164,65,0.8) 72% 76%, transparent 78%),
+            repeating-linear-gradient(45deg, transparent 0 4px, rgba(0,0,0,0.22) 4px 8px),
+            repeating-linear-gradient(-45deg, transparent 0 4px, rgba(255,170,60,0.07) 4px 8px),
+            #6d0a14;
+        box-shadow: inset 0 0 0 2px #d9a441, inset 0 0 0 5px #3a0710, inset 0 0 0 6px #d9a441, inset 0 0 14px 8px rgba(0,0,0,0.55);
     }
+    .bett-teppich::before, .bett-teppich::after { content: ''; position: absolute; top: 2px; bottom: 2px; width: 6px; background: repeating-linear-gradient(180deg, #e0c38a 0 1px, transparent 1px 4px); }
+    .bett-teppich::before { left: -6px; } .bett-teppich::after { right: -6px; }
 
-
-    .bett-legs-side { position: absolute; bottom: -5px; width: 100%; display: flex; justify-content: space-around; z-index: 2; }
-    .bett-leg { width: 8px; height: 5px; background: #1a0d08; border-radius: 0 0 2px 2px; }
-    
-    .bett-frame-side {
-        width: 100%; height: 35px; background: linear-gradient(180deg, #5c3a21, #3e2723);
-        border: 2px solid #27140c; border-radius: 3px; display: flex; align-items: flex-end; justify-content: space-between;
-        position: relative; z-index: 4; box-shadow: 10px 10px 15px rgba(0,0,0,0.8);
+    .bett-kopf, .bett-fuss { position: absolute; bottom: -2px; z-index: 6; background: linear-gradient(90deg, #6d4326, #46281a 55%, #2c170c); border: 1px solid #1c0d06; box-shadow: 4px 6px 10px rgba(0,0,0,0.7); }
+    .bett-kopf { left: -6px; width: 16px; height: 62px; border-radius: 9px 9px 2px 2px; }
+    .bett-fuss { right: -5px; width: 12px; height: 40px; border-radius: 6px 6px 2px 2px; }
+    .bett-kopf::before, .bett-fuss::before { content: ''; position: absolute; left: 3px; right: 3px; top: 10px; bottom: 9px; border: 1px solid rgba(217,164,65,0.6); border-radius: 4px; box-shadow: inset 0 0 4px rgba(0,0,0,0.8); }
+    .bett-kopf::after, .bett-fuss::after { content: ''; position: absolute; top: -6px; left: 50%; margin-left: -4px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2bf, #c9992f 55%, #5a3d0c); }
+    .bett-rahmen { position: absolute; left: 6px; right: 4px; bottom: 2px; height: 15px; z-index: 3; background: linear-gradient(180deg, #7a4c2c, #46281a 70%, #2c170c); border-top: 1px solid #a8733f; box-shadow: 8px 9px 14px rgba(0,0,0,0.75); }
+    .bett-rahmen::after { content: ''; position: absolute; left: 6px; right: 6px; top: 5px; height: 4px; border: 1px solid rgba(217,164,65,0.55); border-radius: 2px; }
+    .bett-fuesse { position: absolute; left: 10px; right: 8px; bottom: -4px; display: flex; justify-content: space-between; z-index: 2; }
+    .bett-fuesse i { width: 7px; height: 6px; border-radius: 1px 1px 4px 4px; background: linear-gradient(180deg, #3b2113 50%, #c9992f); }
+    .bett-matratze { position: absolute; left: 8px; right: 5px; bottom: 17px; height: 12px; z-index: 3; border-radius: 4px 3px 0 0; background: linear-gradient(180deg, #fdfaf2, #c9c4b8); }
+    .bett-kissen { position: absolute; z-index: 4; border-radius: 7px 8px 5px 5px; background: linear-gradient(180deg, #ffffff, #cfd2dc); box-shadow: 1px 2px 4px rgba(0,0,0,0.45); }
+    .bett-kissen.k1 { left: 9px; bottom: 27px; width: 17px; height: 14px; transform: rotate(-10deg); }
+    .bett-kissen.k2 { left: 17px; bottom: 26px; width: 23px; height: 10px; }
+    .bett-decke {
+        position: absolute; left: 40px; right: 5px; bottom: 10px; height: 23px; z-index: 5; border-radius: 6px 4px 3px 3px;
+        background: linear-gradient(180deg, transparent 0 7px, #d9a441 7px 9px, transparent 9px), linear-gradient(180deg, #4a1d63, #2a0a3c 60%, #190524);
+        box-shadow: inset -6px 0 9px rgba(0,0,0,0.4), inset 0 2px 2px rgba(255,255,255,0.14);
     }
-    .bett-matratze-side {
-        width: 110px; height: 30px; background: #e0e0e0; border-left: 1px solid #999; border-right: 1px solid #999;
-        z-index: 3; position: relative; margin-bottom: -1px;
-    }
-    .bett-pillow-side { position: absolute; top: 4px; left: 6px; width: 22px; height: 12px; background: #fff; border-radius: 4px; box-shadow: 1px 2px 4px rgba(0,0,0,0.3); }
-    .bett-decke-side { position: absolute; bottom: 0; right: 0; width: 75%; height: 22px; background: #2a0a33; border-left: 4px solid #ffaa00; box-shadow: inset -5px 0 10px rgba(0,0,0,0.3); }
+    .bett-decke::before { content: ''; position: absolute; left: -3px; top: -1px; width: 8px; height: 100%; border-radius: 4px 2px 2px 4px; background: linear-gradient(90deg, #ffffff, #d5d2cc); box-shadow: 1px 0 3px rgba(0,0,0,0.5); }
+    .bett-decke::after { content: '★'; position: absolute; left: 50%; bottom: 1px; font-size: 9px; line-height: 10px; color: #d9a441; text-shadow: 0 0 4px rgba(255,200,80,0.8); }
 
-    .bett-headboard-side, .bett-footboard-side {
-        width: 10px; height: 100%; position: absolute; top: 0; z-index: 5;
-        background: linear-gradient(180deg, #5c3a21, #3e2723); border: 2px solid #27140c; border-bottom: none;
-    }
-    .bett-headboard-side { left: -6px; height: 120%; border-radius: 4px 0 0 0; }
-    .bett-footboard-side { right: -6px; height: 105%; border-radius: 0 4px 0 0; }
-
+    /* 3. Getränke-Vitrine */
     .item-offiziers-bar {
-        position: absolute; bottom: 70px; left: 48%;
-        width: 34px; height: 45px;
-        background: linear-gradient(180deg, #5c3a21, #3e2723);
-        border: 2px solid #27140c; border-top: 3px ridge #8b5a2b;
-        z-index: 2; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center;
-        box-shadow: 5px 15px 15px rgba(0,0,0,0.8);
+        position: absolute; bottom: 70px; left: 53%; width: 32px; height: 52px; z-index: 2; box-sizing: border-box;
+        background: linear-gradient(90deg, #6d4326, #46281a 60%, #2c170c); border: 1px solid #1c0d06; box-shadow: 5px 12px 15px rgba(0,0,0,0.8);
     }
-    .item-offiziers-bar::before, .item-offiziers-bar::after {
-        content: ''; position: absolute; top: 100%; width: 4px; height: 4px; background: #1a0d08;
-    }
-    .item-offiziers-bar::before { left: 4px; } .item-offiziers-bar::after { right: 4px; }
-    .bar-shelf { width: 90%; height: 2px; background: #27140c; display: flex; justify-content: space-around; align-items: flex-end; padding-bottom: 1px; box-shadow: 0 1px 2px rgba(255,255,255,0.1); }
-    
-    .bottle { position: relative; width: 5px; height: 11px; border-radius: 2px 2px 1px 1px; overflow: hidden; }
-    .bottle::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px; border-radius: 2px 2px 0 0; background: inherit; filter: brightness(1.2); }
-    .bottle-cap { position: absolute; bottom: 100%; left: 1px; width: 3px; height: 3px; background: #999; border-radius: 2px; box-shadow: 0 0 3px rgba(255,255,255,0.3); }
-    .bottle-1 { background: rgba(0, 255, 136, 0.9); box-shadow: 0 0 5px #0f8; }
-    .bottle-2 { background: rgba(255, 0, 255, 0.9); box-shadow: 0 0 5px #f0f; height: 8px; }
-    .bottle-3 { background: rgba(0, 255, 255, 0.9); box-shadow: 0 0 5px #0ff; height: 13px; }
+    .item-offiziers-bar::before { content: ''; position: absolute; left: -4px; right: -4px; top: -6px; height: 5px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #8b5a2b, #46281a); border-bottom: 1px solid #d9a441; }
+    .item-offiziers-bar::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: -5px; height: 4px; background: linear-gradient(90deg, #c9992f 0 5px, transparent 5px calc(100% - 5px), #c9992f calc(100% - 5px)); }
+    .bar-vitrine { position: absolute; left: 3px; right: 3px; top: 3px; height: 30px; overflow: hidden; border: 1px solid #d9a441; border-radius: 9px 9px 1px 1px; background: radial-gradient(ellipse at 50% 0, rgba(255,205,110,0.75), rgba(120,70,20,0.45) 55%, #140a04); }
+    .bar-vitrine::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.22) 36%, rgba(255,255,255,0.04) 45%, transparent 46%), linear-gradient(90deg, transparent calc(50% - 0.5px), #d9a441 calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+    .bar-brett { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(180deg, #d9a441, #5a3d0c); }
+    .bar-brett.o { top: 14px; } .bar-brett.u { bottom: 0; }
+    .flasche { position: absolute; border-radius: 2px 2px 1px 1px; }
+    .flasche::before { content: ''; position: absolute; bottom: 100%; left: 50%; width: 2px; height: 4px; margin-left: -1px; background: inherit; border-top: 2px solid #e8d9a8; }
+    .flasche::after { content: ''; position: absolute; left: 0; right: 0; top: 45%; height: 3px; background: rgba(255,245,215,0.85); }
+    .f1 { left: 3px; top: 6px; width: 4px; height: 8px; background: #1fbf7a; box-shadow: 0 0 5px #0f8; }
+    .f2 { left: 9px; top: 7px; width: 7px; height: 7px; border-radius: 50% 50% 2px 2px; background: #c8731f; box-shadow: 0 0 6px #ffa33a; }
+    .f3 { right: 3px; top: 5px; width: 4px; height: 9px; background: #1fb7d6; box-shadow: 0 0 5px #0ff; }
+    .f4 { left: 3px; bottom: 2px; width: 6px; height: 7px; background: #b4236f; box-shadow: 0 0 5px #f0f; }
+    .glas { position: absolute; bottom: 2px; width: 5px; height: 5px; border: 1px solid rgba(220,240,255,0.8); border-top: none; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, transparent 45%, rgba(230,150,40,0.85) 45%); }
+    .g1 { right: 9px; } .g2 { right: 2px; }
+    .bar-tueren { position: absolute; left: 3px; right: 3px; bottom: 2px; height: 14px; display: flex; gap: 2px; }
+    .bar-tueren i { position: relative; flex: 1; border: 1px solid #1c0d06; border-radius: 1px; background: linear-gradient(180deg, #5a361f, #3b2113); box-shadow: inset 0 0 0 2px rgba(217,164,65,0.3); }
+    .bar-tueren i::after { content: ''; position: absolute; top: 4px; width: 3px; height: 3px; border-radius: 50%; background: #f1d48a; }
+    .bar-tueren i:first-child::after { right: 2px; } .bar-tueren i:last-child::after { left: 2px; }
 
-    .bar-base { width: 90%; height: 5px; background: #27140c; position: absolute; bottom: 2px; left: 5%; }
-
-    .item-offiziers-desk {
-        position: absolute; bottom: 70px; right: 10%; width: 90px; height: 50px;
-        z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    }
-    .desk-platte-massive {
-        width: 100%; height: 18px; background: linear-gradient(180deg, #8b5a2b, #5c3a21);
-        border: 4px ridge #27140c; border-radius: 3px; z-index: 4;
-        box-shadow: -8px 10px 15px rgba(0,0,0,0.8); position: relative;
-    }
-    .desk-beine-massive { width: 85%; height: 32px; display: flex; justify-content: space-between; z-index: 3; }
-    .desk-bein { width: 12px; height: 100%; background: linear-gradient(90deg, #3e2723, #27140c); border-left: 1px solid #1a0d08; border-right: 1px solid #1a0d08; }
-    
-    .desk-holo-projector {
-        position: absolute; top: -5px; left: 50%; transform: translateX(-50%);
-        width: 24px; height: 4px; background: #111; border: 1px solid #444; box-shadow: inset 0 0 5px #0ff; border-radius: 2px 2px 0 0;
-    }
-    .desk-holo-stream {
-        position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
-        width: 55px; height: 40px; background: repeating-linear-gradient(0deg, rgba(0,255,255,0.1) 0px, rgba(0,255,255,0.3) 2px, transparent 3px, transparent 5px);
-        background-size: 100% 50px; border: 1px solid rgba(0,255,255,0.5); border-radius: 2px;
-        animation: holo-stream-play 1s linear infinite; box-shadow: 0 0 15px rgba(0,255,255,0.2);
-        display: flex; justify-content: center; align-items: center;
-    }
-    .desk-holo-stream::after { content: 'LIVE'; font-family: 'Orbitron'; font-size: 6px; color: #fff; text-shadow: 0 0 5px #0ff; }
+    /* 4. Holo-Schreibtisch */
+    .item-offiziers-desk { position: absolute; bottom: 70px; right: 10%; width: 84px; height: 50px; z-index: 3; }
+    .desk-platte { position: absolute; left: -2px; right: -2px; top: 14px; height: 8px; z-index: 4; border-radius: 3px; background: linear-gradient(180deg, #a9713a 0 2px, #7a4c2c 3px, #46281a); border-bottom: 1px solid #d9a441; box-shadow: 0 6px 9px rgba(0,0,0,0.7); }
+    .desk-leder { position: absolute; left: 22px; right: 22px; top: 14px; height: 2px; z-index: 5; background: #1f6b45; }
+    .desk-sockel { position: absolute; top: 22px; bottom: 0; width: 25px; z-index: 3; background: linear-gradient(90deg, #6d4326, #3b2113); border: 1px solid #1c0d06; box-shadow: -4px 6px 10px rgba(0,0,0,0.6); }
+    .desk-sockel.l { left: 1px; } .desk-sockel.r { right: 1px; }
+    .desk-sockel i { display: block; position: relative; height: 7px; margin: 1px 2px 0; border: 1px solid rgba(217,164,65,0.45); border-radius: 1px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.7); }
+    .desk-sockel i::after { content: ''; position: absolute; left: 50%; top: 2px; width: 7px; height: 2px; margin-left: -3.5px; border-radius: 1px; background: #f1d48a; }
+    .desk-blende { position: absolute; left: 26px; right: 26px; top: 22px; height: 7px; z-index: 2; background: #2c170c; border-bottom: 1px solid #5a361f; }
+    .desk-lampe { position: absolute; left: 6px; top: 3px; width: 17px; height: 7px; z-index: 6; border-radius: 9px 9px 2px 2px; background: linear-gradient(180deg, #3fae72, #13573a); box-shadow: 0 3px 8px 1px rgba(255,220,120,0.85); }
+    .desk-lampe::before { content: ''; position: absolute; left: 7px; top: 7px; width: 2px; height: 4px; background: #c9992f; }
+    .desk-lampe::after { content: ''; position: absolute; left: 3px; top: 10px; width: 10px; height: 2px; border-radius: 2px; background: #c9992f; }
+    .desk-papier { position: absolute; right: 7px; top: 11px; width: 15px; height: 3px; z-index: 5; background: #efe6cc; box-shadow: -2px 1px 0 #cfc4a2; transform: skewX(-20deg); }
+    .desk-feder { position: absolute; right: 5px; top: 1px; width: 3px; height: 12px; z-index: 6; border-radius: 80% 10% 80% 10%; background: linear-gradient(180deg, #fff, #9fb4c8); transform: rotate(24deg); }
+    .desk-holo-projector { position: absolute; top: 10px; left: 50%; margin-left: -11px; width: 22px; height: 4px; z-index: 6; border-radius: 3px 3px 0 0; background: #14171c; border-top: 1px solid #0ff; box-shadow: 0 0 8px #0ff; }
+    .holo-kegel { position: absolute; left: 50%; top: -13px; width: 34px; height: 23px; margin-left: -17px; z-index: 4; pointer-events: none; background: linear-gradient(0deg, rgba(0,255,255,0.4), rgba(0,255,255,0)); clip-path: polygon(0 0, 100% 0, 68% 100%, 32% 100%); }
+    .holo-globus { position: absolute; left: 50%; top: -23px; width: 26px; height: 26px; margin-left: -13px; z-index: 6; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(0,255,255,0.85); background: radial-gradient(circle at 35% 35%, rgba(160,255,255,0.35), rgba(0,255,255,0.06) 70%); box-shadow: 0 0 10px rgba(0,255,255,0.6), inset 0 0 8px rgba(0,255,255,0.4); animation: holo-schweben 3s ease-in-out infinite; }
+    .holo-globus i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(0,255,255,0.7); animation: holo-meridian 4s linear infinite; }
+    .holo-globus i:nth-child(2) { animation-delay: -1.33s; } .holo-globus i:nth-child(3) { animation-delay: -2.66s; }
+    .holo-globus::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,255,255,0.7); }
+    .holo-globus::after { content: ''; position: absolute; left: -6px; right: -6px; top: 8px; height: 8px; border: 1px solid rgba(255,200,80,0.8); border-radius: 50%; transform: rotate(-14deg); }
+    @keyframes holo-meridian { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.05); } 100% { transform: scaleX(1); } }
+    @keyframes holo-schweben { 50% { transform: translateY(-3px); } }
 
 
 /* ==== next block ==== */
@@ -1536,37 +1531,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Paradoxon-Filter: Quanten-Warp-Effekt - Strahl baut sich auf und schießt nach oben (stellvertretend
-   für "Richtung Artefakt-Archiv"), bei Fehlschlag stattdessen eine kleine Verpuffung. */
-@keyframes warp-beam-build {
-    0% { height: 0; opacity: 0; }
-    40% { height: 40vh; opacity: 1; }
-    70% { height: 60vh; opacity: 1; }
-    100% { height: 100vh; opacity: 0; }
-}
-.warp-beam {
-    width: 14px; background: linear-gradient(180deg, #00fff2, #0ff, transparent);
-    box-shadow: 0 0 20px #00fff2, 0 0 40px #0ff, 0 0 60px #00fff2;
-    animation: warp-beam-build 2.2s ease-in forwards;
-    border-radius: 8px;
-}
-@keyframes warp-fizzle-pop {
-    0% { transform: scale(0.3); opacity: 1; }
-    60% { transform: scale(1.4); opacity: 0.6; }
-    100% { transform: scale(1.8); opacity: 0; }
-}
-.warp-fizzle {
-    width: 60px; height: 60px; border-radius: 50%;
-    background: radial-gradient(circle, #ff4444, #661111 70%, transparent);
-    box-shadow: 0 0 30px #ff4444;
-    animation: warp-fizzle-pop 1.2s ease-out forwards;
-}
-.warp-result {
-    margin-top: 20px; font-family: 'Orbitron', monospace; font-size: 0.95em;
-    padding: 10px 18px; border-radius: 4px; text-align: center;
-}
-.warp-result.warp-success { color: #00fff2; text-shadow: 0 0 10px #00fff2; border: 1px solid #00fff2; background: rgba(0,255,242,0.08); }
-.warp-result.warp-fail { color: #ff6666; text-shadow: 0 0 10px #ff4444; border: 1px solid #ff4444; background: rgba(255,68,68,0.08); }
 
 /* === SUBRAUM-NEXUS: 5 echte, klickbare Gegenstände im Raum === */
 

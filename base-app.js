@@ -821,6 +821,8 @@
         // Detailansicht hinweg - das hat die Verteilung der Icons durcheinandergebracht, siehe
         // dieselbe Ursache beim Subraum-Nexus-Fix).
         const targetId = window._roomAreaTargetId || 'room-area';
+        // Die große Raumansicht gehört nur dann uns, wenn dort gerade das Archiv offen ist.
+        if (targetId === 'room-area' && window._offenerRaum !== 'ARTEFAKT-ARCHIV') return;
         const container = document.getElementById(targetId);
         if (!container) return;
         const collected = Array.isArray(gameState.collectedArtifacts) ? gameState.collectedArtifacts : [];
@@ -969,7 +971,6 @@
         gameState.artefaktSpuren.push(name);
         gameState.pendingRewards.credits += SPUR_CREDITS;
         if (typeof showInfoToast === 'function') showInfoToast('Archiv: Die Geschichte von „' + name.replace(/^\S+\s/, '') + '“ ist erforscht (+' + SPUR_CREDITS + ' Credits).');
-        if (typeof window.triggerParadoxWarpEffect === 'function') window.triggerParadoxWarpEffect();
         if (typeof renderArtifactCollection === 'function') renderArtifactCollection();
     }
 
@@ -3110,6 +3111,7 @@
 
     window.openRoom = (type) => {
         if (type === 'ARTEFAKT-ARCHIV') holeSpurenImArchivAb();
+        window._offenerRaum = type;
         window._roomOpenedFromView = (document.getElementById('view-ausbaumenu').style.display !== 'none') ? 'ausbaumenu' : 'aktive-basis';
         document.getElementById('view-aktive-basis').style.display = 'none';
         document.getElementById('view-ausbaumenu').style.display = 'none';
@@ -4503,34 +4505,22 @@ window.spawnFurniture = (type, count) => {
 
     if (type === 'offiziers_bild') {
         item.classList.add('item-offiziers-bild');
-        item.innerHTML = '<div class="bild-licht"></div>';
+        item.innerHTML = '<div class="bild-licht"></div><span class="bild-rosette r1"></span><span class="bild-rosette r2"></span><span class="bild-rosette r3"></span><span class="bild-rosette r4"></span><div class="bild-schild"></div>';
     } else if (type === 'offiziers_bett') {
         item.classList.add('item-offiziers-bett');
-        item.innerHTML = `
-            <div class="bett-teppich"></div>
-            <div class="bett-legs-side"><div class="bett-leg"></div><div class="bett-leg"></div><div class="bett-leg"></div></div>
-            <div class="bett-frame-side">
-                <div class="bett-headboard-side holz-carving"></div>
-                <div class="bett-matratze-side"><div class="bett-pillow-side"></div><div class="bett-decke-side"></div></div>
-                <div class="bett-footboard-side holz-carving"></div>
-            </div>`;
+        item.innerHTML = '<div class="bett-teppich"></div><div class="bett-fuesse"><i></i><i></i><i></i></div><div class="bett-rahmen"></div>' +
+            '<div class="bett-matratze"></div><div class="bett-kissen k1"></div><div class="bett-kissen k2"></div><div class="bett-decke"></div>' +
+            '<div class="bett-kopf"></div><div class="bett-fuss"></div>';
     } else if (type === 'offiziers_bar') {
         item.classList.add('item-offiziers-bar');
-        item.innerHTML = `
-            <div class="bar-shelf"><div class="bottle bottle-1"><div class="bottle-cap"></div></div><div class="bottle bottle-2"><div class="bottle-cap"></div></div></div>
-            <div class="bar-shelf"><div class="bottle bottle-3"><div class="bottle-cap"></div></div><div class="bottle bottle-1"><div class="bottle-cap"></div></div></div>
-            <div class="bar-base holz-carving"></div>
-        `;
+        item.innerHTML = '<div class="bar-vitrine"><span class="bar-brett o"></span><span class="bar-brett u"></span>' +
+            '<span class="flasche f1"></span><span class="flasche f2"></span><span class="flasche f3"></span><span class="flasche f4"></span>' +
+            '<span class="glas g1"></span><span class="glas g2"></span></div><div class="bar-tueren"><i></i><i></i></div>';
     } else if (type === 'offiziers_desk') {
         item.classList.add('item-offiziers-desk');
-        item.innerHTML = `
-            <div class="desk-platte-massive holz-carving">
-                <div class="desk-holo-stream"></div>
-                <div class="desk-holo-projector"></div>
-            </div>
-            <div class="desk-beine-massive">
-                <div class="desk-bein"></div><div class="desk-bein"></div>
-            </div>`;
+        item.innerHTML = '<div class="desk-sockel l"><i></i><i></i><i></i></div><div class="desk-sockel r"><i></i><i></i><i></i></div><div class="desk-blende"></div>' +
+            '<div class="desk-platte"></div><div class="desk-leder"></div><div class="desk-lampe"></div><div class="desk-papier"></div><div class="desk-feder"></div>' +
+            '<div class="holo-kegel"></div><div class="holo-globus"><i></i><i></i><i></i></div><div class="desk-holo-projector"></div>';
     }
     room.appendChild(item);
 };
@@ -6237,20 +6227,6 @@ window.sellChronosZelle = async function() {
     } else {
         if (typeof showCustomAlert === 'function') showCustomAlert('System: Keine Chronos-Zelle zum Verkaufen vorhanden.');
     }
-};
-
-// === PARADOXON-FILTER: visueller Quanten-Warp-Effekt (Strahl ins Archiv / Verpuffung) ===
-// Läuft als eigenständiges Vollbild-Overlay, unabhängig davon, welcher Raum gerade geöffnet ist -
-// so wird der Effekt garantiert sichtbar, auch wenn der Zyklus im Hintergrund abgeschlossen wird.
-window.triggerParadoxWarpEffect = function(name) {
-    const overlay = document.getElementById('paradox-warp-overlay');
-    if (!overlay) return;
-    overlay.innerHTML = '<div class="warp-beam"></div><div class="warp-result warp-success">◈ VERBORGENE SPUR FREIGELEGT ◈</div>';
-    overlay.style.display = 'flex';
-    setTimeout(() => {
-        overlay.style.display = 'none';
-        overlay.innerHTML = '';
-    }, 2600);
 };
 
 // === SUBRAUM-NEXUS: VIP-Raum mit 5 interaktiven Stationen ===
