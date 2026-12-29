@@ -2108,7 +2108,6 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .i-tafel b { display: block; font-size: 6px; letter-spacing: 0; }
 .i-tafel i { display: block; height: 1px; margin: 6px 5px 0; background: rgba(255,233,181,0.55); }
 .i-tafel span { display: block; margin-top: 7px; font-size: 12px; }
-.i-namen > .suite-text { margin-bottom: 8px; }
 
 .i-schatten { position: absolute; z-index: 1; opacity: 0.85; fill: #000; filter: drop-shadow(0 0 4px rgba(150,120,95,0.75)) drop-shadow(0 0 9px rgba(120,90,70,0.45)); }
 .i-eisen { position: absolute; left: 50px; top: 40px; z-index: 3; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.9)); }
@@ -2127,3 +2126,15 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .i-schlag { position: absolute; inset: 0; z-index: 7; pointer-events: none; filter: drop-shadow(0 0 6px #0ff); animation: i-zuck 0.45s linear; }
 .i-schlag svg { width: 100%; height: 100%; }
 .i-stoss .kern-gehaeuse { animation: i-zittern 0.1s linear infinite !important; box-shadow: 0 0 34px #0ff; }
+
+/* Goldene Gedenktafel des Impuls-Kondensators */
+#suite-popup:has(.i-namen) .suite-karte { position: relative; padding: 24px 18px 18px; border: 3px solid #f3d27a; border-radius: 8px; background: linear-gradient(115deg, transparent 38%, rgba(255,250,220,0.55) 47%, transparent 57%), linear-gradient(160deg, #f6dc8e 0%, #c99a3c 38%, #a5761f 62%, #e3bd62 100%); box-shadow: inset 0 0 0 3px #7a5414, inset 0 0 0 5px #f0cf78, inset 0 0 28px rgba(80,50,0,0.45), 0 14px 34px rgba(0,0,0,0.85); }
+#suite-popup:has(.i-namen) .suite-karte::before { content: ''; position: absolute; inset: 10px; pointer-events: none; background: radial-gradient(circle 5px at 5px 5px, #fff3c4 0 1.5px, #8a5f17 4px, transparent 5px), radial-gradient(circle 5px at calc(100% - 5px) 5px, #fff3c4 0 1.5px, #8a5f17 4px, transparent 5px), radial-gradient(circle 5px at 5px calc(100% - 5px), #fff3c4 0 1.5px, #8a5f17 4px, transparent 5px), radial-gradient(circle 5px at calc(100% - 5px) calc(100% - 5px), #fff3c4 0 1.5px, #8a5f17 4px, transparent 5px); }
+#suite-popup:has(.i-namen) .suite-titel { text-align: center; font-size: 1.05em; letter-spacing: 4px; color: #3d2705; text-shadow: 0 1px 0 rgba(255,244,200,0.85); margin-bottom: 8px; }
+#suite-popup:has(.i-namen) .suite-inhalt { color: #3d2705; font-family: Georgia, 'Times New Roman', serif; text-align: center; text-shadow: 0 1px 0 rgba(255,244,200,0.75); padding: 0 6px; }
+.i-bilanz { font-size: 0.85em; font-style: italic; padding-bottom: 8px; border-bottom: 2px groove #f0d488; }
+.i-leer { padding: 18px 0 8px; font-style: italic; }
+.i-eintrag { padding: 9px 0 8px; border-bottom: 1px solid rgba(90,58,8,0.35); box-shadow: 0 1px 0 rgba(255,240,190,0.55); }
+.i-name { font-size: 1.3em; font-weight: bold; letter-spacing: 1px; font-variant: small-caps; overflow-wrap: anywhere; }
+.i-wann { font-size: 0.78em; }
+#suite-popup:has(.i-namen) .suite-zu { align-self: center; padding: 9px 26px; border: 2px solid #f0d488; background: linear-gradient(180deg, #7a5618, #4a3208); color: #ffeeb8; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }

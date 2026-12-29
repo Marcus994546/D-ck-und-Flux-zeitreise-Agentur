@@ -256,20 +256,19 @@
             ? ['Komm schon. Komm schon.', 'Ich darf da nicht rein. Steht im Protokoll.', 'Ich schaue erst wieder hin, wenn es aufhört.']
             : ['Leer ist mir die Kammer am liebsten.', 'Ich passe auf das Pult auf.', 'Wer als Nächstes? Nicht mich ansehen.']) + '“');
     }
+    // Die Namen stehen graviert auf einer goldenen Tafel (Aussehen in base-style.css).
     function tafel() {
-        const s = daten(), inhalt = el('suite-reisen i-namen');
-        inhalt.appendChild(el('suite-text', 'Überstanden: ' + (s.ueberlebt || 0) + ' · Geblieben: ' + s.gefallen.length));
-        if (!s.gefallen.length) inhalt.appendChild(el('suite-text', 'Noch kein Name. Möge es so bleiben.'));
+        const s = daten(), inhalt = el('i-namen');
+        inhalt.appendChild(el('i-bilanz', 'Überstanden: ' + (s.ueberlebt || 0) + ' · Geblieben: ' + s.gefallen.length));
+        if (!s.gefallen.length) inhalt.appendChild(el('i-leer', 'Noch kein Name. Möge es so bleiben.'));
         s.gefallen.slice().reverse().forEach(g => {
             const zurueck = !(gameState.deadAgents || []).some(d => d.id === g.id);
-            const zeile = el('suite-reise');
-            zeile.appendChild(el('suite-jahr', new Date(g.ts).toLocaleDateString('de-DE')));
-            const rechts = el('suite-ort', g.name);
-            rechts.appendChild(el('suite-fund', 'Level ' + g.level + (zurueck ? ' · ↩ zurückgeholt' : '')));
-            zeile.appendChild(rechts);
+            const zeile = el('i-eintrag');
+            zeile.appendChild(el('i-name', g.name));
+            zeile.appendChild(el('i-wann', 'Level ' + g.level + ' · ' + new Date(g.ts).toLocaleDateString('de-DE') + (zurueck ? ' · ↩ zurückgeholt' : '')));
             inhalt.appendChild(zeile);
         });
-        window.suiteFensterAuf('GEFALLENEN-TAFEL', inhalt);
+        window.suiteFensterAuf('IN GEDENKEN', inhalt);
     }
     let entePlatscht = false;
     function ente(k) {
