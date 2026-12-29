@@ -911,7 +911,6 @@ window.startGlobalNotification = function() {
         } catch (e) {
             console.error("Cloud-Ladefehler:", e);
             if (!neuLadenTimer) {
-                if (typeof window.zeigeInfo === 'function') window.zeigeInfo('Keine Verbindung: Dein Fortschritt wird noch geladen. Bis dahin wird nichts gespeichert.');
                 neuLadenTimer = setTimeout(() => { neuLadenTimer = null; window.loadProgress(); }, 5000);
             }
         }
@@ -992,7 +991,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261229t'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261229u'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
