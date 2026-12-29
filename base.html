@@ -284,6 +284,10 @@
         <h3 id="artifact-detail-name" style="color:#c060ff; text-shadow:0 0 10px #c060ff; margin-top:0; font-size:1em;">-</h3>
         <p style="font-size:0.75em; color:#aaa; margin-bottom:0;">Jahr: <b id="artifact-detail-year" style="color:#c060ff;">-</b></p>
         <p id="artifact-detail-story" style="font-size:0.85em; color:#e0c0ff; margin-top:10px; line-height:1.5; font-family:sans-serif;">-</p>
+        <div id="artifact-detail-spur" style="display:none; margin-top:12px; padding:10px 12px; text-align:left; border-left:3px solid #4dd0ff; background:rgba(77,208,255,0.08);">
+            <div style="font-size:0.65em; letter-spacing:2px; color:#4dd0ff; margin-bottom:6px;">◈ VERBORGENE SPUR</div>
+            <div id="artifact-detail-spur-text" style="font-size:0.82em; line-height:1.55; color:#cdeeff; font-family:sans-serif;"></div>
+        </div>
         <button id="btn-schallplatte-anhoeren" style="display:none; width:100%; margin-top:12px; background:#c060ff; color:#000; border:none; padding:10px; font-family:'Orbitron'; font-weight:bold; cursor:pointer;" onclick="window.schallplatteAnhoeren()">🎵 SCHALLPLATTE ANHÖREN</button>
         <div id="schallplatte-status" style="font-size:0.7em; color:#ff8080; margin-top:6px; font-family:sans-serif;"></div>
         <audio id="schallplatte-audio" src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/99%20Luftbalogs.mp3" preload="none" onerror="const s=document.getElementById('schallplatte-status'); if(s) s.innerText='⚠ Audiodatei konnte nicht geladen werden (URL prüfen).';"></audio>
@@ -541,7 +545,8 @@
 <script src="schreibfeld.js?v=20261229e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
-<script src="base-app.js?v=20261228m"></script>
+<script src="spuren.js?v=20261229j"></script>
+<script src="base-app.js?v=20261229j"></script>
 <script src="codeknacker.js?v=20261227b"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
 <script src="zeitfunk.js?v=20261228a"></script>

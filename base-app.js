@@ -77,7 +77,7 @@
     };
 
     // --- GAME STATE & RÄUME ---
-    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, codeknacker: {}, zeitfunk: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
+    let gameState = { baseData: [{x:2, y:2, type:'ZENTRALE', lvl:1}], credits: 0, materieZellen: 0, chronosZellen: 0, collectedArtifacts: [], artefaktSpuren: [], horizonMissions: [], overdriveStartTs: null, overdriveEndTs: null, overdrivePct: 100, boostFenster: [], deadAgents: [], pendingDrop: null, zeitriss: {}, codeknacker: {}, zeitfunk: {}, userLevel: 1, agents: [], agentSystemUnlocked: false, pendingRewards: { credits: 0, materiezellen: 0, chronoszellen: 0 } };
     // Gespeichert wird erst, wenn die Basis vollständig aus der Cloud geladen wurde.
     let basisGeladen = false;
 
@@ -126,7 +126,13 @@
     // --- Weitere raumspezifische Level-Formeln (alle mit Untergrenze gegen 0/negativ) ---
     function scaledQuantenLaborBonusPct(lvl) { return 2 + (lvl - 1) * 1; } // 2%, +1%/Lvl
     function scaledOverdrivePct(lvl) { return 50 + (lvl - 1) * (40 / 9); } // 50% -> 90% bei Lvl10
-    function scaledQuantumWarpChancePct(lvl) { return 30 + (lvl - 1) * 5; } // 30% -> 75% bei Lvl10
+    function scaledSpurenStunden(lvl) { return 4 - (lvl - 1) * 2 / 9; } // 4h -> 2h bei Lvl10
+    const SPUR_CREDITS = 200;
+    // Gesammelte Artefakte, deren verborgene Spur noch niemand freigelegt hat.
+    function offeneSpuren() {
+        const gefunden = gameState.artefaktSpuren || [], texte = window.VERBORGENE_SPUREN || {};
+        return (gameState.collectedArtifacts || []).filter(n => texte[n] && !gefunden.includes(n));
+    }
     function scaledArchivJourneyMinutes(lvl) { return Math.max(5, 30 - (lvl - 1) * 2); }
     function scaledTechnikDeckDiscountPct(lvl) { return 5 + (lvl - 1) * 2; }
     function scaledImpulsCredits(lvl) { return 1000 + (lvl - 1) * 100; }
@@ -164,9 +170,8 @@
         // Globaler Speed-Boost für 1h (siehe neuesBoostFenster) - eigene Sonderbehandlung, da
         // der Effekt sich NICHT auf den eigenen Zyklus, sondern auf alle ANDEREN Timer bezieht.
         'HOCHSPANNUNGS-VERTEILER': { hours: 1, effect: 'overdrive' },
-        // Nur nutzbar bei aktivem Horizont-Auftrag - Sonderbehandlung in moveAgentTo() und
-        // applyAgentReward().
-        'PARADOXON-FILTER':       { hours: 5 / 60, effect: 'quantum_warp' },
+        // Untersucht ein Artefakt aus dem Archiv - Dauer je nach Raum-Level (scaledSpurenStunden).
+        'PARADOXON-FILTER':       { hours: 4, effect: 'spurensuche' },
         // Läuft ZUSÄTZLICH zur eigenen (immer aktiven) passiven Credit-Produktion - siehe
         // tickPassiveRooms(). Ein Raum kann beides gleichzeitig sein.
         'SUBRAUM-NEXUS':          { hours: 3, effect: 'materiezelle', amount: 1 }
@@ -594,13 +599,14 @@
         const collected = Array.isArray(gameState.collectedArtifacts) ? gameState.collectedArtifacts : [];
         let html = '<div style="font-size:0.75em; color:#c060ff; margin-bottom:8px; font-weight:bold;">' + collected.length + ' / ' + ARTEFAKTE.length +
             (collected.length >= ARTEFAKTE.length ? ' — Das Archiv ist vollständig' : ' — Die Geschichte der Zeitlinie setzt sich langsam zusammen') +
+            '<span style="display:block; font-weight:normal; opacity:0.85; font-size:0.9em; color:#4dd0ff;">◈ Verborgene Spuren: ' + (gameState.artefaktSpuren || []).length + ' / ' + ARTEFAKTE.length + '</span>' +
             '<span style="display:block; font-weight:normal; opacity:0.7; font-size:0.9em;">(Zeitachsen-Terminal im Raum anklicken)</span></div>';
         if (collected.length === 0) {
             html += '<div style="font-size:0.7em; color:#666; font-style:italic;">Noch keine Artefakte geborgen.</div>';
         } else {
             html += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(90px, 1fr)); gap:6px;">';
             collected.forEach(function(name) {
-                html += '<div class="artifact-shelf-slot" title="' + name.replace(/"/g, '&quot;') + '" onclick="window.showArtifactDetail(\'' + name.replace(/'/g, "\\'") + '\')">' + name + '</div>';
+                html += '<div class="artifact-shelf-slot" title="' + name.replace(/"/g, '&quot;') + '" onclick="window.showArtifactDetail(\'' + name.replace(/'/g, "\\'") + '\')">' + name + ((gameState.artefaktSpuren || []).includes(name) ? ' <span style="color:#4dd0ff;">◈</span>' : '') + '</div>';
             });
             html += '</div>';
         }
@@ -645,7 +651,7 @@
             if (istGesammelt) {
                 html += '<div style="display:flex; gap:10px; align-items:center; padding:8px; border-left:3px solid #c060ff; margin-bottom:4px; cursor:pointer;" onclick="window.showArtifactDetail(\'' + a.name.replace(/'/g, "\\'") + '\')">' +
                     '<span style="font-size:1.4em;">' + a.icon + '</span>' +
-                    '<div><div style="color:#c060ff; font-size:0.8em; font-weight:bold;">' + a.year + '</div><div style="color:#ddd; font-size:0.75em;">' + a.name.replace(/^\S+\s/, '') + '</div></div>' +
+                    '<div><div style="color:#c060ff; font-size:0.8em; font-weight:bold;">' + a.year + ((gameState.artefaktSpuren || []).includes(a.name) ? ' <span style="color:#4dd0ff;">◈</span>' : '') + '</div><div style="color:#ddd; font-size:0.75em;">' + a.name.replace(/^\S+\s/, '') + '</div></div>' +
                 '</div>';
             } else {
                 html += '<div style="display:flex; gap:10px; align-items:center; padding:8px; border-left:3px solid #333; margin-bottom:4px; opacity:0.5;">' +
@@ -687,6 +693,12 @@
         if (nameEl) nameEl.innerText = a.name;
         if (yearEl) yearEl.innerText = a.year;
         if (storyEl) storyEl.innerText = a.story;
+        const spurBox = document.getElementById('artifact-detail-spur');
+        if (spurBox) {
+            const frei = (gameState.artefaktSpuren || []).includes(a.name) && window.VERBORGENE_SPUREN;
+            spurBox.style.display = frei ? 'block' : 'none';
+            document.getElementById('artifact-detail-spur-text').innerText = frei ? window.VERBORGENE_SPUREN[a.name] : '';
+        }
         const listenBtn = document.getElementById('btn-schallplatte-anhoeren');
         if (listenBtn) listenBtn.style.display = a.name.includes('Schallplatte') ? 'block' : 'none';
         const audio = document.getElementById('schallplatte-audio');
@@ -968,6 +980,7 @@
                         if (agent.location === 'KI-KERNMATRIX') baseHours = scaledKiKernmatrixMinutes(roomLevelOf('KI-KERNMATRIX')) / 60;
                         else if (agent.location === 'SCANNER-PHALANX') baseHours = scaledScannerMinutes(roomLevelOf('SCANNER-PHALANX')) / 60;
                         else if (agent.location === 'FUNK-RELAIS "HORIZONT"') baseHours = scaledHorizonMinutes(roomLevelOf('FUNK-RELAIS "HORIZONT"')) / 60;
+                        else if (agent.location === 'PARADOXON-FILTER') baseHours = scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER'));
                         agent.taskDurationMs = istGefahrRaum(agent.location)
                             ? Math.round(baseHours * 3600000 * adminTimeFactor())
                             : agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
@@ -977,15 +990,6 @@
                             const pct = scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'));
                             neuesBoostFenster('overdrive', now, agent.taskDurationMs, pct);
                             if (typeof showInfoToast === 'function') showInfoToast('System-Overdrive aktiviert: Alle anderen Timer laufen für die Dauer ' + Math.round(pct) + '% schneller!');
-                        } else if (agent.location === 'PARADOXON-FILTER') {
-                            // Der älteste aktive Horizont-Auftrag wird sofort beim Start verbraucht
-                            // (FIFO), unabhängig vom späteren Erfolg des Quanten-Warps. Mehrere
-                            // Aufträge können gleichzeitig bestehen - nur einer wird verbraucht.
-                            if (Array.isArray(gameState.horizonMissions) && gameState.horizonMissions.length > 0) {
-                                gameState.horizonMissions.shift();
-                            }
-                            if (typeof renderHorizonStatus === 'function') renderHorizonStatus();
-                            if (typeof showInfoToast === 'function') showInfoToast('Paradoxon-Filter: Quanten-Warp initiiert - ein Horizont-Auftrag verbraucht.');
                         }
                     } else {
                         agent.state = 'idle';
@@ -1072,17 +1076,17 @@
                             if (typeof showCustomAlert === 'function') showCustomAlert('Hochspannungs-Verteiler: Agent wurde vom Overdrive getötet und dauerhaft gelöscht.');
                         }
                         changed = true;
-                    } else if (task.effect === 'quantum_warp') {
-                        const uncollected = ARTEFAKTE.filter(a => !gameState.collectedArtifacts.includes(a.name));
-                        const chancePct = scaledQuantumWarpChancePct(roomLevelOf('PARADOXON-FILTER'));
-                        const success = uncollected.length > 0 && Math.random() * 100 < chancePct;
-                        if (success) {
-                            const picked = uncollected[Math.floor(Math.random() * uncollected.length)];
-                            gameState.collectedArtifacts.push(picked.name);
-                            pruefeArchivMeilenstein();
+                    } else if (task.effect === 'spurensuche') {
+                        const offen = offeneSpuren();
+                        if (offen.length) {
+                            const name = offen[Math.floor(Math.random() * offen.length)];
+                            if (!Array.isArray(gameState.artefaktSpuren)) gameState.artefaktSpuren = [];
+                            gameState.artefaktSpuren.push(name);
+                            gameState.pendingRewards.credits += SPUR_CREDITS;
+                            if (typeof showInfoToast === 'function') showInfoToast('Paradoxon-Filter: Verborgene Spur freigelegt bei „' + name.replace(/^\S+\s/, '') + '“ (+' + SPUR_CREDITS + ' Credits). Sieh im Archiv nach.');
+                            if (typeof window.triggerParadoxWarpEffect === 'function') window.triggerParadoxWarpEffect(name);
                             if (typeof renderArtifactCollection === 'function') renderArtifactCollection();
                         }
-                        if (typeof triggerParadoxWarpEffect === 'function') triggerParadoxWarpEffect(success);
                         sendAgentHome(agent);
                         changed = true;
                     } else if (task.effect === 'spawn_agent') {
@@ -1199,9 +1203,13 @@
             if (typeof showCustomAlert === 'function') showCustomAlert('Der Starter-Agent darf den Hochspannungs-Verteiler nicht betreten - Schutz vor Löschung.');
             return;
         }
-        if (targetType === 'PARADOXON-FILTER' && (!Array.isArray(gameState.horizonMissions) || gameState.horizonMissions.length === 0)) {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Paradoxon-Filter benötigt einen aktiven Zeitreise-Auftrag aus dem Funk-Relais "Horizont".');
-            return;
+        if (targetType === 'PARADOXON-FILTER') {
+            // Nicht mehr Agenten hineinschicken, als es offene Spuren gibt.
+            const unterwegs = gameState.agents.filter(a => a !== agent && (a.targetRoom === targetType || (a.location === targetType && a.state === 'working'))).length;
+            if (offeneSpuren().length <= unterwegs) {
+                if (typeof showCustomAlert === 'function') showCustomAlert('Der Paradoxon-Filter findet im Archiv nichts, was noch untersucht werden kann.');
+                return;
+            }
         }
         if (targetType === 'SCANNER-PHALANX' && gameState.agents.length >= getAgentLimit()) {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agenten-Limit erreicht (' + getAgentLimit() + '). Kein neuer Agent kann rekrutiert werden.');
@@ -1247,7 +1255,7 @@
 
     const roomTypes = [
         { n: 'FLUX-REAKTOR', d: 'Energieerzeugung für die Basis.' }, { n: 'HOCHSPANNUNGS-VERTEILER', d: 'Stabilisiert das Stromnetz.' },
-        { n: 'QUANTEN-LABOR', d: 'Ermöglicht technische Forschung.' }, { n: 'PARADOXON-FILTER', d: 'Riskanter Quanten-Warp zur Artefakt-Bergung.' },
+        { n: 'QUANTEN-LABOR', d: 'Ermöglicht technische Forschung.' }, { n: 'PARADOXON-FILTER', d: 'Legt verborgene Spuren an deinen Artefakten frei.' },
         { n: 'ARTEFAKT-ARCHIV', d: 'Generiert passives Einkommen.' }, { n: 'TECHNIK-DECK', d: 'Rabatte auf neue Flux-Modelle.' },
         { n: 'AGENTEN-QUARTIERE', d: 'Erhöht das Personal-Limit.' }, { n: 'SERVER-HUB', d: 'Fängt Nachrichten aus der Zukunft ab.' },
         { n: 'IMPULS-KONDENSATOR', d: 'Speichert massive Energiemengen.' }, { n: 'OSZILLATIONS-KAMMER', d: 'Frequenz-Feinabstimmung.' },
@@ -1383,6 +1391,7 @@
                     if (Array.isArray(data.agents)) gameState.agents = data.agents;
                     if (data.agentSystemUnlocked) gameState.agentSystemUnlocked = true;
                     if (Array.isArray(data.collectedArtifacts)) gameState.collectedArtifacts = data.collectedArtifacts;
+                    if (Array.isArray(data.artefaktSpuren)) gameState.artefaktSpuren = data.artefaktSpuren;
                     if (Array.isArray(data.horizonMissions)) gameState.horizonMissions = data.horizonMissions;
                     if (Array.isArray(data.deadAgents)) gameState.deadAgents = data.deadAgents;
                     gameState.pendingDrop = data.pendingDrop || null;
@@ -1461,6 +1470,7 @@
                     agents: gameState.agents,
                     agentSystemUnlocked: gameState.agentSystemUnlocked,
                     collectedArtifacts: gameState.collectedArtifacts,
+                    artefaktSpuren: gameState.artefaktSpuren || [],
                     horizonMissions: gameState.horizonMissions,
                     deadAgents: gameState.deadAgents,
                     overdriveStartTs: gameState.overdriveStartTs,
@@ -2258,7 +2268,7 @@
         'OSZILLATIONS-KAMMER': 'Ein exklusiver Raum, der ausschließlich vom allerersten Agenten (★) betreten werden darf. Ein Zyklus dauert 15 Stunden und liefert Materiezellen nach der generischen Zwei-Level-Formel. Solange der Starter-Agent hier aktiv arbeitet, bekommen ZUSÄTZLICH alle Agenten in der Basis einen Zeit-Boost: 5% auf Level 1, +0,5% pro weiterem Level - unabhängig von einem eventuell laufenden Hochspannungs-Verteiler-Overdrive, beide können gleichzeitig aktiv sein.',
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level. Nach dem Bericht geht der Agent über die Schlafkammer in die TEMPORAL TIME FORGE und wartet dort auf den Start.',
         'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der gewonnene Vorsprung bleibt den anderen auch danach erhalten. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
-        'PARADOXON-FILTER': 'Ein instabiler Quanten-Warp-Versuch, der in nur 5 Minuten direkt ein Artefakt ins Archiv holen kann - vorausgesetzt, es liegt gerade ein aktiver Horizont-Auftrag vor (der beim Start sofort verbraucht wird, unabhängig vom Ausgang). Die Erfolgschance ist an das Raum-Level gekoppelt: 30% auf Level 1, steigend bis 75% auf Level 10. Chronos-Zellen gibt es über diesen Weg nie.',
+        'PARADOXON-FILTER': 'Der Filter nimmt sich ein Artefakt aus deinem Archiv vor und legt frei, was nicht in den Akten steht. Danach findest du die verborgene Spur im Archiv unter dem Artefakt, dazu gibt es 200 Credits. Dauer: 4 Stunden auf Level 1, 2 Stunden auf Level 10. Jedes Artefakt hat genau eine Spur.',
         'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Aus dem Funk-Relais kommt er nach dem Bericht von selbst. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Er muss dafür im Raum ausgebaut sein (1300 Credits).<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
         'AGENTEN-QUARTIERE': 'Die Schlafkammer, durch die jeder reguläre Raumwechsel eines Agenten zwingend läuft. Die Wartezeit hier beträgt auf Level 1 eine volle Stunde und sinkt mit jedem weiteren Level um 3 Minuten (Untergrenze 15 Minuten), zusätzlich zur normalen Agenten-Level-Beschleunigung.',
@@ -2365,7 +2375,7 @@
         } else if (roomType === 'HOCHSPANNUNGS-VERTEILER') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledOverdrivePct(level), scaledOverdrivePct(nextLevel), '% schnellere Timer', 1);
         } else if (roomType === 'PARADOXON-FILTER') {
-            productionHtml = roomLevelCompareHtml(level, nextLevel, scaledQuantumWarpChancePct(level), scaledQuantumWarpChancePct(nextLevel), '% Erfolgschance');
+            productionHtml = roomLevelTimeHtml(level, nextLevel, scaledSpurenStunden(level) * 60, scaledSpurenStunden(nextLevel) * 60);
         } else if (roomType === 'TECHNIK-DECK') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledTechnikDeckDiscountPct(level), scaledTechnikDeckDiscountPct(nextLevel), '% Rabatt auf Raumausbau');
         } else if (roomType === 'SERVER-HUB') {
@@ -2672,7 +2682,7 @@
             return '⚠ Regulärer Agent (nicht #1) · volle 1h, kein Abbruch · Alle Timer laufen währenddessen ' + Math.round(scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'))) + '% schneller · 50% Todesrisiko danach';
         }
         if (roomType === 'PARADOXON-FILTER') {
-            return 'Agent 5min · versucht per Quanten-Warp ein Artefakt direkt ins Archiv zu holen · ' + Math.round(scaledQuantumWarpChancePct(roomLevelOf('PARADOXON-FILTER'))) + '% Erfolgschance';
+            return 'Agent ' + Math.round(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')) * 60) + 'min · legt eine verborgene Spur an einem Artefakt frei · +200 Credits';
         }
         if (roomType === 'TRANSFORMATOREN-STATION') {
             // Fallback-Button nur solange der Temporale Energie-Inverter (jetzt klickbar) noch
@@ -6055,17 +6065,15 @@ window.sellChronosZelle = async function() {
 // === PARADOXON-FILTER: visueller Quanten-Warp-Effekt (Strahl ins Archiv / Verpuffung) ===
 // Läuft als eigenständiges Vollbild-Overlay, unabhängig davon, welcher Raum gerade geöffnet ist -
 // so wird der Effekt garantiert sichtbar, auch wenn der Zyklus im Hintergrund abgeschlossen wird.
-window.triggerParadoxWarpEffect = function(success) {
+window.triggerParadoxWarpEffect = function(name) {
     const overlay = document.getElementById('paradox-warp-overlay');
     if (!overlay) return;
-    overlay.innerHTML = success
-        ? '<div class="warp-beam"></div><div class="warp-result warp-success">⚡ ARTEFAKT ERFOLGREICH TELEPORTIERT ⚡</div>'
-        : '<div class="warp-fizzle"></div><div class="warp-result warp-fail">✕ QUANTEN-WARP FEHLGESCHLAGEN ✕</div>';
+    overlay.innerHTML = '<div class="warp-beam"></div><div class="warp-result warp-success">◈ VERBORGENE SPUR FREIGELEGT ◈</div>';
     overlay.style.display = 'flex';
     setTimeout(() => {
         overlay.style.display = 'none';
         overlay.innerHTML = '';
-    }, success ? 2600 : 1800);
+    }, 2600);
 };
 
 // === SUBRAUM-NEXUS: VIP-Raum mit 5 interaktiven Stationen ===
