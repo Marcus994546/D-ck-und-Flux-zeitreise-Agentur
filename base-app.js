@@ -3005,6 +3005,8 @@
             floorsEl.appendChild(bauFloor);
         }
 
+        if (window.baueTor) window.baueTor(floorsEl); // immer ganz unten, der Aufzug reicht nicht bis dorthin (tor.js)
+
         const track = document.getElementById('bunker-shaft-track');
         if (track) track.style.height = (bunkerFloorsData.length * BUNKER_FLOOR_HEIGHT) + 'px';
 
