@@ -748,7 +748,8 @@
             'Antigravitations-Münze': 'Antigravitations-Muenze.mp4',
             'Flüssigmetall-Amulett': 'Fluessigmetall-Amulett-2530.mp4',
             'Photonen-Fächer': 'Photonen-Faecher-2610.mp4',
-            'Zahnradbrosche': 'Zahnradbrosche-1889.mp4'
+            'Zahnradbrosche': 'Zahnradbrosche-1889.mp4',
+            'Sanduhr': 'Sanduhr-1790.mp4'
         };
         const videoEl = document.getElementById('artifact-video');
         if (videoEl) {
