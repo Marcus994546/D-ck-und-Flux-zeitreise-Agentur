@@ -57,7 +57,7 @@
     function klang(liste) { if (!tonAn()) return; try { liste.forEach(n => ton(...n)); } catch (e) {} }
 
     // Grammophon: eigene kleine Stücke als Notenfolgen (Halbtöne ab A4, Länge in Schlägen).
-    // Sie laufen der Reihe nach; welches als Nächstes kommt, merkt sich das Gerät.
+    // Jedes Antippen legt eine Platte auf, der Reihe nach; welche als Nächstes kommt, merkt sich das Gerät.
     const STUECKE = [
         { name: 'Walzer für gestern', takt: 0.34, noten: [[0,2],[4,1],[7,2],[4,1],[9,2],[7,1],[4,3],[2,2],[5,1],[9,2],[5,1],[7,2],[4,1],[0,3]] },
         { name: 'Abend im Orbit', takt: 0.42, noten: [[-5,2],[2,2],[5,1],[4,1],[2,2],[-3,2],[4,2],[7,1],[5,1],[4,2],[-5,2],[0,4]] },
@@ -110,7 +110,7 @@
             });
         } catch (e) { grammophonAus(); return; }
         spielt.oszis = oszis;
-        spielt.ende = setTimeout(legeAuf, t * 1000 + 1500);
+        spielt.ende = setTimeout(grammophonAus, t * 1000 + 300); // eine Platte je Antippen
         sagen('♪ ' + stueck.name);
         tanzen(stueck.takt);
     }
