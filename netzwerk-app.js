@@ -991,7 +991,7 @@
             <div style="margin-bottom: 20px;">
                 <div style="font-size: 0.6em; color: #0f8; margin-bottom: 5px;">AGENTEN-ID EINGEBEN:</div>
                 <div style="display: flex; gap: 5px;">
-                    <input type="text" id="chat-target-input" placeholder="NAME..." autocomplete="off" style="flex-grow: 1; background: #000; border: 1px solid #0f8; color: #0f8; padding: 8px; font-family: monospace; outline: none; text-transform: uppercase;">
+                    <div class="schreibfeld" id="chat-target-input" contenteditable="plaintext-only" role="textbox" aria-label="NAME..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="NAME..." style="flex-grow: 1; background: #000; border: 1px solid #0f8; color: #0f8; padding: 8px; font-family: monospace; outline: none; text-transform: uppercase;"></div>
                     <button class="modell-btn" style="margin: 0; width: auto; padding: 0 15px;" onclick="window.startDirectFunkNz()">FUNK</button>
                 </div>
             </div>
@@ -1265,7 +1265,7 @@
             <div id="chat-gesperrt" style="display:none; border:1px solid #f66; color:#f99; padding:8px; font-size:0.75em;">Du hast diesen Spieler blockiert. Ihr könnt euch nichts schicken, solange die Blockierung besteht.</div>
             <div id="chat-eingabe" style="display: flex; gap: 5px;">
                 <button onclick="window.openHandelAusChat && window.openHandelAusChat('${targetName}')" title="Handelsangebot senden" style="background:none; border:1px solid #b0f; color:#b0f; border-radius:4px; cursor:pointer; padding:0 10px; font-size:1.2em;">💱</button>
-                <input type="text" id="msg-input" placeholder="Nachricht..." autocomplete="off" style="flex-grow: 1; background: #000; border: 1px solid #0f8; color: #0f8; padding: 8px; font-family: monospace; outline: none;">
+                <div class="schreibfeld" id="msg-input" contenteditable="plaintext-only" role="textbox" aria-label="Nachricht..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="Nachricht..." style="flex-grow: 1; background: #000; border: 1px solid #0f8; color: #0f8; padding: 8px; font-family: monospace; outline: none;"></div>
                 <button class="modell-btn" id="chat-send-btn" style="margin: 0; width: auto; padding: 0 15px;">SENDEN</button>
             </div>
             <button class="modell-btn" style="margin-top: 15px; border-style: dashed; width:100%;" onclick="window.closeChatNzUeberZurueck()">FUNK TRENNEN</button>

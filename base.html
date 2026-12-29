@@ -334,7 +334,7 @@
         <p style="font-size:0.65em; color:#aaa; margin-top:0;">Jede gesendete Nachricht kostet 1 Chronos-Zelle.</p>
         <div id="holo-chat-window" style="height:220px; border:1px solid #0ff; background:rgba(0,0,0,0.8); margin-bottom:10px; padding:10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; text-align:left; font-size:0.8em; font-family:sans-serif;"></div>
         <div style="display:flex; gap:5px;">
-            <input type="text" id="holo-msg-input" placeholder="Nachricht an die Administration..." autocomplete="off" style="flex-grow:1; background:#000; border:1px solid #0ff; color:#0ff; padding:8px; font-family:sans-serif; outline:none;">
+            <div class="schreibfeld" id="holo-msg-input" contenteditable="plaintext-only" role="textbox" aria-label="Nachricht an die Administration..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="Nachricht an die Administration..." style="flex-grow:1; background:#000; border:1px solid #0ff; color:#0ff; padding:8px; font-family:sans-serif; outline:none;"></div>
             <button class="btn-upgrade-exec" id="holo-send-btn" style="background:#0ff; color:#000; border:1px solid #0ff; width:auto; padding:0 15px;" onclick="window.sendHoloMsg()">SENDEN</button>
         </div>
         <button class="btn-back" style="width:100%; margin-top:15px;" onclick="window.closeHoloprojektor()">SCHLIESSEN</button>
@@ -538,6 +538,7 @@
 <script src="presence.js?v=20261227a"></script>
 <script src="sperre.js?v=20261228a"></script>
 <script src="sharecard.js?v=20261228c"></script>
+<script src="schreibfeld.js?v=20261229e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
 <script src="base-app.js?v=20261228m"></script>

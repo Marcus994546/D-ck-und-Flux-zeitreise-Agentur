@@ -231,7 +231,7 @@
             <div id="kontakt-fenster" style="height:280px; border:1px solid #8a6cff; background:rgba(8,4,20,0.85); padding:10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:0.85em; overflow-wrap:anywhere;"></div>
             <div id="kontakt-signal" style="visibility:hidden; color:#8a6cff; font-size:0.7em; padding:5px 0; text-align:left;">▒▒ Signal wird empfangen …</div>
             <div style="display:flex; gap:5px;">
-                <input type="text" id="kontakt-eingabe" maxlength="300" placeholder="Nachricht..." autocomplete="off" style="flex-grow:1; min-width:0; background:#000; border:1px solid #8a6cff; color:#c9b8ff; padding:8px; font-family:monospace; outline:none;">
+                <div class="schreibfeld" id="kontakt-eingabe" contenteditable="plaintext-only" role="textbox" aria-label="Nachricht..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="Nachricht..." style="flex-grow:1; min-width:0; background:#000; border:1px solid #8a6cff; color:#c9b8ff; padding:8px; font-family:monospace; outline:none;"></div>
                 <button class="modell-btn" id="kontakt-senden" style="margin:0; width:auto; padding:0 15px; border-color:#8a6cff; color:#c9b8ff;">SENDEN</button>
             </div>
             <button class="modell-btn" style="margin-top:15px; border-style:dashed; width:100%;" onclick="window.closeKontaktChat()">FUNK TRENNEN</button>`;
