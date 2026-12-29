@@ -4411,13 +4411,25 @@ const menuOszillation = `
         <b>[ HISTORISCHES GEMÄLDE ]</b><p style="font-size: 0.7em; color: #aaa;">Originalkunst (HOCHKANT - Mona Lisa).</p>
         <button id="btn-buy-offiziers-bild" onclick="window.buyFurniture('offiziers_bild', 2500)" class="btn-upgrade-exec" style="background:#ffaa00; color:#000; border:1px solid #ffaa00;">KAUFEN (2500 C)</button>
     </div>
+    <div class="upgrade-card">
+        <b>[ ZEITFENSTER ]</b><p style="font-size: 0.7em; color: #aaa;">Bogenfenster mit Blick in den Zeittunnel.</p>
+        <button id="btn-buy-offiziers-fenster" onclick="window.buyFurniture('offiziers_fenster', 1800)" class="btn-upgrade-exec">KAUFEN (1800 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ WANDUHR ]</b><p style="font-size: 0.7em; color: #aaa;">Pendeluhr über dem Schreibtisch, zeigt die echte Uhrzeit.</p>
+        <button id="btn-buy-offiziers-uhr" onclick="window.buyFurniture('offiziers_uhr', 800)" class="btn-upgrade-exec">KAUFEN (800 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ GRAMMOPHON ]</b><p style="font-size: 0.7em; color: #aaa;">Zwölf Platten. Antippen zum Abspielen.</p>
+        <button id="btn-buy-offiziers-gramo" onclick="window.buyFurniture('offiziers_gramo', 1500)" class="btn-upgrade-exec">KAUFEN (1500 C)</button>
+    </div>
 </div>`;
 
 if (!document.getElementById('menu-oszillations-kammer')) {
     document.getElementById('ausbau-menu').insertAdjacentHTML('beforeend', menuOszillation);
 }
 
-const itemsOszillation = ['offiziers_bett', 'offiziers_desk', 'offiziers_bar', 'offiziers_bild'];
+const itemsOszillation = ['offiziers_bett', 'offiziers_desk', 'offiziers_bar', 'offiziers_bild', 'offiziers_fenster', 'offiziers_uhr', 'offiziers_gramo'];
 itemsOszillation.forEach(item => { if(typeof inventory !== 'undefined' && inventory[item] === undefined) inventory[item] = 0; });
 
 const oldUpdateAusbau_Oszillation = window.updateAusbauButtons;
@@ -4425,7 +4437,7 @@ window.updateAusbauButtons = function() {
     if (typeof oldUpdateAusbau_Oszillation === 'function') oldUpdateAusbau_Oszillation(); 
     if (typeof inventory === 'undefined') return;
     
-    const oszillationLimits = { offiziers_bett: 1, offiziers_desk: 1, offiziers_bar: 1, offiziers_bild: 1 };
+    const oszillationLimits = { offiziers_bett: 1, offiziers_desk: 1, offiziers_bar: 1, offiziers_bild: 1, offiziers_fenster: 1, offiziers_uhr: 1, offiziers_gramo: 1 };
     
     for (let k in oszillationLimits) {
         let max = oszillationLimits[k];
@@ -4492,6 +4504,7 @@ window.reloadFurniture = (type) => {
         if (inventory.offiziers_bett > 0) window.spawnFurniture('offiziers_bett', 1);
         if (inventory.offiziers_bar > 0) window.spawnFurniture('offiziers_bar', 1);
         if (inventory.offiziers_desk > 0) window.spawnFurniture('offiziers_desk', 1);
+        ['offiziers_fenster', 'offiziers_uhr', 'offiziers_gramo'].forEach(k => { if (inventory[k] > 0) window.spawnFurniture(k, 1); });
     }
 };
 
@@ -4501,6 +4514,9 @@ window.spawnFurniture = (type, count) => {
     const room = document.getElementById(window._roomAreaTargetId || 'room-area');
     if (!room || !itemsOszillation.includes(type)) return;
     
+    // Fenster, Wanduhr und Grammophon zeichnet suite.js.
+    if (type === 'offiziers_fenster' || type === 'offiziers_uhr' || type === 'offiziers_gramo') return;
+
     const item = document.createElement('div');
     item.classList.add('fixed-item');
 
