@@ -1,6 +1,7 @@
 
     let currentAgentName = null;
     let isAdminSession = false;
+    let testTempo = true; // Admin-Konto: Zeiten dauern nur 5 %, abschaltbar im Admin-Terminal (testTempoAus)
     // Klickgeräusche schon stumm, bevor die Anmeldung geprüft ist.
     window.klickTonAktiv = localStorage.getItem('flux_sound_' + (localStorage.getItem('flux_last_agent') || '').toLowerCase()) !== 'false';
 
@@ -32,6 +33,7 @@
             try {
                 const snap = await window.getDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)));
                 isAdminSession = snap.exists() && !!snap.data().isAdmin;
+                testTempo = !(snap.exists() && snap.data().testTempoAus);
             } catch (e) {
                 setTimeout(() => pruefeAdmin(versuch + 1), Math.min(30000, 2000 * (versuch + 1)));
                 return;
@@ -421,7 +423,8 @@
     // Formel lt. Vorgabe: Neue Dauer = Basis-Dauer * (1 - (Level - 1) * 0.05)
     // Für Admin-Accounts gilt zusätzlich ein permanenter 95%-Speed-Bonus (nur 5% der Zeit) -
     // rein zum schnelleren Testen des kompletten Agenten-/Zeitreise-Systems.
-    function adminTimeFactor() { return isAdminSession ? 0.05 : 1; }
+    function adminTimeFactor() { return isAdminSession && testTempo ? 0.05 : 1; }
+    window.zeitFaktor = adminTimeFactor;
     // Der Starter-Agent bekommt permanent einen flachen 5%-Bonus ZUSÄTZLICH zur normalen
     // Level-Formel (nicht anstelle davon) - auf Level 1 also schon 5%, auf Level 2 bereits 10%.
     function agentScaledDurationMs(baseHours, level, isStarter) {
@@ -466,6 +469,7 @@
             gameState.overdriveStartTs = null;
             gameState.overdriveEndTs = null;
         }
+        gameState.agents.forEach(a => { if (a.state === 'drueben') { a.state = 'idle'; a.location = 'TOR'; } });
         const oszStarter = gameState.agents.find(a => a.isStarter && a.location === 'OSZILLATIONS-KAMMER' && a.state === 'working');
         if (oszStarter) starteOszFenster(oszStarter);
         // Ohne Freischaltung existiert das gesamte Agenten-System nicht - kein automatisches Spawnen.
@@ -1313,52 +1317,18 @@
     // Fortschritt seines aktuellen, unvollständigen Zyklus (bereits gutgeschriebene Belohnungen
     // aus früheren, abgeschlossenen Zyklen bleiben selbstverständlich erhalten).
     // --- Das Tor ganz unten (tor.js, kehrseite.js) ---
-    // Entriegelt, wenn jeder Raum gebaut und voll ausgebaut ist. Wer einmal durch war, dem bleibt es offen.
+    // Erreichbar, wenn jeder Raum gebaut und voll ausgebaut ist. Wer einmal dort war, dem bleibt der Weg offen.
     window.torOffen = function () {
-        if (gameState.kehrseite && gameState.kehrseite.offen) return true;
+        if (gameState.kehrseite && (gameState.kehrseite.offen || gameState.kehrseite.entriegelt)) return true;
         if (!gameState.agentSystemUnlocked) return false;
         const gebaut = n => gameState.baseData.some(r => r.type === n || (isForgeRoom(n) && isForgeRoom(r.type)));
         return roomTypes.every(r => gebaut(r.n)) && gameState.baseData.every(r =>
             r.type === 'ZENTRALE' || NOT_LEVELABLE_ROOMS.includes(r.type) || (r.lvl || 1) >= ROOM_MAX_LEVEL);
     };
-    function schickeDurchsTor(agent) {
-        const nein = satz => { showInfoToast(satz); };
-        if (!window.torOffen()) return;
-        if (!agent.isStarter) return nein('Das Tor lässt nur den Starter-Agenten durch.');
-        if (agent.state !== 'idle' && agent.state !== 'working') return nein('Der Starter-Agent ist gerade beschäftigt. Warte, bis er frei ist.');
-        if (agent.spurArtefakt || (agent.state === 'working' && istGefahrRaum(agent.location))) return nein('Der Starter-Agent ist gerade beschäftigt. Warte, bis er frei ist.');
-        const vorher = agent.location;
-        if (agent.state === 'working' && vorher === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', Date.now());
-        agent.state = 'drueben';
-        agent.location = 'TOR';
-        agent.targetRoom = null;
-        agent.taskStartTs = null;
-        agent.taskDurationMs = null;
-        if (!gameState.kehrseite) gameState.kehrseite = {};
-        gameState.kehrseite.offen = true;
-        window.selectedAgentId = null;
-        saveGameState();
-        renderGrid();
-        renderBunkerView();
-        playElevatorAnimation(vorher, 'TOR', true, agent.id);
-        showInfoToast('Der Aufzug fährt tiefer, als er je gefahren ist.');
-    }
-    window.kehrseiteZurueckrufen = function () {
-        const agent = gameState.agents.find(a => a.isStarter);
-        if (window.closeKehrseite) window.closeKehrseite();
-        if (!agent || agent.state !== 'drueben') return;
-        agent.state = 'idle';
-        agent.location = 'ZENTRALE';
-        saveGameState();
-        renderBunkerView();
-        playElevatorAnimation('TOR', 'ZENTRALE', true, agent.id);
-        showInfoToast('Der Starter-Agent kommt zurück.');
-    };
 
     window.moveAgentTo = function(agentId, targetType) {
         const agent = gameState.agents.find(a => a.id === agentId);
-        if (!agent || agent.state === 'drueben') return;
-        if (targetType === 'TOR') return schickeDurchsTor(agent);
+        if (!agent) return;
 
         if (agent.state === 'waiting_in_quartiere') {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich in den Quartieren und kann während der Wartezeit nicht umgeleitet werden.');
@@ -1392,7 +1362,15 @@
             if (typeof showCustomAlert === 'function') showCustomAlert('Agenten-Limit erreicht (' + getAgentLimit() + '). Kein neuer Agent kann rekrutiert werden.');
             return;
         }
+        if (targetType === 'TOR') {
+            if (!window.torOffen()) return;
+            if (!agent.isStarter) {
+                if (typeof showCustomAlert === 'function') showCustomAlert('Nur dein Starter-Agent darf zum Tor.');
+                return;
+            }
+        }
         if (agent.location === targetType && agent.state !== 'working') return;
+        if (targetType === 'TOR') (gameState.kehrseite || (gameState.kehrseite = {})).offen = true;
 
         const oldLocation = agent.location;
         if (agent.state === 'working' && oldLocation === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', Date.now());
@@ -1594,6 +1572,7 @@
                 // Stellt die Spielleitung den Stand wieder her, sofort neu laden statt darüberzuspeichern.
                 const marke = (snap1 && snap1.exists() && snap1.data().wiederhergestelltAm) || 0;
                 if (window.onSnapshot) window.onSnapshot(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), (s) => {
+                    if (s.exists()) testTempo = !s.data().testTempoAus;
                     if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { basisGeladen = false; window.location.reload(); }
                 });
                 // Reale, seit dem letzten Speichern vergangene Zeit sofort nachholen (auch wenn
@@ -2065,10 +2044,6 @@
         return !!(lamp && lamp.classList.contains('an'));
     }
 
-    // Die Fahrt durchs Tor will man sehen, auch ohne Lampe.
-    function fahrtZumTor() {
-        return Array.from(fahrgaeste.values()).some(g => g.auftrag.newLocation === 'TOR' || g.auftrag.oldLocation === 'TOR');
-    }
     function folgeAufzugScroll(durationMs) {
         // WICHTIG: aktiv-Flag und Sicherheits-Timer sind PRO AUFRUF (im Funktionsumfang von
         // "schritt" gefangen), nicht geteilte Modul-Variablen. Vorher konnte eine FRÜHER
@@ -2082,7 +2057,7 @@
         function schritt(jetzt) {
             if (!aktiv) return;
             const car = document.getElementById('bunker-elevator-car');
-            if (car && (elevatorLampAn() || fahrtZumTor())) {
+            if (car && elevatorLampAn()) {
                 const scrollContainer = findeScrollbarenVorfahren(car);
                 const rect = car.getBoundingClientRect();
                 const containerRect = (scrollContainer === document.scrollingElement || scrollContainer === document.documentElement)
@@ -2297,17 +2272,10 @@
                 gast.laeufer = baueLaeufer(figur);
                 await warteKurz(gehe(gast.laeufer, [platzImAufzug(idx, gast.platz), { x: tuer, y: ziel.y }, ziel]));
             }
-            const durchsTor = gast.auftrag.newLocation === 'TOR';
-            if (durchsTor && gast.laeufer) { // verschwindet im Spalt
-                gast.laeufer.animate([{ opacity: 1 }, { opacity: 0, filter: 'brightness(3)' }], { duration: 1400, fill: 'forwards' });
-                await warteKurz(1500);
-            }
             // Läufer weg und Raumfigur zeigen in einem Schritt - so entsteht keine Lücke.
             if (gast.laeufer) gast.laeufer.remove();
             fahrgaeste.delete(agentId);
             renderBunkerAgentVisuals();
-            const nochDrueben = gameState.agents.some(a => a.id === agentId && a.state === 'drueben');
-            if (durchsTor && nochDrueben && aufzugZuSehen() && window.openKehrseite) setTimeout(window.openKehrseite, 700);
         }));
         await warteKurz(300);
     }
@@ -2335,7 +2303,6 @@
             } else {
                 const eintrag = elevatorQueue.find(q => q.agentId === agent.id);
                 if (eintrag) { ort = eintrag.oldLocation; wartetAufAufzug = true; }
-                else if (agent.state === 'drueben') { delete agentPlatz[agent.id]; return; } // hinter dem Tor
             }
             sichtbare.push({ agent, ort, wartetAufAufzug, versteckt });
         });
@@ -2890,6 +2857,7 @@
 
     function roomDisplayName(type) {
         if (type === 'VAKUUM-SCHMIEDE') return 'TEMPORAL TIME FORGE';
+        if (type === 'TOR') return 'DAS TOR';
         if (type === 'OSZILLATIONS-KAMMER') return 'OFFIZIERS-SUITE'; // gespeichert bleibt der alte Schlüssel
         return type;
     }
@@ -6845,7 +6813,7 @@ function sammleBoosts() {
     raum('THERMO-KOPPLER', l => scaledThermoCredits(l) + ' Credits alle 2 Stunden');
     raum('SUBRAUM-NEXUS', () => '100 Credits pro Stunde');
     if (boostMentee) passiv.push(['Mentee-Bonus', '+20% auf alle Missions-Belohnungen']);
-    if (isAdminSession) passiv.push(['Admin-Testmodus', 'Agenten-Zeiten dauern nur 5%']);
+    if (isAdminSession && testTempo) passiv.push(['Admin-Testmodus', 'Agenten-Zeiten dauern nur 5%']);
 
     if (gameState.agentSystemUnlocked) gameState.agents.forEach(a => {
         const pct = Math.min(90, (a.level - 1) * 5 + (a.isStarter ? 5 : 0));

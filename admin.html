@@ -178,6 +178,12 @@
     </div>
 
     <div class="panel">
+      <div class="table-actions"><h2 style="border:none;margin:0;">TESTMODUS: 5-%-ZEITEN</h2></div>
+      <div id="tempo-status" style="font-size:0.8em; line-height:1.6; margin-bottom:10px;">Lade Status...</div>
+      <button class="btn" id="tempo-schalter" style="display:none;"></button>
+    </div>
+
+    <div class="panel">
       <div class="table-actions"><h2 style="border:none;margin:0;">SICHERUNG &amp; WIEDERHERSTELLEN</h2></div>
       <div id="sicherung-status" style="font-size:0.8em; line-height:1.6; margin-bottom:10px;">Lade Status...</div>
       <button class="btn" id="sicherung-schalter" style="display:none;"></button>
@@ -383,6 +389,34 @@
     ladeMeldungen();
     ladeSicherung();
     fuelleZeitwahl();
+    ladeTempo();
+  }
+
+  // Die 5-%-Zeiten gelten nur für das eigene Admin-Konto; gespeichert im eigenen Profil (testTempoAus).
+  async function ladeTempo() {
+    const status = document.getElementById('tempo-status'), knopf = document.getElementById('tempo-schalter');
+    const ref = window.doc(window.db, 'agenten', window.agentSlug(currentAdminName));
+    try {
+      const snap = await window.getDoc(ref);
+      const an = !(snap.exists() && snap.data().testTempoAus);
+      status.textContent = an
+        ? '✓ AN: Auf deinem Konto dauern Agenten-Zeiten und das Stromladen nur 5 %.'
+        : 'AUS: Auf deinem Konto laufen alle Zeiten normal, wie bei jedem Spieler.';
+      status.style.color = an ? 'var(--neon)' : 'var(--warn)';
+      knopf.textContent = an ? '5-%-ZEITEN AUSSCHALTEN' : '5-%-ZEITEN EINSCHALTEN';
+      knopf.style.display = '';
+      knopf.onclick = async () => {
+        knopf.style.display = 'none';
+        status.textContent = 'Wird geändert...';
+        try { await window.setDoc(ref, { testTempoAus: an }, { merge: true }); }
+        catch (e) { console.error(e); }
+        ladeTempo(); // zeigt, was wirklich gespeichert ist
+      };
+    } catch (e) {
+      console.error(e);
+      status.textContent = 'Testmodus: ' + e.message;
+      status.style.color = 'var(--crit)';
+    }
   }
 
   // Registrierungs-Limit & Statistik: alles läuft über Cloud Functions (die Daten liegen in

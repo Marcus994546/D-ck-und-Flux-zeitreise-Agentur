@@ -1,4 +1,4 @@
-// DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor. Raum für Raum erforschen (Licht an oder aus,
+// DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor (tor.js); ganz unten führt es zurück. Raum für Raum erforschen (Licht an oder aus,
 // manches nur nachts), Funde auf der Ermittlungstafel verbinden, Aufgaben lösen, am Ende den Schluss ziehen.
 // Texte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
@@ -18,7 +18,8 @@
 
     // Strom lädt mit der echten Zeit nach, tagsüber doppelt so schnell.
     function strom() {
-        const s = stand(), jetzt = Date.now(), takt = istNacht() ? TAKT_NACHT : TAKT_TAG;
+        const s = stand(), jetzt = Date.now();
+        const takt = (istNacht() ? TAKT_NACHT : TAKT_TAG) * (window.zeitFaktor ? window.zeitFaktor() : 1); // Admin-Testzeiten
         if (s.strom >= STROM_MAX) { s.stromTs = jetzt; return s.strom; }
         const n = Math.floor((jetzt - (s.stromTs || jetzt)) / takt);
         if (n > 0) { s.strom = Math.min(STROM_MAX, s.strom + n); s.stromTs += n * takt; }
@@ -72,6 +73,11 @@
         t: '<g fill="#2a241d" stroke="#4a4033"><rect x="44" y="80" width="112" height="9"/><path d="M52 89v26M148 89v26" stroke-width="5"/></g><g fill="#463c2c"><rect x="86" y="68" width="22" height="12" transform="rotate(-8 97 74)"/><circle cx="66" cy="75" r="5"/><path d="M122 80l18-12 3 4-16 11z"/></g><g stroke="#6b5a34" stroke-width="4" fill="none"><path d="M140 0v22l-20 14"/></g><circle cx="140" cy="22" r="5" fill="#2a241d" stroke="#8a6a20"/>',
         i: '<path d="M70 108V34q30-22 60 0v74z" fill="#0c0e10" stroke="#3a4348" stroke-width="3"/><path d="M84 30l8 22-9 12 12 22-6 14M116 34l-9 18 8 16-10 24" stroke="#2b3338" fill="none" stroke-width="1.5"/><rect x="142" y="20" width="30" height="24" fill="#2b2410" stroke="#8a6f25" stroke-width="2"/><path d="M147 28h20M147 33h20M147 38h14" stroke="#6b5720"/>',
         n: '<circle cx="100" cy="62" r="34" fill="#0d0f18" stroke="#3a3f66" stroke-width="3"/><circle cx="100" cy="62" r="21" fill="none" stroke="#2c3052" stroke-width="2" stroke-dasharray="9 6"/><circle cx="100" cy="62" r="7" fill="#1b1e33"/><path d="M0 20q50 8 66 34M200 18q-50 12-66 38M24 120q20-30 50-40M180 120q-24-26-52-38" stroke="#2c3052" fill="none" stroke-width="3"/>',
+        // Dasselbe Tor von hinten: schief, gesprungen, kalt.
+        tor: '<path d="M58 108V46q42-48 84 0v62z" fill="#07090a" stroke="#3a4040" stroke-width="4"/><path d="M63 108V49q37-40 74 0v59z" fill="#151310"/>'
+            + '<g stroke="#07070a" stroke-width="2" fill="none"><path d="M76 35v73M89 27v81M112 27v81M125 36v72"/></g><path d="M100 22L98 54l4 24-3 30" stroke="#000" stroke-width="3" fill="none"/><path d="M100 46L99 68l2 20" stroke="#9fd6ff" stroke-width="1.2" fill="none" opacity="0.7"/>'
+            + '<g fill="#23262a"><path d="M63 56l33 2v6l-33-2z"/><path d="M106 62l31-6v6l-31 7z"/><path d="M63 90h74v6H63z"/></g><g fill="none" stroke="#585048" stroke-width="2"><circle cx="92" cy="76" r="4"/><circle cx="109" cy="79" r="4" transform="rotate(20 109 79)"/></g>'
+            + '<path d="M128 108l3-15 4 6 2-12v21z" fill="#030302"/>',
         o: '<circle cx="48" cy="54" r="34" fill="#ffb347" opacity="0.13"/><circle cx="48" cy="54" r="17" fill="#ffb347" opacity="0.2"/><g stroke="#8a6a30" fill="#ffd27a"><path d="M48 0v44" fill="none"/><path d="M42 44h12l3 14h-18z"/></g><g fill="#2a241d" stroke="#4a4033"><path d="M112 66h4v32h-4zM112 92h26v5h-26zM116 97v18M134 97v18"/></g><g fill="#1a1c22" stroke="#6a6f80"><circle cx="126" cy="72" r="7"/><path d="M118 80q8-3 16 0l2 20h-20z"/></g>' + bett(146, 96, true)
     };
     function raumBild(raum, heil) {
@@ -112,6 +118,8 @@
         #kehrseite .ks-szene { position:relative; width:100%; aspect-ratio:5/3.4; border:1px solid #2a3022; border-radius:6px; overflow:hidden; }
         #kehrseite .ks-szene .ks-dunkel { position:absolute; inset:0; background:radial-gradient(circle at 50% 30%, rgba(0,4,10,0.72), rgba(0,0,4,0.93)); transition:opacity 0.6s; pointer-events:none; }
         #kehrseite .ks-szene.hell .ks-dunkel { opacity:0; }
+        #kehrseite .ks-torszene { cursor:pointer; }
+        #kehrseite .ks-torszene span { position:absolute; left:0; right:0; bottom:6px; text-align:center; font-size:11px; letter-spacing:2px; color:#c7d6ae; text-shadow:0 0 4px #000, 0 0 4px #000; }
         #kehrseite .ks-szene.nacht svg { filter:hue-rotate(150deg) saturate(0.6); }
         #kehrseite .ks-punkt { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; padding:0; border:0; border-radius:50%; background:radial-gradient(circle, rgba(232,200,96,0.95) 0 4px, rgba(232,200,96,0.28) 5px 12px, transparent 14px); box-shadow:none; animation:ks-puls 2.4s ease-in-out infinite; cursor:pointer; }
         #kehrseite .ks-punkt.dunkel { background:radial-gradient(circle, rgba(150,220,255,0.9) 0 3px, rgba(150,220,255,0.2) 4px 10px, transparent 12px); animation-duration:4s; }
@@ -197,6 +205,7 @@
         const s = stand();
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
             : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Deine Basis. Der Aufzug ist tot. Hier war sehr lange niemand.'));
+        box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         daten().raeume.forEach((raum, i) => {
             const offen = raumOffen(i), etage = el('div', 'ks-etage' + (offen ? '' : ' zu'));
             const bild = el('div', 'ks-klein');
@@ -210,9 +219,23 @@
             if (offen) etage.onclick = () => { ton(700, 0.05); zeige(b => raumAnsicht(b, i)); };
             box.appendChild(etage);
         });
-        const paare = daten().erkenntnisse.length;
-        box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + paare, '', () => zeige(tafel)));
-        if (!erhellt()) box.appendChild(knopf(agentName() + ' zurückrufen', 'leise', () => window.kehrseiteZurueckrufen()));
+        const tor = el('div', 'ks-etage ks-tor'), bild = el('div', 'ks-klein'), info = el('div', 'ks-info');
+        bild.innerHTML = raumBild({ id: 'tor' }, erhellt());
+        info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
+        tor.append(bild, info);
+        tor.onclick = () => { ton(400, 0.08); zeige(torAnsicht); };
+        box.appendChild(tor);
+    }
+
+    // Die große Ansicht des Tores: ein Antippen führt zurück in die eigene Basis.
+    function torAnsicht(box) {
+        box.appendChild(el('p', 'ks-satz', 'Dasselbe Tor, von der anderen Seite. Dahinter brennt deine Basis.'));
+        const szene = el('div', 'ks-szene hell ks-torszene' + (istNacht() && !erhellt() ? ' nacht' : ''));
+        szene.innerHTML = raumBild({ id: 'tor' }, erhellt()) + '<span>ANTIPPEN: ZURÜCK</span>';
+        szene.setAttribute('role', 'button');
+        szene.onclick = () => { ton(240, 0.15); surren(60); window.closeKehrseite(); };
+        box.appendChild(szene);
+        box.appendChild(knopf('◂ HOCH', 'leise', () => zeige(uebersicht)));
     }
 
     // ---------- Raum ----------
@@ -531,8 +554,6 @@
             gameState.pendingRewards.credits += 5000;
             gameState.pendingRewards.materiezellen += 20;
             gameState.pendingRewards.chronoszellen += 10;
-            const a = starter();
-            if (a && a.state === 'drueben') { a.state = 'idle'; a.location = 'ZENTRALE'; }
             sichern();
             if (typeof window.logEreignis === 'function') window.logEreignis('Die Kehrseite: Das Licht brennt wieder.');
         }
@@ -570,6 +591,6 @@
         clearInterval(stromUhr);
         stoppeUhren();
         if (fenster) fenster.style.display = 'none';
-        if (typeof renderBunkerView === 'function' && bunkerActive) renderBunkerView();
+        if (bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none') renderBunkerView();
     };
 })();
