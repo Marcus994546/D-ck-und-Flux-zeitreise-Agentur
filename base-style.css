@@ -1800,6 +1800,7 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-terminal { max-height: 92vh; overflow-y: auto; }
 #p7-wartung { display: none; box-sizing: border-box; width: 100%; margin-top: 14px; padding: 8px; border: 1px dashed #7a5a10; border-radius: 4px; background: none; color: #d8a520; font-family: monospace; font-size: 12px; line-height: 1.6; cursor: pointer; }
 #p7-abgleich { display: none; text-align: center; }
+#p7-abgleich .p7-akte { margin: 0 0 12px; text-align: left; font-size: 13px; line-height: 1.7; }
 .p7-titel { margin-bottom: 12px; font-size: 14px; letter-spacing: 1px; }
 .p7-anleitung { margin: 0 0 10px; padding-left: 20px; text-align: left; font-size: 13px; line-height: 1.6; }
 .p7-klein { font-size: 11px; line-height: 1.5; color: #6a9; }

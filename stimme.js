@@ -108,9 +108,18 @@ function stimmeAbgleichOeffnen() {
     stimmeLaden().then(() => {
         if (sitzung !== stimmeSitzung) return;
         if (!stimmeKomplett()) return stimmeAnleitung();
-        stimmeBox('LEITUNG ABGEGLICHEN.');
-        stimmeHinweis('Alle Wörter sind aufgenommen.');
+        stimmeAkte();
     });
+}
+// Sind alle Wörter aufgenommen, erzählt ein Aktenvermerk, wozu der Abgleich nötig war.
+function stimmeAkte() {
+    stimmeAnsicht(true);
+    const box = stimmeBox('FERNAMT NORD · AKTENVERMERK');
+    ['Im Herbst 2391 rief ein Unbekannter an, gab sich als Agenturleitung aus und schickte drei Teams ins falsche Jahrhundert. Zwei kamen zurück. Das dritte schickt bis heute Postkarten aus der Bronzezeit.',
+     'Seitdem wird auf Leitung 7 nur noch verbunden, wessen Stimme abgeglichen ist.',
+     'Deine ist jetzt geprüft, ' + currentAgentName + '. Die Probe bleibt auf diesem Gerät. Sicher ist sicher.']
+        .forEach(z => box.appendChild(zfEl('p', 'p7-akte', z)));
+    box.appendChild(zfKnopf('ZURÜCK', 'p7-breit p7-leise', stimmeZurueck));
 }
 function stimmeHinweis(text) {
     const box = document.getElementById('p7-abgleich');
@@ -217,9 +226,7 @@ function stimmeSchritt(meldung) {
 }
 function stimmeFertig() {
     stimmeAus();
-    stimmeBox('LEITUNG ABGEGLICHEN.');
-    const sitzung = stimmeSitzung;
-    setTimeout(() => { if (sitzung === stimmeSitzung) stimmeZurueck(); }, 2200);
+    stimmeAkte();
 }
 document.getElementById('p7-wartung').onclick = () => stimmeAnleitung();
 
