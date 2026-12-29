@@ -1189,11 +1189,15 @@
                             const creditsGain = scaledImpulsCredits(roomLvl);
                             gameState.pendingRewards.materiezellen += mzGain;
                             gameState.pendingRewards.credits += creditsGain;
-                            if (typeof showInfoToast === 'function') showInfoToast('Impuls-Kondensator: Agent hat die Entladung überlebt und ist aufgestiegen! (+' + lvlBonus + ' Agentenlevel, +' + mzGain + ' MZ, +' + creditsGain + ' Credits)');
+                            const melde = () => { if (typeof showInfoToast === 'function') showInfoToast('Impuls-Kondensator: Agent hat die Entladung überlebt und ist aufgestiegen! (+' + lvlBonus + ' Agentenlevel, +' + mzGain + ' MZ, +' + creditsGain + ' Credits)'); };
+                            if (window.impulsErgebnis) window.impulsErgebnis(agent, true, melde); else melde();
                             sendAgentHome(agent);
                         } else {
                             killAgent(agent, 'IMPULS-KONDENSATOR');
-                            if (typeof showCustomAlert === 'function') showCustomAlert('Impuls-Kondensator: Agent wurde von der Entladung getötet und dauerhaft gelöscht.');
+                            const melde = () => { if (typeof showCustomAlert === 'function') showCustomAlert('Impuls-Kondensator: Agent wurde von der Entladung getötet und dauerhaft gelöscht.'); };
+                            if (window.impulsErgebnis) window.impulsErgebnis(agent, false, melde); else melde();
+                            changed = true;
+                            return; // tot ist tot: derselbe Agent darf nicht noch einmal ausgewürfelt werden
                         }
                         changed = true;
                     } else if (task.effect === 'overdrive') {
@@ -1204,6 +1208,8 @@
                         } else {
                             killAgent(agent, 'HOCHSPANNUNGS-VERTEILER');
                             if (typeof showCustomAlert === 'function') showCustomAlert('Hochspannungs-Verteiler: Agent wurde vom Overdrive getötet und dauerhaft gelöscht.');
+                            changed = true;
+                            return; // tot ist tot: derselbe Agent darf nicht noch einmal ausgewürfelt werden
                         }
                         changed = true;
                     } else if (task.effect === 'spurensuche') {
@@ -1532,6 +1538,7 @@
                     if (data.zeitfunk) gameState.zeitfunk = data.zeitfunk;
                     if (data.echo) gameState.echo = data.echo;
                     if (data.suite) gameState.suite = data.suite;
+                    if (data.impuls) gameState.impuls = data.impuls;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1610,6 +1617,7 @@
                     zeitfunk: gameState.zeitfunk || {},
                     ...(gameState.echo ? { echo: gameState.echo } : {}),
                     ...(gameState.suite ? { suite: gameState.suite } : {}),
+                    ...(gameState.impuls ? { impuls: gameState.impuls } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
@@ -4228,6 +4236,30 @@ const menuImpuls = `
         <b>[ DECKEN-ENTLADER ]</b><p style="font-size: 0.7em; color: #aaa;">Zieht überschüssige Energie nach oben ab.</p>
         <button id="btn-buy-decken-entlader" onclick="window.buyFurniture('decken_entlader', 500)" class="btn-upgrade-exec">KAUFEN (500 C)</button>
     </div>
+    <div class="upgrade-card">
+        <b>[ SICHTFENSTER-KAMMER ]</b><p style="font-size: 0.7em; color: #aaa;">Der Agent steht sichtbar in der Entladung. Mit Countdown am Ende.</p>
+        <button id="btn-buy-impuls-kammer" onclick="window.buyFurniture('impuls_kammer', 2000)" class="btn-upgrade-exec">KAUFEN (2000 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ SCHALTPULT ]</b><p style="font-size: 0.7em; color: #aaa;">Mit Not-Aus unter Glas. Dein ★-Agent wacht daneben.</p>
+        <button id="btn-buy-impuls-pult" onclick="window.buyFurniture('impuls_pult', 1200)" class="btn-upgrade-exec">KAUFEN (1200 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ LEBENSZEICHEN-MONITOR ]</b><p style="font-size: 0.7em; color: #aaa;">Herzschlag, Restzeit und eine Gegensprechanlage.</p>
+        <button id="btn-buy-impuls-monitor" onclick="window.buyFurniture('impuls_monitor', 1500)" class="btn-upgrade-exec">KAUFEN (1500 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ GEFALLENEN-TAFEL ]</b><p style="font-size: 0.7em; color: #aaa;">Die Namen derer, die hier geblieben sind.</p>
+        <button id="btn-buy-impuls-tafel" onclick="window.buyFurniture('impuls_tafel', 600)" class="btn-upgrade-exec">KAUFEN (600 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ TEST-ENTE ]</b><p style="font-size: 0.7em; color: #aaa;">Gummiente für Probeläufe.</p>
+        <button id="btn-buy-impuls-ente" onclick="window.buyFurniture('impuls_ente', 300)" class="btn-upgrade-exec">KAUFEN (300 C)</button>
+    </div>
+    <div class="upgrade-card">
+        <b>[ HUFEISEN ]</b><p style="font-size: 0.7em; color: #aaa;">Laut Protokoll ohne jede Wirkung.</p>
+        <button id="btn-buy-impuls-eisen" onclick="window.buyFurniture('impuls_eisen', 100)" class="btn-upgrade-exec">KAUFEN (100 C)</button>
+    </div>
 </div>`;
 
 if (!document.getElementById('menu-impuls-kondensator')) {
@@ -4235,7 +4267,7 @@ if (!document.getElementById('menu-impuls-kondensator')) {
 }
 
 // 2. Inventar Sicherung
-const itemsImpuls = ['impuls_kern', 'supraleiter', 'decken_entlader'];
+const itemsImpuls = ['impuls_kern', 'supraleiter', 'decken_entlader', 'impuls_kammer', 'impuls_pult', 'impuls_monitor', 'impuls_tafel', 'impuls_ente', 'impuls_eisen'];
 itemsImpuls.forEach(item => { if(typeof inventory !== 'undefined' && inventory[item] === undefined) inventory[item] = 0; });
 
 // 3. MASTER-WÄCHTER ERWEITERN (Alle vorherigen + die neuen Items)
@@ -4245,7 +4277,7 @@ window.updateAusbauButtons = function() {
     
     if (typeof inventory === 'undefined') return;
     
-    const impulsLimits = { impuls_kern: 1, supraleiter: 2, decken_entlader: 1 };
+    const impulsLimits = { impuls_kern: 1, supraleiter: 2, decken_entlader: 1, impuls_kammer: 1, impuls_pult: 1, impuls_monitor: 1, impuls_tafel: 1, impuls_ente: 1, impuls_eisen: 1 };
     
     for (let k in impulsLimits) {
         let max = impulsLimits[k];
@@ -4353,6 +4385,8 @@ window.spawnFurniture = (type, count) => {
     if (oldSpawnImpuls) oldSpawnImpuls(type, count);
     const room = document.getElementById(window._roomAreaTargetId || 'room-area');
     if (!room || !itemsImpuls.includes(type)) return;
+    // Die übrigen Stücke zeichnet impuls.js.
+    if (type !== 'impuls_kern' && type !== 'supraleiter' && type !== 'decken_entlader') return;
     
     const item = document.createElement('div');
     item.classList.add('fixed-item');
