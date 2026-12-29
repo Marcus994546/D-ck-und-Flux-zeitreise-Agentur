@@ -1529,6 +1529,7 @@
                     if (data.codeknacker) gameState.codeknacker = data.codeknacker;
                     if (data.zeitfunk) gameState.zeitfunk = data.zeitfunk;
                     if (data.echo) gameState.echo = data.echo;
+                    if (data.suite) gameState.suite = data.suite;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1606,6 +1607,7 @@
                     codeknacker: gameState.codeknacker || {},
                     zeitfunk: gameState.zeitfunk || {},
                     ...(gameState.echo ? { echo: gameState.echo } : {}),
+                    ...(gameState.suite ? { suite: gameState.suite } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 }, { merge: true });
@@ -2847,7 +2849,7 @@
         if (roomType === 'OSZILLATIONS-KAMMER') {
             const starter = gameState.agents.find(a => a.isStarter);
             const boostPreview = starter ? (5 + (starter.level - 1) * 0.5) : 5;
-            return 'Nur Agent #1 (Starter) · 15h · Belohnung: 1 Materiezelle · <b style="color:#c060ff;">Während aktiv: +' + boostPreview.toFixed(1).replace('.0', '') + '% Zeit-Boost für alle Agenten</b>';
+            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Nur Agent #1 (Starter) · 15h · Belohnung: 1 Materiezelle · <b style="color:#c060ff;">Während aktiv: +' + boostPreview.toFixed(1).replace('.0', '') + '% Zeit-Boost für alle Agenten</b>';
         }
         if (roomType === 'SUBRAUM-NEXUS') {
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · VIP-Raum · immer 100 Credits/h passiv · mit Agent zusätzlich alle 3h 1 Materiezelle · Detailansicht mit mehreren Interaktionen';
