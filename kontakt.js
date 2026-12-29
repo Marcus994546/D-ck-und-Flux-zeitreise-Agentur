@@ -114,6 +114,8 @@
     }
 
     function wartezeit(d) {
+        // Zum Testen: beim Admin-Konto antwortet er immer sofort und bleibt nie stumm.
+        if (window.istAdminNz || window.adminMerkerAktiv) return 800;
         if (d.anzahl <= 3) return zufall(4, 12) * 1000;
         const r = Math.random();
         if (r < 0.07) return null; // manchmal bleibt er stumm
@@ -217,6 +219,7 @@
         }
         speichere(d);
         zeige(d);
+        if (d.offen) setTimeout(takt, Math.max(0, d.offen.faellig - Date.now()) + 50);
     }
 
     function oeffne() {
