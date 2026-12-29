@@ -1,5 +1,6 @@
 // DAS TOR: ganz unten in der Basis, hinter dem letzten Raum (bzw. unter "Neuen Raum bauen").
-// Noch lässt es sich nicht öffnen. renderBunkerView (base-app.js) hängt es an.
+// Offen erst, wenn jeder Raum voll ausgebaut ist (window.torOffen); dann geht der Starter-Agent hindurch
+// auf die Kehrseite (kehrseite.js). renderBunkerView (base-app.js) hängt das Tor an.
 (function () {
     const stil = document.createElement('style');
     stil.textContent = `
@@ -10,7 +11,11 @@
         .tor-nacht .tor-licht { animation:tor-wach 5s ease-in-out infinite; }
         @keyframes tor-wach { 0%, 100% { opacity:0.45; } 50% { opacity:0.9; } }
         .tor-schild { color:#8a9a80; letter-spacing:4px; }
-        .tor-text { color:#66745f; }`;
+        .tor-text { color:#66745f; }
+        .tor-offen .tor-bild { border-color:rgba(170,230,120,0.7); box-shadow:0 0 14px rgba(150,220,110,0.35); }
+        .tor-offen .tor-licht { opacity:1; animation:tor-wach 3s ease-in-out infinite; }
+        .tor-offen .tor-licht path { stroke-width:5; }
+        .tor-offen .tor-schild { color:#c7f0a8; letter-spacing:2px; }`;
     document.head.appendChild(stil);
 
     const BILD = '<svg viewBox="0 0 160 122" preserveAspectRatio="xMidYMid slice">'
@@ -60,16 +65,31 @@
         }, 2600);
     }
 
-    window.baueTor = function (stockwerke) {
+    const starter = () => (gameState.agents || []).find(a => a.isStarter);
+    const erhellt = () => !!(gameState.kehrseite && gameState.kehrseite.ende);
+
+    // Das offene Tor: mit gewähltem Starter-Agenten hindurch, sonst hinübersehen.
+    function antippenOffen() {
+        playBeepBase(140, 0.12);
+        const a = starter();
+        if (window.selectedAgentId) return window.moveAgentTo(window.selectedAgentId, 'TOR');
+        if (erhellt() || (a && a.state === 'drueben')) return window.openKehrseite();
+        showInfoToast('Das Tor ist entriegelt. Nur dein Starter-Agent kann hindurch: Tippe ihn an, dann das Tor.');
+    }
+
+    window.baueTor = function (stockwerke, etage) {
+        const offen = window.torOffen(), a = starter();
         const tor = document.createElement('div');
-        tor.className = 'bunker-floor tor-etage' + (istNacht() ? ' tor-nacht' : '');
+        tor.className = 'bunker-floor tor-etage' + (offen ? ' tor-offen' : istNacht() ? ' tor-nacht' : '');
+        const schild = !offen || !(gameState.kehrseite && gameState.kehrseite.offen) ? '???' : 'KEHRSEITE';
+        const lage = !offen ? 'Versiegelt' : erhellt() ? 'Das Licht brennt' : a && a.state === 'drueben' ? 'Antippen: hinüber' : 'Entriegelt';
         tor.innerHTML = '<div class="bunker-floor-inner">'
-            + '<div class="bunker-room-preview-wrap tor-bild">' + BILD + '</div>'
+            + '<div class="bunker-room-preview-wrap tor-bild"' + (offen ? ' id="bunker-room-' + etage + '"' : '') + '>' + BILD + '</div>'
             + '<div class="bunker-floor-sidebar">'
-            + '<div class="bunker-floor-label"><b class="tor-schild">???</b></div>'
-            + '<div class="bunker-floor-info tor-text">Versiegelt</div>'
+            + '<div class="bunker-floor-label"><b class="tor-schild">' + schild + '</b></div>'
+            + '<div class="bunker-floor-info tor-text">' + lage + '</div>'
             + '</div></div>';
-        tor.onclick = antippen;
+        tor.onclick = offen ? antippenOffen : antippen;
         stockwerke.appendChild(tor);
     };
 })();

@@ -1312,9 +1312,53 @@
     // umgeleitet werden. Ein arbeitender Agent KANN umgeleitet werden, verliert dabei aber den
     // Fortschritt seines aktuellen, unvollständigen Zyklus (bereits gutgeschriebene Belohnungen
     // aus früheren, abgeschlossenen Zyklen bleiben selbstverständlich erhalten).
+    // --- Das Tor ganz unten (tor.js, kehrseite.js) ---
+    // Entriegelt, wenn jeder Raum gebaut und voll ausgebaut ist. Wer einmal durch war, dem bleibt es offen.
+    window.torOffen = function () {
+        if (gameState.kehrseite && gameState.kehrseite.offen) return true;
+        if (!gameState.agentSystemUnlocked) return false;
+        const gebaut = n => gameState.baseData.some(r => r.type === n || (isForgeRoom(n) && isForgeRoom(r.type)));
+        return roomTypes.every(r => gebaut(r.n)) && gameState.baseData.every(r =>
+            r.type === 'ZENTRALE' || NOT_LEVELABLE_ROOMS.includes(r.type) || (r.lvl || 1) >= ROOM_MAX_LEVEL);
+    };
+    function schickeDurchsTor(agent) {
+        const nein = satz => { showInfoToast(satz); };
+        if (!window.torOffen()) return;
+        if (!agent.isStarter) return nein('Das Tor lässt nur den Starter-Agenten durch.');
+        if (agent.state !== 'idle' && agent.state !== 'working') return nein('Der Starter-Agent ist gerade beschäftigt. Warte, bis er frei ist.');
+        if (agent.spurArtefakt || (agent.state === 'working' && istGefahrRaum(agent.location))) return nein('Der Starter-Agent ist gerade beschäftigt. Warte, bis er frei ist.');
+        const vorher = agent.location;
+        if (agent.state === 'working' && vorher === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', Date.now());
+        agent.state = 'drueben';
+        agent.location = 'TOR';
+        agent.targetRoom = null;
+        agent.taskStartTs = null;
+        agent.taskDurationMs = null;
+        if (!gameState.kehrseite) gameState.kehrseite = {};
+        gameState.kehrseite.offen = true;
+        window.selectedAgentId = null;
+        saveGameState();
+        renderGrid();
+        renderBunkerView();
+        playElevatorAnimation(vorher, 'TOR', true, agent.id);
+        showInfoToast('Der Aufzug fährt tiefer, als er je gefahren ist.');
+    }
+    window.kehrseiteZurueckrufen = function () {
+        const agent = gameState.agents.find(a => a.isStarter);
+        if (window.closeKehrseite) window.closeKehrseite();
+        if (!agent || agent.state !== 'drueben') return;
+        agent.state = 'idle';
+        agent.location = 'ZENTRALE';
+        saveGameState();
+        renderBunkerView();
+        playElevatorAnimation('TOR', 'ZENTRALE', true, agent.id);
+        showInfoToast('Der Starter-Agent kommt zurück.');
+    };
+
     window.moveAgentTo = function(agentId, targetType) {
         const agent = gameState.agents.find(a => a.id === agentId);
-        if (!agent) return;
+        if (!agent || agent.state === 'drueben') return;
+        if (targetType === 'TOR') return schickeDurchsTor(agent);
 
         if (agent.state === 'waiting_in_quartiere') {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich in den Quartieren und kann während der Wartezeit nicht umgeleitet werden.');
@@ -1539,6 +1583,7 @@
                     if (data.zeitfunk) gameState.zeitfunk = data.zeitfunk;
                     if (data.echo) gameState.echo = data.echo;
                     if (data.suite) gameState.suite = data.suite;
+                    if (data.kehrseite) gameState.kehrseite = data.kehrseite;
                     if (data.impuls) gameState.impuls = data.impuls;
                 }
                 gameState.credits = fusedCredits;
@@ -1621,6 +1666,7 @@
                     ...(gameState.echo ? { echo: gameState.echo } : {}),
                     ...(gameState.suite ? { suite: gameState.suite } : {}),
                     ...(gameState.impuls ? { impuls: gameState.impuls } : {}),
+                    ...(gameState.kehrseite ? { kehrseite: gameState.kehrseite } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
                 });
@@ -1844,6 +1890,8 @@
     let bunkerActive = false;
 
     function bunkerFloorIndexForType(type) {
+        // Das offene Tor liegt als eigene Etage unter dem letzten Raum.
+        if (type === 'TOR') return window.torOffen() ? bunkerFloorsData.length : -1;
         return bunkerFloorsData.findIndex(r => r.type === type);
     }
 
@@ -2017,6 +2065,10 @@
         return !!(lamp && lamp.classList.contains('an'));
     }
 
+    // Die Fahrt durchs Tor will man sehen, auch ohne Lampe.
+    function fahrtZumTor() {
+        return Array.from(fahrgaeste.values()).some(g => g.auftrag.newLocation === 'TOR' || g.auftrag.oldLocation === 'TOR');
+    }
     function folgeAufzugScroll(durationMs) {
         // WICHTIG: aktiv-Flag und Sicherheits-Timer sind PRO AUFRUF (im Funktionsumfang von
         // "schritt" gefangen), nicht geteilte Modul-Variablen. Vorher konnte eine FRÜHER
@@ -2030,7 +2082,7 @@
         function schritt(jetzt) {
             if (!aktiv) return;
             const car = document.getElementById('bunker-elevator-car');
-            if (car && elevatorLampAn()) {
+            if (car && (elevatorLampAn() || fahrtZumTor())) {
                 const scrollContainer = findeScrollbarenVorfahren(car);
                 const rect = car.getBoundingClientRect();
                 const containerRect = (scrollContainer === document.scrollingElement || scrollContainer === document.documentElement)
@@ -2245,10 +2297,17 @@
                 gast.laeufer = baueLaeufer(figur);
                 await warteKurz(gehe(gast.laeufer, [platzImAufzug(idx, gast.platz), { x: tuer, y: ziel.y }, ziel]));
             }
+            const durchsTor = gast.auftrag.newLocation === 'TOR';
+            if (durchsTor && gast.laeufer) { // verschwindet im Spalt
+                gast.laeufer.animate([{ opacity: 1 }, { opacity: 0, filter: 'brightness(3)' }], { duration: 1400, fill: 'forwards' });
+                await warteKurz(1500);
+            }
             // Läufer weg und Raumfigur zeigen in einem Schritt - so entsteht keine Lücke.
             if (gast.laeufer) gast.laeufer.remove();
             fahrgaeste.delete(agentId);
             renderBunkerAgentVisuals();
+            const nochDrueben = gameState.agents.some(a => a.id === agentId && a.state === 'drueben');
+            if (durchsTor && nochDrueben && aufzugZuSehen() && window.openKehrseite) setTimeout(window.openKehrseite, 700);
         }));
         await warteKurz(300);
     }
@@ -2276,6 +2335,7 @@
             } else {
                 const eintrag = elevatorQueue.find(q => q.agentId === agent.id);
                 if (eintrag) { ort = eintrag.oldLocation; wartetAufAufzug = true; }
+                else if (agent.state === 'drueben') { delete agentPlatz[agent.id]; return; } // hinter dem Tor
             }
             sichtbare.push({ agent, ort, wartetAufAufzug, versteckt });
         });
@@ -3005,10 +3065,11 @@
             floorsEl.appendChild(bauFloor);
         }
 
-        if (window.baueTor) window.baueTor(floorsEl); // immer ganz unten, der Aufzug reicht nicht bis dorthin (tor.js)
+        if (window.baueTor) window.baueTor(floorsEl, bunkerFloorsData.length); // immer ganz unten (tor.js)
 
+        // Erst wenn das Tor offen ist, reicht der Schacht bis dorthin.
         const track = document.getElementById('bunker-shaft-track');
-        if (track) track.style.height = (bunkerFloorsData.length * BUNKER_FLOOR_HEIGHT) + 'px';
+        if (track) track.style.height = ((bunkerFloorsData.length + (window.torOffen() ? 1 : 0)) * BUNKER_FLOOR_HEIGHT) + 'px';
 
         // Echte Möbel jedes Raumes in seine jeweilige Vorschau rendern (nacheinander,
         // damit clearRoom() - jetzt containerspezifisch - keinen falschen Raum trifft).
