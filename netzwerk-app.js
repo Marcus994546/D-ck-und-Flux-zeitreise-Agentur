@@ -88,8 +88,9 @@
         function aktualisierePuls() {
             const tabBtn = document.querySelector('.nz-tab-btn[data-tab="chat"]');
             if (!tabBtn) return;
-            tabBtn.classList.toggle('nz-tab-pulse-green', hatUngelesen || hatOffenesAngebot);
+            tabBtn.classList.toggle('nz-tab-pulse-green', hatUngelesen || hatOffenesAngebot || !!(window.kontakt && window.kontakt.ungelesen()));
         }
+        window.aktualisiereKommPuls = aktualisierePuls;
         const qChat = window.query(window.collection(window.db, "agenten_funk"), window.where("teilnehmer", "array-contains", mySlug));
         window.onSnapshot(qChat, (snapshot) => {
             hatUngelesen = false;
@@ -999,11 +1000,14 @@
                     <span style="font-size: 0.6em; opacity: 0.6;">GESPEICHERTE KANÄLE:</span>
                     <span style="font-size: 0.7em; color:#0f8; cursor:pointer;" onclick="window.renderKommLinkUebersichtNz()">🔄 AKTUALISIEREN</span>
                 </div>
+                <div id="kontakt-eintrag"></div>
                 <div id="active-chat-list"><div style="color:#0f8; font-size: 0.8em; margin: 10px 0;">Synchronisiere Funkwellen...</div></div>
                 <div id="blockierte-liste" style="margin-top:12px;"></div>
             </div>
             <button class="modell-btn" style="border-color: #ffcc00; color: #ffcc00; width:100%;" onclick="window.renderRadarViewNz()">📡 RADAR AKTIVIEREN</button>
         `;
+
+        if (window.kontakt) window.kontakt.zeichneEintrag();
 
         const mySlug = window.agentSlug(window.agentName);
         console.log('[Komm-Link] Lade Kanäle für Teilnehmer-Wert:', JSON.stringify(mySlug));

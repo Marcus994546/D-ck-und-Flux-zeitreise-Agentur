@@ -597,9 +597,10 @@ window.startGlobalNotification = function() {
     function updateNetzwerkPulse() {
         const navBtn = document.getElementById('netzwerk-nav-btn');
         if (!navBtn) return;
-        if (hasUnreadChat || hasOpenTrade || hasOpenMentorRequest) navBtn.classList.add('status-warn-pulse');
+        if (hasUnreadChat || hasOpenTrade || hasOpenMentorRequest || (window.kontakt && window.kontakt.ungelesen())) navBtn.classList.add('status-warn-pulse');
         else navBtn.classList.remove('status-warn-pulse');
     }
+    window.aktualisiereNetzPuls = updateNetzwerkPulse;
 
     if (window.globalChatListener) window.globalChatListener();
     let bekannteUngeleseneKanaele = new Set();
@@ -991,7 +992,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261228zz'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261229a'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1238,6 +1239,16 @@ window.startGlobalNotification = function() {
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
         if (window.sonderBefehl && window.sonderBefehl(cmd)) return;
+
+        if (cmd === '/kontakt') {
+            // Nur Administration: der unbekannte Kontakt meldet sich sofort (nur auf diesem Gerät).
+            const was = window.adminMerkerAktiv && window.kontakt ? window.kontakt.ausloesen() : '';
+            anzeige.innerHTML = !window.adminMerkerAktiv
+                ? '<p style="color:#f44; padding:20px;">[ FEHLER ]<br>> Zugriff verweigert.<br>> Keine Administrator-Rechte detektiert.</p>'
+                : '<div style="color:#c9b8ff; font-family:monospace; text-align:center; margin-top:10vh;">[ SIGNAL ERZWUNGEN ]<br>> ' + (was ? 'Etwas ist im Komm-Link angekommen.' : 'Keine Verbindung möglich.') + '</div>';
+            setTimeout(window.fullSystemRestore, 2000);
+            return;
+        }
 
         if (cmd === '/flux-warning' || cmd === '/flux-crash' || cmd === '/flux-loeschen' || cmd === 'control') {
             // Nur "control" braucht Admin-Rechte. Die /flux-Befehle gehen für alle, stehen aber nicht in der Hilfe.
