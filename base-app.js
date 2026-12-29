@@ -693,12 +693,6 @@
         if (nameEl) nameEl.innerText = a.name;
         if (yearEl) yearEl.innerText = a.year;
         if (storyEl) storyEl.innerText = a.story;
-        const spurBox = document.getElementById('artifact-detail-spur');
-        if (spurBox) {
-            const frei = (gameState.artefaktSpuren || []).includes(a.name) && window.VERBORGENE_SPUREN;
-            spurBox.style.display = frei ? 'block' : 'none';
-            document.getElementById('artifact-detail-spur-text').innerText = frei ? window.VERBORGENE_SPUREN[a.name] : '';
-        }
         const listenBtn = document.getElementById('btn-schallplatte-anhoeren');
         if (listenBtn) listenBtn.style.display = a.name.includes('Schallplatte') ? 'block' : 'none';
         const audio = document.getElementById('schallplatte-audio');
@@ -769,6 +763,8 @@
         const status = document.getElementById('schallplatte-status');
         if (status) status.innerText = '';
         if (overlay) overlay.style.display = 'flex';
+        zeichneSpurBox();
+        if (!spurTimer) spurTimer = setInterval(zeichneSpurBox, 1000);
     };
     // Artefakte sind nicht an einen GPS-Standort gebunden (im Gegensatz zu Missionen) - die
     // Karte zeigt deshalb bewusst keinen Ort an.
@@ -914,6 +910,84 @@
         if (typeof playElevatorAnimation === 'function') playElevatorAnimation(oldLocation, 'ZENTRALE', agent.isStarter, agent.id);
     }
 
+    // Der Agent ist mit der erforschten Geschichte zurück im Archiv.
+    function liefereSpurAb(agent) {
+        const name = agent.spurArtefakt;
+        delete agent.spurArtefakt;
+        agent.state = 'idle';
+        agent.taskStartTs = null;
+        agent.taskDurationMs = null;
+        if (!Array.isArray(gameState.artefaktSpuren)) gameState.artefaktSpuren = [];
+        if (!name || gameState.artefaktSpuren.includes(name)) return;
+        gameState.artefaktSpuren.push(name);
+        gameState.pendingRewards.credits += SPUR_CREDITS;
+        if (typeof showInfoToast === 'function') showInfoToast('Archiv: Die Geschichte von „' + name.replace(/^\S+\s/, '') + '“ ist erforscht (+' + SPUR_CREDITS + ' Credits).');
+        if (typeof window.triggerParadoxWarpEffect === 'function') window.triggerParadoxWarpEffect();
+        if (typeof renderArtifactCollection === 'function') renderArtifactCollection();
+    }
+
+    // Stand der Spur eines Artefakts: was im Detailfenster unter der Geschichte steht.
+    function spurStand(name) {
+        if ((gameState.artefaktSpuren || []).includes(name)) return { art: 'frei' };
+        const forscher = gameState.agents.find(a => a.spurArtefakt === name);
+        if (forscher) return { art: 'laeuft', agent: forscher };
+        if (!gameState.baseData.some(r => r.type === 'PARADOXON-FILTER')) return { art: 'gesperrt', grund: 'Dafür brauchst du den Paradoxon-Filter.' };
+        const bereit = gameState.agents.find(a => a.location === 'ARTEFAKT-ARCHIV' && a.state === 'idle' && !a.spurArtefakt);
+        if (!bereit) return { art: 'gesperrt', grund: 'Schicke zuerst einen Agenten ins Artefakt-Archiv.' };
+        return { art: 'bereit', agent: bereit };
+    }
+
+    let spurTimer = null;
+    function zeichneSpurBox() {
+        const box = document.getElementById('artifact-detail-spur');
+        const overlay = document.getElementById('artifact-detail-overlay');
+        if (!box || !aktuellOffenesArtefakt || !overlay || overlay.style.display === 'none') { clearInterval(spurTimer); spurTimer = null; return; }
+        const name = aktuellOffenesArtefakt.name;
+        if (!window.VERBORGENE_SPUREN || !window.VERBORGENE_SPUREN[name]) { box.style.display = 'none'; return; }
+        const stand = spurStand(name);
+        const kopf = (titel) => '<div style="font-size:0.65em; letter-spacing:2px; color:#4dd0ff; margin-bottom:6px;">' + titel + '</div>';
+        const hinweis = (text) => '<div style="font-size:0.75em; color:#8ab; margin-top:6px; font-family:sans-serif;">' + text + '</div>';
+        let html;
+        if (stand.art === 'frei') {
+            html = kopf('◈ VERBORGENE SPUR') + '<div id="artifact-detail-spur-text" style="font-size:0.82em; line-height:1.55; color:#cdeeff; font-family:sans-serif;"></div>';
+        } else if (stand.art === 'laeuft') {
+            const zurueck = stand.agent.state === 'spur_rueckweg';
+            html = kopf(zurueck ? '📜 DIE AKTE IST UNTERWEGS INS ARCHIV' : '🔍 DIE GESCHICHTE WIRD ERFORSCHT') +
+                '<div style="font-size:1.1em; color:#cdeeff; font-weight:bold;">⏱ ' + (formatAgentCountdown(stand.agent) || 'gleich') + '</div>';
+        } else {
+            html = '<button id="btn-spur-forschen" onclick="window.erforscheSpur()"' + (stand.art === 'bereit' ? '' : ' disabled') +
+                ' style="width:100%; padding:10px; font-family:\'Orbitron\', monospace; font-weight:bold; border:1px solid #4dd0ff; background:' + (stand.art === 'bereit' ? '#4dd0ff; color:#001018; cursor:pointer' : 'transparent; color:#567; cursor:default') + ';">◈ GESCHICHTE ERFORSCHEN</button>' +
+                (stand.art === 'bereit' ? hinweis('Ein Agent bringt das Artefakt in den Paradoxon-Filter. +' + SPUR_CREDITS + ' Credits.') : hinweis(stand.grund));
+        }
+        box.style.display = 'block';
+        if (box.dataset.html !== html + name) {
+            box.dataset.html = html + name;
+            box.innerHTML = html;
+            const text = document.getElementById('artifact-detail-spur-text');
+            if (text) text.innerText = window.VERBORGENE_SPUREN[name];
+        }
+    }
+
+    window.erforscheSpur = function() {
+        if (!aktuellOffenesArtefakt) return;
+        const name = aktuellOffenesArtefakt.name;
+        const stand = spurStand(name);
+        if (stand.art !== 'bereit' || !(gameState.collectedArtifacts || []).includes(name)) { zeichneSpurBox(); return; }
+        const agent = stand.agent;
+        agent.spurArtefakt = name;
+        agent.targetRoom = null;
+        agent.location = 'PARADOXON-FILTER';
+        agent.state = 'working';
+        agent.taskStartTs = Date.now();
+        agent.taskDurationMs = agentScaledDurationMs(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')), agent.level, agent.isStarter);
+        playBeepBase(1200, 0.08);
+        saveGameState();
+        renderGrid();
+        if (typeof playElevatorAnimation === 'function') playElevatorAnimation('ARTEFAKT-ARCHIV', 'PARADOXON-FILTER', agent.isStarter, agent.id);
+        if (typeof showInfoToast === 'function') showInfoToast('Agent bringt das Artefakt in den Paradoxon-Filter.');
+        zeichneSpurBox();
+    };
+
     // Ab Level 10 (Maximum) kehrt ein Agent nach einem Zyklus NICHT zur Zentrale zurück, sondern
     // läuft über die Agenten-Quartiere (Schlafkammer) direkt wieder in denselben Raum, dem er
     // zugewiesen war - und wiederholt das automatisch, bis der Spieler ihn manuell woanders
@@ -971,7 +1045,7 @@
                         agent.state = 'forge_ready';
                         agent.taskStartTs = null;
                         agent.taskDurationMs = null;
-                    } else if (task) {
+                    } else if (task && task.effect !== 'spurensuche') {
                         agent.state = 'working';
                         agent.taskStartTs = now;
                         // Manche Räume haben eine vom RAUM-Level abhängige Basis-Zyklusdauer
@@ -980,7 +1054,6 @@
                         if (agent.location === 'KI-KERNMATRIX') baseHours = scaledKiKernmatrixMinutes(roomLevelOf('KI-KERNMATRIX')) / 60;
                         else if (agent.location === 'SCANNER-PHALANX') baseHours = scaledScannerMinutes(roomLevelOf('SCANNER-PHALANX')) / 60;
                         else if (agent.location === 'FUNK-RELAIS "HORIZONT"') baseHours = scaledHorizonMinutes(roomLevelOf('FUNK-RELAIS "HORIZONT"')) / 60;
-                        else if (agent.location === 'PARADOXON-FILTER') baseHours = scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER'));
                         agent.taskDurationMs = istGefahrRaum(agent.location)
                             ? Math.round(baseHours * 3600000 * adminTimeFactor())
                             : agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
@@ -1041,6 +1114,11 @@
                     changed = true;
                     weiterePruefungNoetig = true;
                 }
+            } else if (agent.state === 'spur_rueckweg') {
+                if (effectiveElapsed(agent.taskStartTs, now) >= agent.taskDurationMs) {
+                    liefereSpurAb(agent);
+                    changed = true;
+                }
             } else if (agent.state === 'working') {
                 const task = AGENT_TASK_ROOMS[agent.location];
                 if (!task) { agent.state = 'idle'; agent.taskStartTs = null; agent.taskDurationMs = null; return; }
@@ -1077,17 +1155,17 @@
                         }
                         changed = true;
                     } else if (task.effect === 'spurensuche') {
-                        const offen = offeneSpuren();
-                        if (offen.length) {
-                            const name = offen[Math.floor(Math.random() * offen.length)];
-                            if (!Array.isArray(gameState.artefaktSpuren)) gameState.artefaktSpuren = [];
-                            gameState.artefaktSpuren.push(name);
-                            gameState.pendingRewards.credits += SPUR_CREDITS;
-                            if (typeof showInfoToast === 'function') showInfoToast('Paradoxon-Filter: Verborgene Spur freigelegt bei „' + name.replace(/^\S+\s/, '') + '“ (+' + SPUR_CREDITS + ' Credits). Sieh im Archiv nach.');
-                            if (typeof window.triggerParadoxWarpEffect === 'function') window.triggerParadoxWarpEffect(name);
-                            if (typeof renderArtifactCollection === 'function') renderArtifactCollection();
+                        if (agent.spurArtefakt) {
+                            const fertig = fertigZeitpunkt(agent.taskStartTs, agent.taskDurationMs);
+                            agent.location = 'ARTEFAKT-ARCHIV';
+                            agent.state = 'spur_rueckweg';
+                            agent.taskStartTs = fertig;
+                            agent.taskDurationMs = Math.round(FORGE_RETURN_MS * adminTimeFactor());
+                            if (typeof playElevatorAnimation === 'function') playElevatorAnimation('PARADOXON-FILTER', 'ARTEFAKT-ARCHIV', agent.isStarter, agent.id);
+                            weiterePruefungNoetig = true;
+                        } else {
+                            agent.state = 'idle'; agent.taskStartTs = null; agent.taskDurationMs = null;
                         }
-                        sendAgentHome(agent);
                         changed = true;
                     } else if (task.effect === 'spawn_agent') {
                         // Nach Abschluss eines Scanner-Phalanx-Zyklus fahren BEIDE - der
@@ -1187,6 +1265,10 @@
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich im Zeitreise-Kreislauf und kann währenddessen nicht umgeleitet werden.');
             return;
         }
+        if (agent.spurArtefakt) {
+            if (typeof showCustomAlert === 'function') showCustomAlert('Agent erforscht gerade eine Geschichte und kann währenddessen nicht umgeleitet werden.');
+            return;
+        }
         if (agent.state === 'working' && istGefahrRaum(agent.location)) {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent ist eingeschlossen und kommt erst am Ende des Zyklus wieder heraus.');
             return;
@@ -1202,14 +1284,6 @@
         if (agent.isStarter && targetType === 'HOCHSPANNUNGS-VERTEILER') {
             if (typeof showCustomAlert === 'function') showCustomAlert('Der Starter-Agent darf den Hochspannungs-Verteiler nicht betreten - Schutz vor Löschung.');
             return;
-        }
-        if (targetType === 'PARADOXON-FILTER') {
-            // Nicht mehr Agenten hineinschicken, als es offene Spuren gibt.
-            const unterwegs = gameState.agents.filter(a => a !== agent && (a.targetRoom === targetType || (a.location === targetType && a.state === 'working'))).length;
-            if (offeneSpuren().length <= unterwegs) {
-                if (typeof showCustomAlert === 'function') showCustomAlert('Der Paradoxon-Filter findet im Archiv nichts, was noch untersucht werden kann.');
-                return;
-            }
         }
         if (targetType === 'SCANNER-PHALANX' && gameState.agents.length >= getAgentLimit()) {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agenten-Limit erreicht (' + getAgentLimit() + '). Kein neuer Agent kann rekrutiert werden.');
@@ -2168,6 +2242,10 @@
                 statusLabel = '<div class="bunker-agent-wait" style="color:#0af;">wartet auf Aufzug...</div>';
             } else if (agent.state === 'waiting_in_quartiere') {
                 statusLabel = '<div class="bunker-agent-wait">wartet · ' + countdown + '</div>';
+            } else if (agent.state === 'spur_rueckweg') {
+                statusLabel = '<div class="bunker-agent-timer" style="color:#4dd0ff;">📜 zurück · ' + countdown + '</div>';
+            } else if (agent.state === 'working' && agent.spurArtefakt) {
+                statusLabel = '<div class="bunker-agent-timer" style="color:#4dd0ff;">🔍 ' + countdown + '</div>';
             } else if (agent.state === 'working' && countdown) {
                 statusLabel = '<div class="bunker-agent-timer">⏱ ' + countdown + '</div>';
             } else if (agent.state === 'forge_ready') {
@@ -2235,6 +2313,10 @@
             assignBtn.disabled = true;
             assignBtn.innerText = 'Agent schläft';
             assignBtn.onclick = null;
+        } else if (agent.spurArtefakt) {
+            assignBtn.disabled = true;
+            assignBtn.innerText = 'Erforscht gerade';
+            assignBtn.onclick = null;
         } else if (agent.state === 'working' && istGefahrRaum(agent.location)) {
             assignBtn.disabled = true;
             assignBtn.innerText = 'Eingeschlossen';
@@ -2268,7 +2350,7 @@
         'OSZILLATIONS-KAMMER': 'Ein exklusiver Raum, der ausschließlich vom allerersten Agenten (★) betreten werden darf. Ein Zyklus dauert 15 Stunden und liefert Materiezellen nach der generischen Zwei-Level-Formel. Solange der Starter-Agent hier aktiv arbeitet, bekommen ZUSÄTZLICH alle Agenten in der Basis einen Zeit-Boost: 5% auf Level 1, +0,5% pro weiterem Level - unabhängig von einem eventuell laufenden Hochspannungs-Verteiler-Overdrive, beide können gleichzeitig aktiv sein.',
         'FUNK-RELAIS "HORIZONT"': 'Empfängt sci-fi-artige Zeitreise-Aufträge mit einem konkreten Zieljahr. Mehrere Aufträge können gleichzeitig aktiv sein. Wird in der TEMPORAL TIME FORGE exakt dieses Jahr eingegeben, gilt die Reise als artefakt-berechtigt. Die Zeit bis zum Empfang eines neuen Auftrags sinkt mit dem Raum-Level. Nach dem Bericht geht der Agent über die Schlafkammer in die TEMPORAL TIME FORGE und wartet dort auf den Start.',
         'HOCHSPANNUNGS-VERTEILER': 'Aktiviert beim Start sofort einen System-Overdrive: Für die Dauer des Zyklus laufen alle ANDEREN Agenten-Timer in der Basis beschleunigt. Der Beschleunigungsfaktor selbst wächst mit dem Raum-Level (von 50% auf Level 1 bis 90% auf Level 10). Der zugewiesene Agent selbst riskiert dabei sein Leben (50% Sterberisiko) und profitiert nicht vom eigenen Overdrive. Der gewonnene Vorsprung bleibt den anderen auch danach erhalten. Einmal drin, bleibt er die volle Stunde: kein Abbruch und kein Zeit-Boost, auch nicht durch sein Level. Der Starter-Agent ist aus Sicherheitsgründen ausgeschlossen.',
-        'PARADOXON-FILTER': 'Der Filter nimmt sich ein Artefakt aus deinem Archiv vor und legt frei, was nicht in den Akten steht. Danach findest du die verborgene Spur im Archiv unter dem Artefakt, dazu gibt es 200 Credits. Dauer: 4 Stunden auf Level 1, 2 Stunden auf Level 10. Jedes Artefakt hat genau eine Spur.',
+        'PARADOXON-FILTER': 'Hier werden die Geschichten deiner Artefakte erforscht. So geht es: Schicke einen Agenten ins Artefakt-Archiv, tippe dort ein Artefakt an und wähle „Geschichte erforschen“. Der Agent bringt es in den Filter und kehrt danach ins Archiv zurück. Dann kannst du die verborgene Spur lesen, dazu gibt es 200 Credits. Dauer: 4 Stunden auf Level 1, 2 Stunden auf Level 10.',
         'TEMPORAL TIME FORGE': 'Das Herzstück des Zeitreise-Kreislaufs: Von hier aus schickst du deine Agenten durch die Zeit.<br><br><b style="color:#c060ff;">So geht es:</b><br>1. Weise der Forge einen Agenten zu. Aus dem Funk-Relais kommt er nach dem Bericht von selbst. Er wartet dort ohne Zeitlimit.<br>2. Tippe im Raum auf den Holo-Projektor. Er muss dafür im Raum ausgebaut sein (1300 Credits).<br>3. Trage ein Zieljahr ein und starte die Reise.<br><br>Passt das Jahr genau zu einem Auftrag aus dem Funk-Relais "Horizont", kann der Agent ein Artefakt mitbringen. Der Auftrag ist damit verbraucht.<br><br>Nach der Reise geht es durch die Dekontaminations-Schleuse ins Artefakt-Archiv (Chronos-Zellen) und zurück in die Zentrale. Unterwegs lässt sich der Agent nicht umleiten.<br><br>Die Reise dauert 8 Stunden, pro Raum-Level 10 Minuten weniger. Ein höheres Agentenlevel beschleunigt zusätzlich.',
         'ARTEFAKT-ARCHIV': 'Endstation des Zeitreise-Kreislaufs. Hier gibt es garantiert 1-5 Chronos-Zellen, und bei artefakt-berechtigten Reisen zusätzlich die Chance auf eines von 40 einzigartigen Artefakten mit eigener Jahresangabe und Fundgeschichte. Gesammelte Artefakte werden physisch im Regal (falls gekauft) oder in einem Sammelbereich im Raum angezeigt. Die reine Aufenthaltsdauer hier sinkt mit dem Raum-Level.',
         'AGENTEN-QUARTIERE': 'Die Schlafkammer, durch die jeder reguläre Raumwechsel eines Agenten zwingend läuft. Die Wartezeit hier beträgt auf Level 1 eine volle Stunde und sinkt mit jedem weiteren Level um 3 Minuten (Untergrenze 15 Minuten), zusätzlich zur normalen Agenten-Level-Beschleunigung.',
@@ -2682,7 +2764,7 @@
             return '⚠ Regulärer Agent (nicht #1) · volle 1h, kein Abbruch · Alle Timer laufen währenddessen ' + Math.round(scaledOverdrivePct(roomLevelOf('HOCHSPANNUNGS-VERTEILER'))) + '% schneller · 50% Todesrisiko danach';
         }
         if (roomType === 'PARADOXON-FILTER') {
-            return 'Agent ' + Math.round(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')) * 60) + 'min · legt eine verborgene Spur an einem Artefakt frei · +200 Credits';
+            return 'Aufträge aus dem Artefakt-Archiv · ' + Math.round(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')) * 60) + 'min pro Geschichte · +200 Credits';
         }
         if (roomType === 'TRANSFORMATOREN-STATION') {
             // Fallback-Button nur solange der Temporale Energie-Inverter (jetzt klickbar) noch
