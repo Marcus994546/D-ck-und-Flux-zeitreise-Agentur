@@ -30,7 +30,7 @@ const CK_STORY = [
     'Dück wusste, dass es passieren würde. Auf der letzten Seite steht: "Nicht verhindern." Ich will es trotzdem verhindern.',
     // Kapitel 3
     'Heute reicht die Energie nur für wenig: Du machst das gut. Ich erinnere mich an jeden einzelnen deiner Tage.',
-    'Als ich damals in der Oszillations-Kammer stand, habe ich die Leitung zum ersten Mal gehört. Ein Summen, fünfzehn Stunden lang.',
+    'Als ich damals in der Offiziers-Suite stand, habe ich die Leitung zum ersten Mal gehört. Ein Summen, fünfzehn Stunden lang.',
     'Vergiss, was ich gestern geschrieben habe. Die Übertragung war gestört.',
     'Frag mich nicht, woher ich weiß, dass in deinem Aufzug zwei Platz haben. Noch nicht.',
     'Mir rutschen Dinge heraus, die Flux nie gesehen hat. Ich weiß. Gib mir noch ein paar Pakete.',

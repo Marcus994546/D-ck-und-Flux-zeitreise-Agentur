@@ -1382,7 +1382,7 @@
         { n: 'QUANTEN-LABOR', d: 'Ermöglicht technische Forschung.' }, { n: 'PARADOXON-FILTER', d: 'Legt verborgene Spuren an deinen Artefakten frei.' },
         { n: 'ARTEFAKT-ARCHIV', d: 'Generiert passives Einkommen.' }, { n: 'TECHNIK-DECK', d: 'Rabatte auf neue Flux-Modelle.' },
         { n: 'AGENTEN-QUARTIERE', d: 'Erhöht das Personal-Limit.' }, { n: 'SERVER-HUB', d: 'Fängt Nachrichten aus der Zukunft ab.' },
-        { n: 'IMPULS-KONDENSATOR', d: 'Speichert massive Energiemengen.' }, { n: 'OSZILLATIONS-KAMMER', d: 'Frequenz-Feinabstimmung.' },
+        { n: 'IMPULS-KONDENSATOR', d: 'Speichert massive Energiemengen.' }, { n: 'OSZILLATIONS-KAMMER', d: 'Privates Quartier deines ersten Agenten.' },
         { n: 'TRANSFORMATOREN-STATION', d: 'Wandelt rohe Energie um.' }, { n: 'RENAISSANCE-GENERATOR', d: 'Strom aus Schrott.' },
         { n: 'THERMO-KOPPLER', d: 'Nutzt Erdwärme der Ödnis.' }, { n: 'KINETIK-LABOR', d: 'Erforschung von Bewegungsenergie.' },
         { n: 'MATERIE-DEKOMPRESSOR', d: 'Zerlegt Fundstücke in Rohstoffe.' }, { n: 'TEMPORAL TIME FORGE', d: 'Schickt Agenten auf Zeitreise - Start am Holo-Projektor.' },
@@ -1729,7 +1729,7 @@
             const priceLabel = isNexus
                 ? '<span style="float:right; color:#c060ff; font-weight:bold;">' + SUBRAUM_NEXUS_COST_CHRONOS + ' Chronos-Zellen</span>'
                 : '<span style="float:right; color:#0f8; font-weight:bold;">' + buildCost + ' MZ</span>';
-            const nameLabel = isNexus ? '<b style="color:#ffd700; text-shadow:0 0 6px rgba(255,215,0,0.6);">[ ' + room.n + ' ]</b>' : `<b style="color:${kategorieFarbe};">[ ${room.n} ]</b>`;
+            const nameLabel = isNexus ? '<b style="color:#ffd700; text-shadow:0 0 6px rgba(255,215,0,0.6);">[ ' + room.n + ' ]</b>' : `<b style="color:${kategorieFarbe};">[ ${roomDisplayName(room.n)} ]</b>`;
             const lockHint = (gameState.userLevel < reqLvl && !built) ? '<span class="level-lock-hint">Benötigt Lvl '+reqLvl+'</span>'
                 : (nexusLocked ? '<div style="font-size:0.65em; color:#ff8800; margin-top:4px;">Benötigt zuerst alle ' + otherRoomTypes.length + ' anderen Räume (noch ' + missingRooms.length + ' fehlend)</div>' : '');
             item.innerHTML = `${nameLabel} ${priceLabel}<br><small>${room.d}</small>${lockHint}`;
@@ -1757,7 +1757,7 @@
         const buildCost = getRoomBuildCostMZ();
         const detail = ROOM_DETAILED_INFO[roomType] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
 
-        document.getElementById('room-build-detail-titel').innerText = roomType;
+        document.getElementById('room-build-detail-titel').innerText = roomDisplayName(roomType);
         document.getElementById('room-build-detail-titel').style.color = isNexus ? '#ffd700' : kategorieFarbe;
         document.getElementById('room-build-detail-kategorie').innerText = kategorieLabel;
         document.getElementById('room-build-detail-kategorie').style.color = kategorieFarbe;
@@ -2476,7 +2476,7 @@
         titleEl.innerText = '[ ' + roomDisplayName(roomType) + (roomType !== 'ZENTRALE' ? ' · LVL ' + level : '') + ' ]';
         const category = roomEffectCategory(roomType);
         const categoryLabel = { active: 'Aktiver Raum (Agent nötig)', passive: 'Passiver Raum (läuft automatisch)', danger: 'Hochrisiko-Raum', journey: 'Teil des Zeitreise-Kreislaufs', quantum: 'Instabile Quanten-Alternative' }[['ANOMALIE-DETEKTOR', 'SERVER-HUB'].includes(roomType) ? '' : category] || (['ANOMALIE-DETEKTOR', 'SERVER-HUB'].includes(roomType) && 'Interaktiver Raum') || (roomType === 'ZENTRALE' ? 'Infrastruktur' : 'Dekorativer Raum');
-        const detail = ROOM_DETAILED_INFO[roomDisplayName(roomType)] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
+        const detail = ROOM_DETAILED_INFO[roomDisplayName(roomType)] || ROOM_DETAILED_INFO[roomType] || 'Für diesen Raum ist noch keine ausführliche Beschreibung hinterlegt.';
         bodyEl.innerHTML =
             '<div style="margin-bottom:8px;"><b style="color:#0ff;">Kategorie:</b> ' + categoryLabel + '</div>' +
             '<div>' + detail + '</div>';
@@ -2802,6 +2802,7 @@
 
     function roomDisplayName(type) {
         if (type === 'VAKUUM-SCHMIEDE') return 'TEMPORAL TIME FORGE';
+        if (type === 'OSZILLATIONS-KAMMER') return 'OFFIZIERS-SUITE'; // gespeichert bleibt der alte Schlüssel
         return type;
     }
 
@@ -4459,8 +4460,6 @@ window.openRoom = (type) => {
     if (type === 'OSZILLATIONS-KAMMER') {
         const ph = document.getElementById('menu-platzhalter');
         if (ph) ph.style.setProperty('display', 'none', 'important');
-        const titleEl = document.getElementById('room-title-detail');
-        if (titleEl) titleEl.innerText = "OSZILLATIONS-KAMMER (OFFIZIERS-SUITE)";
         window.reloadFurniture(type);
         window.updateAusbauButtons(); 
     }
@@ -6690,7 +6689,7 @@ function sammleBoosts() {
     const overdrive = aktivesBoostFenster('overdrive');
     if (overdrive) aktiv.push(['Hochspannungs-Verteiler', 'Alle anderen Timer laufen ' + Math.round(overdrive.pct) + '% schneller · noch ' + boostRestzeit(overdrive.bis - now)]);
     const osz = aktivesBoostFenster('osz');
-    if (osz) aktiv.push(['Oszillations-Kammer', 'Alle Timer laufen ' + boostZahl(osz.pct) + '% schneller · noch ca. ' + boostRestzeit(osz.bis - now)]);
+    if (osz) aktiv.push(['Offiziers-Suite', 'Alle Timer laufen ' + boostZahl(osz.pct) + '% schneller · noch ca. ' + boostRestzeit(osz.bis - now)]);
 
     const raum = (type, text) => {
         const r = gameState.baseData.find(r => r.type === type);

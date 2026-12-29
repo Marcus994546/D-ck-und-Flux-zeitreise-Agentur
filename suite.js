@@ -52,38 +52,60 @@
     const tonAn = () => window.klickTonAktiv !== false;
     function klang(liste) { if (!tonAn()) return; try { liste.forEach(n => ton(...n)); } catch (e) {} }
 
-    // Grammophon: vier eigene kleine Stücke als Notenfolgen (Halbtöne ab A4, Länge in Schlägen).
+    // Grammophon: eigene kleine Stücke als Notenfolgen (Halbtöne ab A4, Länge in Schlägen).
+    // Sie laufen der Reihe nach; welches als Nächstes kommt, merkt sich das Gerät.
     const STUECKE = [
         { name: 'Walzer für gestern', takt: 0.34, noten: [[0,2],[4,1],[7,2],[4,1],[9,2],[7,1],[4,3],[2,2],[5,1],[9,2],[5,1],[7,2],[4,1],[0,3]] },
         { name: 'Abend im Orbit', takt: 0.42, noten: [[-5,2],[2,2],[5,1],[4,1],[2,2],[-3,2],[4,2],[7,1],[5,1],[4,2],[-5,2],[0,4]] },
-        { name: 'Der kleine Uhrmacher', takt: 0.22, noten: [[7,1],[12,1],[7,1],[12,1],[9,1],[14,1],[9,1],[14,1],[11,1],[16,1],[14,1],[11,1],[12,2],[7,2],[0,3]] }
+        { name: 'Der kleine Uhrmacher', takt: 0.22, noten: [[7,1],[12,1],[7,1],[12,1],[9,1],[14,1],[9,1],[14,1],[11,1],[16,1],[14,1],[11,1],[12,2],[7,2],[0,3]] },
+        { name: 'Regen über Pompeji', takt: 0.4, noten: [[7,2],[3,1],[5,1],[7,2],[12,2],[10,1],[8,1],[7,3],[5,1],[3,2],[5,1],[2,1],[0,4]] },
+        { name: 'Tee um fünf', takt: 0.28, noten: [[3,1],[7,1],[10,2],[12,1],[10,1],[7,2],[8,1],[7,1],[5,2],[10,1],[8,1],[7,1],[5,1],[3,3],[5,1],[7,1],[8,2],[5,1],[7,1],[3,4]] },
+        { name: 'Sternenkutsche', takt: 0.3, noten: [[-2,2],[2,1],[5,2],[7,1],[5,2],[2,1],[3,2],[7,1],[5,2],[2,1],[0,2],[2,1],[5,2],[9,1],[10,3],[5,2],[2,1],[-2,3]] },
+        { name: 'Nachtschicht', takt: 0.36, noten: [[-7,2],[-4,1],[-2,1],[-1,1],[0,2],[3,1],[0,2],[-2,1],[-4,2],[-7,1],[-4,1],[-2,1],[0,1],[-2,1],[-7,4]] },
+        { name: 'Polka im Aufzug', takt: 0.18, noten: [[-4,1],[0,1],[3,1],[0,1],[5,1],[3,1],[0,2],[1,1],[5,1],[8,1],[5,1],[7,1],[3,1],[0,2],[-4,1],[0,1],[3,1],[0,1],[5,1],[3,1],[0,2],[3,1],[5,1],[7,1],[8,1],[3,2],[-4,3]] },
+        { name: 'Die Katze träumt', takt: 0.5, art: 'sine', noten: [[2,2],[4,1],[2,1],[-1,2],[-5,2],[-3,1],[-1,1],[2,2],[4,2],[7,3],[4,1],[2,4]] },
+        { name: 'Marsch der Offiziere', takt: 0.25, noten: [[3,2],[3,1],[3,1],[7,2],[10,2],[8,1],[7,1],[5,1],[7,1],[3,2],[-2,2],[3,1],[5,1],[7,2],[8,1],[7,1],[5,2],[10,2],[3,4]] },
+        { name: 'Mondfahrt 2071', takt: 0.24, noten: [[0,1],[4,1],[7,1],[11,1],[12,2],[11,1],[7,1],[-3,1],[0,1],[4,1],[7,1],[9,2],[7,1],[4,1],[-7,1],[-3,1],[0,1],[5,1],[4,2],[-1,2],[0,4]] },
+        { name: 'Abschied von gestern', takt: 0.38, noten: [[-5,2],[-2,1],[3,2],[2,1],[0,2],[-2,1],[-5,3],[-4,2],[0,1],[3,2],[5,1],[2,3],[-2,3],[-5,4]] }
     ];
     const GEHEIM = { name: 'Platte ohne Etikett', takt: 0.5, noten: [[-12,3],[-11,1],[-5,2],[-6,2],[0,3],[-1,1],[-5,2],[-12,4],[1,2],[0,6]] };
-    let spielt = null, plattenNr = 0;
+    let spielt = null;
     function grammophonAus() {
         if (!spielt) return;
         clearTimeout(spielt.ende);
         spielt.oszis.forEach(o => { try { o.stop(); } catch (e) {} });
+        if (spielt.musik) spielt.musik.play().catch(() => {});
         spielt = null;
         document.querySelectorAll('.s-gramo').forEach(g => g.classList.remove('laeuft'));
     }
     function grammophon() {
         if (spielt) { grammophonAus(); return; }
         if (!tonAn()) { sagen('Der Ton ist in den Einstellungen ausgeschaltet.'); return; }
+        // Solange das Grammophon läuft, macht die Hintergrundmusik Pause.
+        const hintergrund = window.hintergrundMusik;
+        const musik = hintergrund && !hintergrund.paused ? hintergrund : null;
+        if (musik) musik.pause();
+        spielt = { oszis: [], ende: null, musik };
+        document.querySelectorAll('.s-gramo').forEach(g => g.classList.add('laeuft'));
+        legeAuf();
+    }
+    function legeAuf() {
         const platten = suite().safe ? STUECKE.concat(GEHEIM) : STUECKE;
-        const stueck = platten[plattenNr++ % platten.length];
+        const nr = (parseInt(localStorage.getItem('flux_suite_platte'), 10) || 0) % platten.length;
+        localStorage.setItem('flux_suite_platte', nr + 1);
+        const stueck = platten[nr];
         const oszis = [];
         let t = 0.05;
         try {
             stueck.noten.forEach(([halb, laenge]) => {
                 const dauer = laenge * stueck.takt, f = 440 * Math.pow(2, halb / 12);
-                ton(f, t, dauer * 1.1, 'triangle', 0.09, oszis);
+                ton(f, t, dauer * 1.1, stueck.art || 'triangle', 0.09, oszis);
                 ton(f / 2, t, dauer * 0.9, 'sine', 0.05, oszis);
                 t += dauer;
             });
-        } catch (e) { return; }
-        spielt = { oszis, ende: setTimeout(grammophonAus, t * 1000 + 300) };
-        document.querySelectorAll('.s-gramo').forEach(g => g.classList.add('laeuft'));
+        } catch (e) { grammophonAus(); return; }
+        spielt.oszis = oszis;
+        spielt.ende = setTimeout(legeAuf, t * 1000 + 1500);
         sagen('♪ ' + stueck.name);
     }
 

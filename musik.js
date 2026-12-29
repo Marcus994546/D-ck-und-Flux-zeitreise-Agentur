@@ -5,6 +5,7 @@
     musik.src = 'Audio%20%26%20Bild/Hintergrundmusik%20(Terminal%20%26%20Basis).mp3';
     musik.loop = true;
     musik.volume = 0.4;
+    window.hintergrundMusik = musik; // das Grammophon in der Offiziers-Suite hält sie kurz an
 
     // Verlangt der Browser erst eine Berührung, wird bei jeder neu versucht, bis die Musik läuft.
     // (In der Einfangphase, damit auch Knöpfe zählen, die das Antippen für sich behalten.)
