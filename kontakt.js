@@ -109,6 +109,7 @@
         }
         // Die Nachtsätze nur, wenn nichts Passenderes da ist.
         if (new Date().getHours() < 5 && Math.random() < 0.4) return { text: ziehe(d, 'nacht') };
+        if (Math.random() < 0.2) return { text: '...' }; // er weiß nicht recht, was er sagen soll
         if (wort && Math.random() < 0.75) return { text: ziehe(d, 'wort').replace('{w}', wort) };
         return { text: ziehe(d, 'sonst') };
     }
