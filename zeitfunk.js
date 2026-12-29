@@ -320,6 +320,6 @@ window.spawnFurniture = (type, count) => {
     document.querySelectorAll('#room-area ' + auswahl).forEach(el => {
         el.classList.add('zf-klickbar');
         el.title = titel;
-        el.onclick = (ev) => { ev.stopPropagation(); playBeepBase(1200, 0.05); aktion(); };
+        el.onclick = (ev) => { ev.stopPropagation(); playBeepBase(1200, 0.05); aktion(el); };
     });
 };

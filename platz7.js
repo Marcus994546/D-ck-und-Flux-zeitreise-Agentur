@@ -145,11 +145,11 @@ function p7OeffneWand() {
     if (schrank) schrank.classList.add('p7-neu');
     if (typeof window.logEreignis === 'function') window.logEreignis('Hinter der Wand der Zentrale stand ein alter Klappenschrank.');
 }
-window.openTerminal = function() {
+window.openTerminal = function(nurStimme) { // nurStimme: über den zweiten Server geöffnet
     if (!basisGeladen) return;
     p7Eingabe = ''; p7Meldung = ''; p7Gesperrt = false;
     p7Male();
-    stimmeTerminal();
+    stimmeTerminal(nurStimme);
     document.getElementById('terminal-overlay').style.display = 'flex';
 };
 window.closeTerminal = function() {
@@ -405,7 +405,7 @@ function p7SchrankNeu() {
 }
 
 // --- Server und Lampe bekommen ihre neue Aufgabe ---
-ZF_MOEBEL.server = ['.item-server', '', () => window.openTerminal()];
+ZF_MOEBEL.server = ['.item-server', '', el => window.openTerminal(el.classList.contains('item-server-stimme'))];
 ZF_MOEBEL.lampe = ['.item-lampe', '', p7Lampe];
 
 const p7Reload = window.reloadFurniture;

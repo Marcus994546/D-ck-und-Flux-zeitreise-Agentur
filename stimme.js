@@ -1,6 +1,6 @@
 // === DIE EIGENE STIMME AN PLATZ 7 ===
-// Unter dem Terminal der Server steht, solange nicht alles aufgenommen ist, ein getarnter Hinweis
-// ("Leitung nicht abgeglichen"). Wer ihm folgt, spricht jedes Wort des Anrufs einmal ein, bunt
+// Der zweite Server öffnet den Abgleich direkt. Gibt es nur einen Server, steht unter dessen Tastenfeld,
+// solange nicht alles aufgenommen ist, ein getarnter Hinweis ("Leitung nicht abgeglichen"). Wer ihm folgt, spricht jedes Wort des Anrufs einmal ein, bunt
 // durcheinander; am Klappenschrank setzt das Spiel daraus die ganze Übertragung zusammen. Die
 // Aufnahmen bleiben NUR auf diesem Gerät (IndexedDB) und werden nie übertragen. Läuft nach platz7.js.
 
@@ -89,15 +89,37 @@ function stimmeAnsicht(abgleich) {
     });
     if (abgleich) document.getElementById('p7-wartung').style.display = 'none';
 }
-function stimmeTerminal() { // beim Öffnen des Terminals
+let stimmeDirekt = false; // über den zweiten Server geöffnet: dort gibt es nur den Abgleich
+function stimmeTerminal(direkt) { // beim Öffnen des Terminals
     stimmeAus();
-    stimmeAnsicht(false);
+    stimmeDirekt = !!direkt;
     const hinweis = document.getElementById('p7-wartung');
     hinweis.style.display = 'none';
+    if (stimmeDirekt) return stimmeAbgleichOeffnen();
+    stimmeAnsicht(false);
+    if (inventory.server >= 2) return; // der Abgleich hat dann seinen eigenen Server
     stimmeLaden().then(() => { if (!stimmeKomplett() && stimmeGeht()) hinweis.style.display = 'block'; });
 }
+function stimmeAbgleichOeffnen() {
+    stimmeAnsicht(true);
+    stimmeBox('LEITUNGSABGLEICH · FERNAMT NORD');
+    const sitzung = stimmeSitzung;
+    if (!stimmeGeht()) return stimmeHinweis('Auf diesem Gerät ist keine Aufnahme möglich.');
+    stimmeLaden().then(() => {
+        if (sitzung !== stimmeSitzung) return;
+        if (!stimmeKomplett()) return stimmeAnleitung();
+        stimmeBox('LEITUNG ABGEGLICHEN.');
+        stimmeHinweis('Alle Wörter sind aufgenommen.');
+    });
+}
+function stimmeHinweis(text) {
+    const box = document.getElementById('p7-abgleich');
+    box.appendChild(zfEl('p', 'p7-klein', text));
+    box.appendChild(zfKnopf('ZURÜCK', 'p7-breit p7-leise', stimmeZurueck));
+}
 function stimmeZurueck() {
-    stimmeTerminal();
+    if (stimmeDirekt) window.closeTerminal();
+    else stimmeTerminal();
 }
 function stimmeBox(titel) {
     const box = document.getElementById('p7-abgleich');

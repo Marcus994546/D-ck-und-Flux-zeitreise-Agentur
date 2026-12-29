@@ -3288,6 +3288,11 @@
         } else if (type === 'server') {
             item.classList.add('item-server');
             item.innerHTML = '<div class="server-led"></div><div class="server-led" style="animation-delay:0.3s"></div><div class="server-led" style="animation-delay:0.6s"></div>';
+            // Der erste Server trägt ein kleines Tastenfeld, der zweite eine Tonspur (Stimmenabgleich).
+            if (count === 2) item.classList.add('item-server-stimme');
+            item.innerHTML += count === 2
+                ? '<div class="server-welle">' + [0, .3, .6, .15, .45].map(v => '<i style="animation-delay:' + v + 's"></i>').join('') + '</div>'
+                : '<div class="server-tasten">' + '<i></i>'.repeat(12) + '</div>';
             let offsetR = 50 + ((count - 1) * 45); 
             item.style.right = offsetR + 'px'; item.style.bottom = '70px';
         } 
