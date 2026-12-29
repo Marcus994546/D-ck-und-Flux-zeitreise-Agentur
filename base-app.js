@@ -1600,7 +1600,9 @@
             let basisGespeichert = false;
             try {
                 const baseRef = window.doc(window.db, "Agent - Base", window.agentSlug(currentAgentName));
-                await window.setDoc(baseRef, {
+                // Unveränderte Stände werden nicht noch einmal geschrieben (schreibwaechter.js)
+                const schreibe = window.setzeWennNeu || ((r, d) => window.setDoc(r, d, { merge: true }));
+                await schreibe(baseRef, {
                     baseData: gameState.baseData,
                     agents: gameState.agents,
                     agentSystemUnlocked: gameState.agentSystemUnlocked,
@@ -1621,12 +1623,12 @@
                     ...(gameState.impuls ? { impuls: gameState.impuls } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
                     letztesUpdate: new Date().toISOString()
-                }, { merge: true });
+                });
                 basisGespeichert = true;
 
-                await window.setDoc(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
+                await schreibe(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), {
                     credits: gameState.credits, materiezellen: gameState.materieZellen, chronoszellen: gameState.chronosZellen
-                }, { merge: true });
+                });
             } catch (e) {
                 console.error("Cloud-Speicherfehler:", e);
                 if (!basisGespeichert && e && e.code === 'permission-denied') {

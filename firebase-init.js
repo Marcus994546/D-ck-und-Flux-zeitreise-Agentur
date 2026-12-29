@@ -23,7 +23,8 @@
   // aber ausschließlich serverseitig läuft (siehe functions-index.js: missionAbschliessen,
   // dualMissionAbschliessen).
   const functionsInstance = getFunctions(app);
-  window.callFunction = (name, data) => httpsCallable(functionsInstance, name)(data);
+  const rufe = (name, data) => httpsCallable(functionsInstance, name)(data);
+  window.callFunction = window.schreibwaechter ? window.schreibwaechter.funktion(rufe) : rufe;
 
   // ============================================================
   // PUSH-BENACHRICHTIGUNGEN (Firebase Cloud Messaging)
@@ -70,11 +71,12 @@
       window.currentFirebaseUser = user;
       if (_resolveAuthReady) { _resolveAuthReady(user); _resolveAuthReady = null; }
   });
-  window.setDoc = setDoc;
+  const wache = window.schreibwaechter; // spart unnötige Schreibvorgänge und zählt mit
+  window.setDoc = wache ? wache.setDoc(setDoc) : setDoc;
   window.getDoc = getDoc;
   window.getDocFromServer = getDocFromServer; // nie nur aus dem Gerätespeicher
   window.collection = collection;
-  window.addDoc = addDoc;
+  window.addDoc = wache ? wache.addDoc(addDoc) : addDoc;
   window.onSnapshot = onSnapshot;
   window.query = query;
   window.orderBy = orderBy;
@@ -83,7 +85,7 @@
   window.increment = increment;
   window.arrayUnion = arrayUnion;
   window.getDocs = getDocs;
-  window.deleteDoc = deleteDoc;
+  window.deleteDoc = wache ? wache.deleteDoc(deleteDoc) : deleteDoc;
   window.where = where; 
 
   console.log("UPLINK & KOMM-LINK AKTIV");
