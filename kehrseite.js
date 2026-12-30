@@ -275,7 +275,11 @@
     const stil = el('style');
     stil.textContent = `
         #kehrseite { position:fixed; inset:0; z-index:60000; display:none; flex-direction:column; background:#060705; color:#b9c2a8; font-family:monospace; overflow:hidden; }
-        #kehrseite .ks-kopf { display:flex; align-items:center; gap:10px; padding:10px 12px calc(8px); border-bottom:1px solid #2a3022; }
+        #kehrseite .ks-menue-knopf { width:28px; height:34px; flex-shrink:0; margin:0; padding:4px; border:0; background:none; box-shadow:none; color:#c7d6ae; cursor:pointer; }
+        #kehrseite .ks-menue-knopf svg { display:block; width:20px; height:20px; }
+        #kehrseite .ks-menue { position:absolute; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(2,3,1,0.85); }
+        #kehrseite .ks-menue .ks-karte { width:min(86%, 320px); display:flex; flex-direction:column; gap:10px; }
+        #kehrseite .ks-kopf { display:flex; align-items:center; gap:8px; padding:10px 12px calc(8px); border-bottom:1px solid #2a3022; }
         #kehrseite .ks-titel { flex:1; font-family:Orbitron, monospace; font-size:14px; letter-spacing:4px; color:#c7d6ae; text-shadow:0 0 10px rgba(160,200,120,0.5); }
         #kehrseite .ks-strom { display:flex; gap:2px; align-items:center; }
         #kehrseite .ks-strom i { width:4px; height:14px; background:#23271c; }
@@ -425,12 +429,58 @@
         // Aus der Übersicht führt das Kreuz direkt ins Haupt-Terminal, aus einem Raum erst zur Übersicht.
         zu.onclick = () => inUebersicht ? zumTerminal(zu) : hoch();
         stromAnzeige = el('div', 'ks-strom');
-        kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), stromAnzeige, zu);
+        menueKnopf = el('button', 'ks-menue-knopf');
+        menueKnopf.type = 'button';
+        menueKnopf.setAttribute('aria-label', 'Test-Menü');
+        menueKnopf.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2"/></svg>';
+        menueKnopf.onclick = adminMenue;
+        kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), menueKnopf, stromAnzeige, zu);
         mitte = el('div', 'ks-mitte');
         meldung = el('div', 'ks-meldung');
         meldung.style.display = 'none';
         fenster.append(kopf, mitte, meldung);
         document.body.appendChild(fenster);
+    }
+
+    // ---------- Test-Menü, nur für das Admin-Konto ----------
+    const istAdmin = () => typeof window.istAdminKonto === 'function' && window.istAdminKonto();
+    let menueKnopf = null, menue = null;
+    const menueZu = () => { if (menue) menue.remove(); menue = null; };
+    function adminMenue() {
+        if (!istAdmin()) return;
+        menueZu();
+        ton(800, 0.04);
+        menue = el('div', 'ks-menue');
+        const karte = el('div', 'ks-karte');
+        let sicher = false;
+        const neustart = knopf('Rätsel neu starten', '', () => {
+            if (!sicher) { sicher = true; neustart.textContent = 'Wirklich? Alle Funde sind dann weg'; neustart.classList.add('warm'); return; }
+            menueZu();
+            neuStarten();
+        });
+        karte.append(el('h4', '', 'ADMIN · TESTEN'), knopf('Energiezeile voll machen', '', () => {
+            const s = stand();
+            s.strom = STROM_MAX;
+            s.stromTs = Date.now();
+            sichern();
+            menueZu();
+            kopfStrom();
+            melde('Energie ist voll.');
+        }), neustart, knopf('Schließen', 'leise', menueZu));
+        menue.appendChild(karte);
+        menue.onclick = e => { if (e.target === menue) menueZu(); };
+        fenster.appendChild(menue);
+    }
+    // Nur die Ermittlung beginnt von vorn: Tor, Chef und eine schon erhaltene Belohnung bleiben.
+    // "ende" wird auf null gesetzt, weil ein gelöschtes Feld beim Speichern (merge) in der Cloud stehen bliebe.
+    function neuStarten() {
+        if (!istAdmin()) return;
+        clearTimeout(reiseUhr);
+        reise = null;
+        Object.assign(stand(), { funde: [], aufgaben: [], erkenntnisse: [], licht: [], besucht: [], ort: '', platz: 'tor', ende: null });
+        sichern();
+        hoch();
+        melde('Das Rätsel beginnt von vorn.');
     }
 
     function zumTerminal(taste) {
@@ -1052,6 +1102,8 @@
         if (!basisGeladen) return;
         if (!fenster) baue();
         fenster.style.display = 'flex';
+        menueZu();
+        menueKnopf.style.display = istAdmin() ? '' : 'none';
         zurueckZurEtage = true;
         zeige(uebersicht);
         clearInterval(stromUhr);
@@ -1060,8 +1112,8 @@
     window.closeKehrseite = function () {
         // Zurück-Taste (backnav.js hat den Eintrag dann schon entnommen): erst aus dem Raum zur Übersicht.
         const stapel = window._backStack || [];
-        if (fenster && fenster.style.display !== 'none' && !inUebersicht && stapel[stapel.length - 1] !== 'closeKehrseite') {
-            hoch();
+        if (fenster && fenster.style.display !== 'none' && (menue || !inUebersicht) && stapel[stapel.length - 1] !== 'closeKehrseite') {
+            if (menue) menueZu(); else hoch();
             setTimeout(() => { stapel.push('closeKehrseite'); history.pushState({ zurueckTiefe: stapel.length }, '', location.href); }, 0);
             return;
         }

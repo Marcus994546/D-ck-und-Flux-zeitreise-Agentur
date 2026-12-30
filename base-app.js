@@ -425,6 +425,7 @@
     // rein zum schnelleren Testen des kompletten Agenten-/Zeitreise-Systems.
     function adminTimeFactor() { return isAdminSession && testTempo ? 0.05 : 1; }
     window.zeitFaktor = adminTimeFactor;
+    window.istAdminKonto = () => isAdminSession; // für Test-Werkzeuge außerhalb dieser Datei (kehrseite.js)
     // Der Chef ist ein nachträglich beförderter Agent mit allen Rechten und Vorteilen des Starter-Agenten.
     const starterKraft = a => !!a && (!!a.isStarter || !!a.isChef);
     window.starterKraft = starterKraft;
