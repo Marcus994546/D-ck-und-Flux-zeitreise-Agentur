@@ -241,8 +241,9 @@
         box.appendChild(deko);
     }
 
-    // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen nur in der Übersicht, nicht in den großen Ansichten.
+    // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen in der Übersicht und groß vor dem Tor, nicht in den Räumen.
     const figurTeile = () => '<div class="bunker-agent-level">★ Lvl ' + ((starter() || {}).level || 1) + '</div><div class="bunker-figure"></div>';
+    const begleiterFigur = () => mitBegleiter() ? '<div class="ks-begleiter bunker-agent-starter">' + figurTeile() + '</div>' : '';
     // In den verkleinerten Stockwerken liegt er in einer eigenen Ebene mit demselben Maßstab wie in der Basis.
     const vorschauFigur = () => '<div class="bunker-room-preview ks-figuren"><div class="bunker-agent-figure bunker-agent-starter ks-agent">' + figurTeile() + '</div></div>';
 
@@ -331,6 +332,10 @@
         #kehrseite .ks-dunkel { position:absolute; inset:0; z-index:20; background:radial-gradient(circle at 50% 30%, rgba(0,4,10,0.6), rgba(0,0,4,0.88)); transition:opacity 0.6s; pointer-events:none; }
         #kehrseite .ks-szene.hell .ks-dunkel { opacity:0; }
         #kehrseite .ks-szene.nacht:not(.hell) .ks-dunkel { background:radial-gradient(circle at 50% 30%, rgba(30,10,60,0.55), rgba(8,0,24,0.88)); }
+        #kehrseite .ks-begleiter { position:absolute; left:3%; bottom:10px; z-index:25; width:30px; height:66px; pointer-events:auto; cursor:pointer; }
+        #kehrseite .ks-begleiter::after { content:''; position:absolute; inset:-30px -30px -14px; }
+        #kehrseite .ks-begleiter .bunker-agent-level { position:absolute; left:50%; bottom:70px; transform:translateX(-50%); margin:0; font-size:10px; font-family:Orbitron, monospace; }
+        #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
         #kehrseite .ks-figuren { background:transparent; pointer-events:none; font-family:Orbitron, monospace; }
         #kehrseite .ks-agent { pointer-events:auto; }
         #kehrseite .ks-agent::after { content:''; position:absolute; inset:-30px -55px -10px; }
@@ -486,6 +491,7 @@
 
     // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------
     const stockwerk = ort => ort === 'tor' ? raeume().length : Math.max(0, raeume().findIndex(r => r.id === ort));
+    let vorgewaehlt = false; // vor dem Tor angetippt: in der Übersicht gleich ausgewählt
     function uebersicht(box) {
         inUebersicht = true;
         let gewaehlt = false;
@@ -568,6 +574,9 @@
             if (!erhellt() && s.platz !== offen.id) bunker.querySelector('.ks-etage[data-raum="' + offen.id + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
         };
         if (figur) figur.onclick = e => { e.stopPropagation(); agentMenue(waehle); };
+        const gleichWaehlen = vorgewaehlt && !!figur;
+        vorgewaehlt = false;
+        if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
         if (reise) spieleFahrt(bunker, kabine, zurueckZurEtage || !reise.bleiben);
         else if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         zurueckZurEtage = false;
@@ -650,6 +659,13 @@
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
     const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + ' (1 Strom)', 'warm', () => fahre(ziel));
+    // Auch vor dem Tor in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
+    const antippbar = szene => {
+        const figur = szene.querySelector('.ks-begleiter');
+        if (figur) figur.onclick = e => { e.stopPropagation(); agentMenue(() => { vorgewaehlt = true; hoch(); }); };
+    };
+
+
     function betrete(raum) {
         const s = stand();
         s.ort = raum.id;
@@ -676,10 +692,11 @@
         neuZeichnen = () => zeige(torAnsicht);
         box.appendChild(el('p', 'ks-satz', 'Dasselbe Tor, von der anderen Seite. Dahinter brennt deine Basis.'));
         const szene = el('div', 'ks-szene ks-torszene');
-        szene.innerHTML = torBild(erhellt()) + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
+        szene.innerHTML = torBild(erhellt()) + (agentHier('tor') ? begleiterFigur() : '') + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
         szene.setAttribute('role', 'button');
         szene.onclick = () => window.torDurchgang({ zurueck: true }, () => window.closeKehrseite());
         box.appendChild(szene);
+        antippbar(szene);
         if (agentHier('tor')) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
         else if (mitBegleiter()) box.appendChild(reise ? unterwegs() : fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
