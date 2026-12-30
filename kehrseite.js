@@ -612,7 +612,7 @@
     function betrete(ort) {
         if (ort === 'tor') return zeige(torAnsicht);
         stand().ort = ort;
-        if (ort === 'r0') return zeige(raumNull);
+        if (ort === 'r0') { ausbauOffen = false; return zeige(raumNull); }
         const raum = raeume().find(r => r.id === ort);
         if (raum) zeige(b => raumAnsicht(b, raum)); else zeige(uebersicht);
     }
@@ -656,6 +656,7 @@
         mitte.scrollTop = hoehe;
         melde(m.name + ' steht.');
     }
+    let ausbauOffen = false; // wie in der Basis: offenes Ausbaumenü ersetzt das Raumbild
     function raumNull(box) {
         neuZeichnen = () => zeige(raumNull);
         const da = agentHier('r0'), licht = anzahl('lampe') > 0;
@@ -663,29 +664,32 @@
             : 'Diesen Raum hat es in deiner Basis nie gegeben. Er ist leer und dunkel. Unter der Tür schimmert Licht.')));
         const szene = el('div', 'ks-szene');
         szene.innerHTML = nullBild();
-        box.appendChild(szene);
+        if (!ausbauOffen) box.appendChild(szene);
         if (!da) box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
         if (anzahl('pult')) box.appendChild(knopf('CHRONIK LESEN', 'warm', () => zeige(chronik)));
         if (eingerichtet()) box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Der Wiederaufbau oben kommt mit dem nächsten Update.'));
-        const konto = el('div', 'ks-konto');
-        [['Credits', gameState.credits], ['Materiezellen', gameState.materieZellen], ['Chronos-Zellen', gameState.chronosZellen]].forEach(([name, wert]) => {
-            const s = el('span', '', name + ' ');
-            s.appendChild(el('b', '', zahlText(wert)));
-            konto.appendChild(s);
-        });
-        box.appendChild(konto);
-        MOEBEL.forEach(m => {
-            const n = anzahl(m.id), voll = n >= m.max, karte = el('div', 'ks-karte ks-angebot' + (voll ? ' steht' : ''));
-            karte.append(el('h4', '', m.name.toUpperCase() + (m.max > 1 ? ' · ' + n + ' / ' + m.max : '')), el('p', '', m.zweck));
-            if (!voll) {
-                const sperre = !da ? 'Dein Starter-Agent muss hier sein' : m.id !== 'lampe' && !licht ? 'Erst die Werklampe' : !bezahlbar(m) ? 'Dafür reicht es noch nicht' : '';
-                const k = knopf(sperre || 'AUFSTELLEN', sperre ? '' : 'warm', () => kaufen(m));
-                k.disabled = !!sperre;
-                karte.append(el('p', 'ks-preis', preisText(m)), k);
-            } else karte.appendChild(el('p', 'ks-preis', '✓ aufgestellt'));
-            box.appendChild(karte);
-        });
+        box.appendChild(knopf(ausbauOffen ? 'AUSBAU-MENÜ SCHLIESSEN' : 'AGENTUR-AUSBAU ÖFFNEN', '', () => { ausbauOffen = !ausbauOffen; zeige(raumNull); }));
+        if (ausbauOffen) {
+            const konto = el('div', 'ks-konto');
+            [['Credits', gameState.credits], ['Materiezellen', gameState.materieZellen], ['Chronos-Zellen', gameState.chronosZellen]].forEach(([name, wert]) => {
+                const s = el('span', '', name + ' ');
+                s.appendChild(el('b', '', zahlText(wert)));
+                konto.appendChild(s);
+            });
+            box.appendChild(konto);
+            MOEBEL.forEach(m => {
+                const n = anzahl(m.id), voll = n >= m.max, karte = el('div', 'ks-karte ks-angebot' + (voll ? ' steht' : ''));
+                karte.append(el('h4', '', m.name.toUpperCase() + (m.max > 1 ? ' · ' + n + ' / ' + m.max : '')), el('p', '', m.zweck));
+                if (!voll) {
+                    const sperre = !da ? 'Dein Starter-Agent muss hier sein' : m.id !== 'lampe' && !licht ? 'Erst die Werklampe' : !bezahlbar(m) ? 'Dafür reicht es noch nicht' : '';
+                    const k = knopf(sperre || 'AUFSTELLEN', sperre ? '' : 'warm', () => kaufen(m));
+                    k.disabled = !!sperre;
+                    karte.append(el('p', 'ks-preis', preisText(m)), k);
+                } else karte.appendChild(el('p', 'ks-preis', '✓ aufgestellt'));
+                box.appendChild(karte);
+            });
+        }
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
     // Ein Eintrag von Anfang an, je ein weiterer mit jedem wiederaufgebauten Raum.
