@@ -445,7 +445,7 @@
         menueKnopf.onclick = adminMenue;
         kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), menueKnopf, stromAnzeige, zu);
         mitte = el('div', 'ks-mitte');
-        ['pointerdown', 'wheel'].forEach(art => mitte.addEventListener(art, () => { beruehrt = Date.now(); }, { passive: true }));
+        ['pointerdown', 'touchstart', 'touchmove', 'touchend', 'wheel'].forEach(art => mitte.addEventListener(art, () => { beruehrt = Date.now(); }, { passive: true }));
         meldung = el('div', 'ks-meldung');
         meldung.style.display = 'none';
         fenster.append(kopf, mitte, meldung);
@@ -633,7 +633,7 @@
         vorgewaehlt = false;
         if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
         if (zurueckZurEtage) {
-            folgtAb = Date.now();
+            beruehrt = 0; // eben zur Übersicht gewechselt
             if (ziel) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         }
         spieleKorb(kabine);
@@ -648,7 +648,8 @@
     const spaeter = (ms, tat) => uhren.push(setTimeout(tat, ms));
     function mitteAuf(kabine) {
         const k = kabine.getBoundingClientRect(), m = mitte.getBoundingClientRect();
-        mitte.scrollTop += (k.top + k.height / 2) - (m.top + m.height / 2);
+        const weg = (k.top + k.height / 2) - (m.top + m.height / 2);
+        mitte.scrollTop += Math.abs(weg) > 80 ? weg * 0.2 : weg; // nach einer Pause weich aufholen
     }
     // Wegstrecken in Pixeln: Raummitte - Tür - Aufzug.
     const RAUM_X = 140, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
@@ -657,7 +658,7 @@
     const SANFT = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
     // Jede Fahrt hat feste Zeitpunkte und läuft weiter, auch wenn gerade ein Raum offen ist. Neue Fahrten
     // reihen sich hinten ein: Der Aufzug fährt erst zu Ende und springt nie.
-    let fahrtUhr = 0, korbEtage = null, beruehrt = 0, folgtAb = 0;
+    let fahrtUhr = 0, korbEtage = null, beruehrt = 0;
     const helferFahrt = id => fahrten.find(f => f.id === id);
     function helferStopp() {
         clearTimeout(fahrtUhr);
@@ -697,6 +698,7 @@
         const f = Object.assign({ id, von, nach, etVon, etNach, vonX, nachX, start, korbStart, korbVon, da, los, ab, an, ende: an + 200 + GANG_MS }, art);
         stand().aufzug = nach; // hier bleibt er stehen; gespeichert wird mit dem nächsten Auftrag
         fahrten.push(f);
+        if (!f.leise) beruehrt = 0; // gerade losgeschickt: sofort mitfahren
         if (id in wanderOrt) wanderOrt[id] = nach;
         uhrStellen();
         return f;
@@ -756,12 +758,12 @@
         if (jetzt < f.ab) spaeter(f.ab - jetzt, () => { ton(90, 0.35); surren(60); });
         if (jetzt < f.an) spaeter(f.an - jetzt, () => ton(880, 0.12));
     }
-    // Wie in der Basis: Bei brennender Lampe wandert die Ansicht mit, solange der Aufzug jemanden trägt oder
-    // zu jemandem fährt, den du geschickt hast. Wer selbst blättert, behält die Ansicht.
+    // Wie in der Basis: Bei brennender Lampe wandert die Ansicht mit jeder Fahrt mit. Sie wartet nur, solange
+    // du gerade selbst blätterst oder für einen ausgewählten Agenten das Ziel suchst.
     function folge(kabine) {
         if (!kabine.isConnected || !fahrten.length) { delete kabine.dataset.folgt; return; }
-        const t = Date.now(), f = fahrten.find(x => t <= x.an + 200 && t >= (x.leise ? x.ab : x.korbStart));
-        if (f && !stand().lampeAus && beruehrt < Math.max(f.start, folgtAb) && (!f.leise || t - beruehrt > 8000)) mitteAuf(kabine);
+        const t = Date.now(), faehrt = fahrten.some(x => t >= x.korbStart && t <= x.an + 200);
+        if (faehrt && !stand().lampeAus && t - beruehrt > 2500 && !mitte.querySelector('.bunker-agent-figure-selected')) mitteAuf(kabine);
         requestAnimationFrame(() => folge(kabine));
     }
     function folgeStarten(kabine) {
