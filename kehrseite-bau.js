@@ -640,14 +640,27 @@ window.kehrseiteBau = function (K) {
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(x => raumAnsicht(x, raum))));
     }
 
-    // ---------- Raum 0: Trümmer holen und Mannschaft ----------
+    // ---------- Die Werkbank in Raum 0: Trümmer holen ----------
+    function werkStand() {
+        const j = jobsIn('r0', 'truemmer');
+        return { fertig: j.filter(reif).length, laeuft: j.filter(x => !reif(x)).length };
+    }
+    function werkbankAnsicht(box) {
+        passives();
+        box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus den Trümmern draußen macht sie Baumaterial.'));
+        box.appendChild(lager());
+        if (!K.agentHier('r0')) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf('r0')) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
+        const k = karte('TRÜMMER HOLEN', absatz('Geht so oft du willst, auch mit mehreren Agenten zugleich.'));
+        auftrag(k, 'truemmer', 'r0', 'losschicken', 0, false);
+        box.appendChild(k);
+        naechstesAuffrischen();
+    }
+
+    // ---------- Raum 0: Vorräte und Mannschaft ----------
     function nullZusatz(box) {
         if (!eingerichtet()) return;
         passives();
         box.appendChild(lager());
-        const k = karte('TRÜMMER HOLEN', absatz('Aus den Trümmern draußen macht die Werkbank Baumaterial. Geht so oft du willst.'));
-        auftrag(k, 'truemmer', 'r0', 'losschicken', 0, false);
-        box.appendChild(k);
         const da = helfer(), m = karte('MANNSCHAFT · ' + da.length + ' / ' + plaetze() + ' HELFER');
         da.forEach(a => {
             const j = bauStand().jobs.find(x => x.a === a.id);
@@ -759,7 +772,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length

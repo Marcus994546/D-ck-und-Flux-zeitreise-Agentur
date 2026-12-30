@@ -11,7 +11,7 @@
     const MOEBEL = [
         { id: 'lampe', name: 'Werklampe', c: 1000, m: 5, z: 0, max: 1, zweck: 'Licht in Raum 0. Ohne sie lässt sich nichts aufstellen.' },
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
-        { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Wird für den Wiederaufbau gebraucht.' },
+        { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Antippen, um Trümmer holen zu lassen.' },
         { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Er zeigt, was du über diesen Ort erfährst.' },
         { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
     ];
@@ -188,13 +188,15 @@
         const schlitz = '<path d="M150 177h40v3h-40z" fill="#ffe9a8"/><path d="M148 181h44l14 18h-72z" fill="#ffe9a8" opacity="0.13"/>';
 
         // Werkbank wie im Technik-Deck: Platte mit Leuchtkante, darüber ein Holo, darauf ein schwebendes Bauteil
-        const werkbank = schatten(92, 190, 38)
+        const werkbank = '<g class="ks-werkbank">' + schatten(92, 190, 38)
             + '<rect x="74" y="112" width="36" height="28" fill="#5fd0c0" fill-opacity="0.08" stroke="#5fd0c0" stroke-opacity="0.6"/>'
             + '<g stroke="#8fe0b0" stroke-width="1.2">' + puls('0.9;0.45;0.9', 2.4) + '<path d="M80 119h24M83 126h18M80 133h21"/></g>'
             + '<path d="M63 160h7v30h-7zM114 160h7v30h-7z" fill="' + f('metall') + '"/><path d="M70 176h44" stroke="#22261c" stroke-width="3"/>'
             + '<rect x="58" y="153" width="68" height="8" rx="1" fill="#24281e"/><path d="M58 153h68" stroke="#ffb03a" stroke-width="2"/>'
             + '<rect x="65" y="148" width="14" height="4" rx="1" fill="#3a4034"/><circle cx="68" cy="150" r="1" fill="#0f8"/>'
-            + '<path d="M100 152h20" stroke="#5fd0c0" stroke-width="2"/><path d="M110 137l7 5v6l-7 5-7-5v-6zM103 142l7 4 7-4M110 146v7" fill="#5fd0c0" fill-opacity="0.07" stroke="#5fd0c0" stroke-width="0.9">' + puls('1;0.55;1', 2) + '</path>';
+            + '<path d="M100 152h20" stroke="#5fd0c0" stroke-width="2"/><path d="M110 137l7 5v6l-7 5-7-5v-6zM103 142l7 4 7-4M110 146v7" fill="#5fd0c0" fill-opacity="0.07" stroke="#5fd0c0" stroke-width="0.9">' + puls('1;0.55;1', 2) + '</path>'
+            + (bau.werkStand().fertig ? '<g>' + puls('1;0.5;1', 1.4) + '<circle cx="66" cy="101" r="9" fill="#2a2008" stroke="#ffb03a" stroke-width="1.5"/><path d="M62 101l3 3 5-6" fill="none" stroke="#ffc85a" stroke-width="2"/></g>' : '')
+            + '<rect x="54" y="106" width="76" height="88" fill="transparent"/></g>';
 
         // Holo-Projektor für die Chronik: Sockel, Lichtkegel, schwebende Seite. Antippbar.
         const pult = '<g class="ks-pult">' + schatten(227, 191, 25)
@@ -712,18 +714,26 @@
             : 'Diesen Raum hat es in deiner Basis nie gegeben. Er ist leer und dunkel. Unter der Tür schimmert Licht.')));
         const szene = el('div', 'ks-szene');
         szene.innerHTML = nullBild();
-        const pult = szene.querySelector('.ks-pult'); // der Projektor selbst ist der Knopf, wie die Möbel in der Basis
-        if (pult) {
-            pult.setAttribute('role', 'button');
-            pult.setAttribute('aria-label', 'Chronik lesen');
-            pult.setAttribute('tabindex', '0');
-            pult.style.cursor = 'pointer';
-            pult.onclick = () => { ton(520, 0.1); zeige(chronik); };
-        }
+        const antippen = (klasse, name, tun) => { // das Möbelstück selbst ist der Knopf, wie die Möbel in der Basis
+            const ding = szene.querySelector(klasse);
+            if (!ding) return;
+            ding.setAttribute('role', 'button');
+            ding.setAttribute('aria-label', name);
+            ding.setAttribute('tabindex', '0');
+            ding.style.cursor = 'pointer';
+            ding.onclick = () => { ton(520, 0.1); tun(); };
+        };
+        antippen('.ks-pult', 'Chronik lesen', () => zeige(chronik));
+        antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
         if (!da) box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
-        if (eingerichtet()) box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
+        if (eingerichtet()) {
+            box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
+            const w = bau.werkStand();
+            box.appendChild(el('p', 'ks-satz ks-nutzen', 'Werkbank antippen: Trümmer holen'
+                + (w.fertig ? ' · ' + w.fertig + ' fertig' : '') + (w.laeuft ? ' · ' + w.laeuft + ' unterwegs' : '')));
+        }
         box.appendChild(knopf(ausbauOffen ? 'AUSBAU-MENÜ SCHLIESSEN' : 'AGENTUR-AUSBAU ÖFFNEN', '', () => { ausbauOffen = !ausbauOffen; zeige(raumNull); }));
         if (ausbauOffen) {
             const konto = el('div', 'ks-konto');
@@ -749,6 +759,11 @@
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
     // Ein Eintrag von Anfang an, je ein weiterer mit jedem wiederaufgebauten Raum.
+    function werkbankBlick(box) {
+        neuZeichnen = () => zeige(werkbankBlick);
+        bau.werkbankAnsicht(box);
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(raumNull)));
+    }
     function chronik(box) {
         neuZeichnen = () => zeige(chronik);
         const eintraege = (window.KEHRSEITE && window.KEHRSEITE.chronik) || [], offen = 1 + bau.aufgebautZahl();
