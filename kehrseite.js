@@ -654,7 +654,7 @@
             gewaehlt = true;
             helferWahl = null;
             bunker.querySelectorAll('.ks-helfer').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
-            hinweis.textContent = agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen' + (wandert() && bau.suchtNoch(sid) ? ' (die Suche wird abgebrochen)' : '');
+            hinweis.textContent = agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen' + (wandert() && bau.suchtNoch(sid) ? ' (die Suche wird abgebrochen)' : bau.brichtAb('') ? ' (der laufende Auftrag wird abgebrochen)' : '');
             figur.classList.add('bunker-agent-figure-selected');
             box.appendChild(hinweis);
             // Solange Raum 0 nicht steht, rückt er gleich ins Bild.
@@ -950,11 +950,12 @@
         neueFahrt(sid, von, ziel, { reise: true });
         sichern();
         abwaehlen();
+        bau.verlassen(); // ein Auftrag im alten Raum endet damit
         auffrischen();
         if (abbruch) melde('Suche abgebrochen.');
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
-    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
+    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : bau.brichtAb(ziel) ? ' · Auftrag abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
     // Ein Helfer wechselt das Stockwerk. Er läuft sofort los; welche Ansicht offen ist, ändert sich nicht.
     function helferFahren(id, von, nach) {
         if (von === nach) return;

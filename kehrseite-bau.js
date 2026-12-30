@@ -156,7 +156,7 @@ window.kehrseiteBau = function (K) {
         s.bm -= bm || 0;
         const wach = art !== 'ruhe' && s.ausgeruht.includes(id); // ausgeruht: dieser Auftrag geht doppelt so schnell
         if (wach) s.ausgeruht = s.ausgeruht.filter(x => x !== id);
-        s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
+        s.jobs = s.jobs.concat(Object.assign({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) }, bm ? { bm } : {}, wach ? { wach: true } : {}));
         if (m) m.platz = art === 'truemmer' ? 'r0' : raum;
     }
     // Was in einem Raum auf einen Helfer wartet.
@@ -429,10 +429,33 @@ window.kehrseiteBau = function (K) {
     const darfAbholen = j => j.t === 'truemmer' || j.t === 'forschen' || j.t === 'schacht' || vonHelfer(j) || K.agentHier(j.r);
     // Helfer bringen ihren fertigen Auftrag selbst mit: verbucht wird er, sobald jemand hinsieht.
     function heimkehr() {
+        if (verlassen()) return true;
         const da = reifeJobs().filter(j => vonHelfer(j) || j.t === 'forschen' || j.t === 'schacht'); // auch Berichte kommen von selbst
         da.forEach(j => { if (j.t !== 'truemmer' && vonHelfer(j)) K.merkeOrt(j.a, j.r); });
         if (da.length) hole(da, true);
         return da.length > 0;
+    }
+    // Der Starter-Agent kann nur an einer Stelle sein: Geht er woanders hin, bricht sein Auftrag im alten Raum ab,
+    // Material und Zellen kommen zurück. Ein fertiger Auftrag geht nicht verloren, er wird verbucht.
+    const auftragAnderswo = ort => {
+        const a = starter();
+        return a && bauStand().jobs.find(j => j.a === a.id && j.t !== 'truemmer' && j.r !== ort);
+    };
+    const brichtAb = ort => { const j = auftragAnderswo(ort); return !!j && !reif(j); };
+    function verlassen() { // true: es wurde verbucht und neu gezeichnet
+        const s = bauStand(), j = auftragAnderswo(s.platz);
+        if (!j) return false;
+        if (reif(j)) { hole([j], true); return true; }
+        s.jobs = s.jobs.filter(x => x !== j);
+        const zellen = LIFT[j.t];
+        // Ältere Aufträge haben den Preis noch nicht bei sich, dann wird er nachgeschlagen.
+        const material = j.bm || (j.t === 'flick' ? flickPreis(plan(raeume().find(r => r.id === j.r))) : (zellen && zellen.bm) || 0);
+        s.bm += material;
+        if (zellen) { s.ez += zellen.ez; s.fz += zellen.fz; }
+        if (j.wach) s.ausgeruht = s.ausgeruht.filter(x => x !== j.a).concat(j.a); // ausgeruht war er ja noch
+        sichern();
+        melde(nameVon(starter()) + ' hat den Auftrag abgebrochen.' + (material || zellen ? ' Das Material ist zurück im Lager.' : ''));
+        return false;
     }
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs, leise) { // leise: von selbst verbucht, dann öffnet sich kein Blatt
@@ -1170,7 +1193,7 @@ window.kehrseiteBau = function (K) {
             return j ? (reif(j) ? 'Aufzug: fertig, abholen' : 'Aufzug: noch ' + restText(j.e - Date.now()))
                 : liftStufe() >= 3 ? 'Aufzug ansehen' : liftStufe() ? 'Aufzug reparieren' : 'Aufzug untersuchen';
         },
-        NUTZEN, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
+        NUTZEN, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
