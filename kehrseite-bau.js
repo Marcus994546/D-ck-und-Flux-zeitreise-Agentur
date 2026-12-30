@@ -888,7 +888,7 @@ window.kehrseiteBau = function (K) {
             box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
             return;
         }
-        if (!K.agentHier(raum.id)) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf(raum.id)) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
+        if (!K.agentHier(raum.id) && (!K.mitBegleiter() || K.reist())) box.appendChild(K.mitBegleiter() ? K.unterwegs() : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
         box.appendChild(lager());
         if (ganz) { spurKarte(box, raum); extras(box, raum, !!ding); }
         else {

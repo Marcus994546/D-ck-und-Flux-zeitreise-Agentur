@@ -963,7 +963,7 @@
         if (abbruch) melde('Suche abgebrochen.');
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
-    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : bau.brichtAb(ziel) ? ' · Auftrag abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
+    const fahrKnopf = (ziel, beschriftung) => knopf(beschriftung + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : bau.brichtAb(ziel) ? ' · Auftrag abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
     // Ein Helfer wechselt das Stockwerk. Er läuft sofort los; welche Ansicht offen ist, ändert sich nicht.
     function helferFahren(id, von, nach) {
         if (von === nach) return;
@@ -1111,8 +1111,8 @@
         if (agentHier('tor')) {
             box.appendChild(fahrKnopf('r0', '▲ NACH OBEN ZU RAUM 0'));
             box.appendChild(knopf(agentName() + ' zurückschicken', 'leise', () => window.schickeStarterZurueck()));
-        } else if (mitBegleiter()) box.appendChild(reise() ? unterwegs() : fahrKnopf('tor'));
-        else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
+        } else if (!mitBegleiter()) box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
+        else if (reise()) box.appendChild(unterwegs());
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
 
@@ -1159,7 +1159,7 @@
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
         bau.roboterIn(szene, 'r0');
-        if (!da) box.appendChild(mitBegleiter() ? (reise() ? unterwegs() : fahrKnopf('r0'))
+        if (!da && (!mitBegleiter() || reise())) box.appendChild(mitBegleiter() ? unterwegs()
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
         if (!ausbauOffen) box.appendChild(el('p', 'ks-satz ks-nutzen', 'Tür antippen: ' + bau.aufzugHinweis()));
         if (eingerichtet()) {
@@ -1310,7 +1310,7 @@
     }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
+        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
