@@ -2452,6 +2452,7 @@
         const assignBtn = document.getElementById('agent-info-assign-btn');
         const overlay = document.getElementById('agent-info-popup');
         if (!titleEl || !bodyEl || !assignBtn || !overlay) return;
+        overlay.style.zIndex = '9999'; // die Kehrseite hebt es danach über sich
 
         // Gleiche Formel wie agentScaledDurationMs(): Level-Bonus + ggf. Starter-Extra-Bonus.
         const levelBonusPct = Math.min(90, (agent.level - 1) * 5);

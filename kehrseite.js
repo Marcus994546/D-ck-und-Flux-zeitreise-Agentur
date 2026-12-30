@@ -162,8 +162,23 @@
         box.appendChild(deko);
     }
 
-    // Der eigene Starter-Agent, wenn er mit drüben ist.
-    const begleiterFigur = () => mitBegleiter() ? '<div class="ks-begleiter bunker-agent-starter"><div class="bunker-figure"></div></div>' : '';
+    // Der eigene Starter-Agent, wenn er mit drüben ist: Figur mit Level-Schild wie in der Basis.
+    const figurTeile = () => '<div class="bunker-agent-level">★ Lvl ' + ((starter() || {}).level || 1) + '</div><div class="bunker-figure"></div>';
+    const begleiterFigur = () => mitBegleiter() ? '<div class="ks-begleiter bunker-agent-starter">' + figurTeile() + '</div>' : '';
+    // In den verkleinerten Stockwerken liegt er in einer eigenen Ebene mit demselben Maßstab wie in der Basis.
+    const vorschauFigur = () => '<div class="bunker-room-preview ks-figuren"><div class="bunker-agent-figure bunker-agent-starter ks-agent">' + figurTeile() + '</div></div>';
+
+    // Dasselbe Menü wie in der Basis; "Agent zuweisen" wählt ihn hier für den Aufzug aus.
+    function agentMenue(zuweisen) {
+        const a = starter();
+        if (!a || typeof window.showAgentInfoPopup !== 'function') return;
+        ton(1200, 0.05);
+        window.showAgentInfoPopup(a.id);
+        const menue = document.getElementById('agent-info-popup'), knopfZu = document.getElementById('agent-info-assign-btn');
+        if (!menue || !knopfZu) return;
+        menue.style.zIndex = '61000';
+        knopfZu.onclick = () => { window.closeAgentInfoPopup(); zuweisen(); };
+    }
 
     function torBild(heil) {
         return '<svg viewBox="0 0 340 250" preserveAspectRatio="xMidYMid slice"><rect width="340" height="250" fill="' + (heil ? '#2a2618' : '#101109') + '"/>'
@@ -208,8 +223,6 @@
         #kehrseite .ks-aufzug.an .ks-lampe { background:#e8c860; box-shadow:0 0 9px #e8c860; animation:ks-flackern 5s infinite; }
         @keyframes ks-flackern { 0%, 71%, 77%, 100% { opacity:1; } 73% { opacity:0.2; } 75% { opacity:0.8; } 76% { opacity:0.1; } }
         #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
-        #kehrseite .ks-laeufer { position:absolute; width:14px; height:32px; margin:-32px 0 0 -7px; z-index:8; pointer-events:none; }
-        #kehrseite .ks-laeufer .bunker-figure { position:absolute; left:0; bottom:0; }
         #kehrseite .ks-etage.raetsel .ks-info em { color:#e8c860; }
         #kehrseite .ks-klein { position:relative; width:160px; flex-shrink:0; border-radius:4px; overflow:hidden; background:#090a07; pointer-events:none; }
         #kehrseite .ks-etage.zu .ks-klein { filter:brightness(0.2); }
@@ -238,11 +251,14 @@
         #kehrseite .ks-szene.nacht:not(.hell) .ks-dunkel { background:radial-gradient(circle at 50% 30%, rgba(30,10,60,0.55), rgba(8,0,24,0.88)); }
         #kehrseite .ks-begleiter { position:absolute; left:3%; bottom:10px; z-index:25; width:30px; height:66px; pointer-events:auto; cursor:pointer; }
         #kehrseite .ks-begleiter::after { content:''; position:absolute; inset:-30px -30px -14px; }
-        #kehrseite .ks-begleiter.gewaehlt .bunker-figure::before { background:#ff8800; box-shadow:0 0 12px #ff8800; }
-        #kehrseite .ks-begleiter.gewaehlt .bunker-figure::after { background:#cc6600; }
+        #kehrseite .ks-begleiter .bunker-agent-level { position:absolute; left:50%; bottom:70px; transform:translateX(-50%); margin:0; font-size:10px; font-family:Orbitron, monospace; }
+        #kehrseite .ks-figuren { background:transparent; pointer-events:none; font-family:Orbitron, monospace; }
+        #kehrseite .ks-agent { pointer-events:auto; }
+        #kehrseite .ks-agent::after { content:''; position:absolute; inset:-30px -55px -10px; }
+        #kehrseite .ks-bunker > .bunker-laeufer { font-family:Orbitron, monospace; }
+        #kehrseite .ks-aufzug .bunker-laeufer { font-family:Orbitron, monospace; }
         #kehrseite .ks-wahl { position:sticky; bottom:-14px; z-index:40; margin:0; padding:10px; border:1px solid #ff8800; border-radius:5px; background:#1a1206; text-align:center; font-size:12px; line-height:1.5; color:#ffb866; }
         #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
-        #kehrseite .ks-klein .ks-begleiter { left:30px; bottom:8px; transform:scale(0.55); transform-origin:bottom left; }
         #kehrseite .ks-ding { position:absolute; z-index:30; width:42px; height:42px; margin:-21px 0 0 -21px; padding:0; border:0; background:none; box-shadow:none; cursor:pointer; }
         #kehrseite .ks-ding svg { display:block; width:100%; height:100%; animation:ks-glanz 3.2s ease-in-out infinite; }
         #kehrseite .ks-ding.dunkel svg { animation-name:ks-glanz-kalt; animation-duration:4.2s; }
@@ -341,7 +357,7 @@
     function uebersicht(box, fahrt) {
         inUebersicht = true;
         let gewaehlt = false;
-        const hinweis = el('p', 'ks-wahl', 'Tippe den Raum an, in den ' + agentName() + ' fahren soll (1 Strom).');
+        const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen · 1 Strom');
         const s = stand(), liste = raeume(), alle = liste.flatMap(r => r.funde), bis = grenze(), dabei = mitBegleiter();
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
             : !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
@@ -349,7 +365,7 @@
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
 
-        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: erst den Starter-Agent antippen, dann den Raum. Jede Fahrt kostet 1 Strom.'));
+        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Starter-Agent antippen, „Agent zuweisen“, dann das Stockwerk. Jede Fahrt kostet 1 Strom.'));
 
         const bunker = el('div', 'ks-bunker'), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
         const kabine = el('div', 'ks-aufzug' + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
@@ -378,7 +394,7 @@
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
-            if (figurHier(raum.id)) bild.insertAdjacentHTML('beforeend', begleiterFigur());
+            if (figurHier(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
             const info = el('div', 'ks-info'), rest = offeneFunde(raum).length;
             info.append(el('b', '', offen ? anzeigeName(raum.typ) : '▒▒▒▒▒▒'), el('span', '', !offen ? 'Verschüttet' : erhellt() ? 'Erhellt'
                 : rest ? (raum.funde.length - rest) + ' / ' + raum.funde.length + ' Funde' : 'Durchsucht'));
@@ -397,7 +413,7 @@
             if ((dabei ? s.platz : s.ort) === raum.id) ziel = etage;
         });
         const tor = el('div', 'ks-etage ks-tor'), bild = el('div', 'ks-klein'), info = el('div', 'ks-info');
-        bild.innerHTML = torBild(erhellt()) + (figurHier('tor') ? begleiterFigur() : '');
+        bild.innerHTML = torBild(erhellt()) + (figurHier('tor') ? vorschauFigur() : '');
         info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
         tor.append(bild, info);
         tor.onclick = () => {
@@ -409,20 +425,19 @@
         if (dabei && s.platz === 'tor') ziel = tor;
         box.appendChild(bunker);
         vorschauen.forEach(([vor, typ]) => moebliere(vor, typ));
-        const figur = bunker.querySelector('.ks-begleiter');
-        const waehle = an => {
-            gewaehlt = an;
-            figur.classList.toggle('gewaehlt', an);
-            if (an) box.appendChild(hinweis); else hinweis.remove();
-            ton(an ? 800 : 300, 0.05);
+        const figur = bunker.querySelector('.ks-agent');
+        const waehle = () => {
+            gewaehlt = true;
+            figur.classList.add('bunker-agent-figure-selected');
+            box.appendChild(hinweis);
             // Steht er noch nicht beim offenen Raum, rückt der gleich ins Bild.
             const offen = raeume()[grenze()];
-            if (an && !erhellt() && s.platz !== offen.id) bunker.querySelector('.ks-etage[data-raum="' + offen.id + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (!erhellt() && s.platz !== offen.id) bunker.querySelector('.ks-etage[data-raum="' + offen.id + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
         };
-        if (figur) figur.onclick = e => { e.stopPropagation(); waehle(!gewaehlt); };
+        if (figur) figur.onclick = e => { e.stopPropagation(); agentMenue(waehle); };
         const gleichWaehlen = vorgewaehlt && !!figur;
         vorgewaehlt = false;
-        if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(true); }, 60);
+        if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
         if (fahrt) spieleFahrt(bunker, kabine, fahrt);
         else if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         zurueckZurEtage = false;
@@ -438,10 +453,10 @@
     }
     function spieleFahrt(bunker, kabine, fahrt) {
         const von = stockwerk(fahrt.von), nach = stockwerk(fahrt.nach);
-        const imRaum = i => ({ left: '96px', top: (i * HOCH + 114) + 'px' });
+        const imRaum = i => ({ left: '138px', top: (i * HOCH + 116) + 'px' });
         const imKorb = i => ({ left: '27px', top: (i * HOCH + 104) + 'px' });
-        const figur = el('div', 'ks-laeufer bunker-agent-starter');
-        figur.appendChild(el('div', 'bunker-figure'));
+        const figur = el('div', 'bunker-laeufer');
+        figur.innerHTML = '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>';
         const gehe = (a, b) => { Object.assign(figur.style, b); figur.animate([a, b], { duration: 550, easing: 'linear' }); };
         const dauer = Math.min(4500, 900 + 300 * Math.abs(nach - von));
         bunker.appendChild(figur);
@@ -494,7 +509,7 @@
     // Auch in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
     const antippbar = szene => {
         const figur = szene.querySelector('.ks-begleiter');
-        if (figur) figur.onclick = e => { e.stopPropagation(); vorgewaehlt = true; hoch(); };
+        if (figur) figur.onclick = e => { e.stopPropagation(); agentMenue(() => { vorgewaehlt = true; hoch(); }); };
     };
 
     function betrete(raum) {
