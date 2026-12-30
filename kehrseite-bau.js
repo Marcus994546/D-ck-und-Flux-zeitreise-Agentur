@@ -1010,7 +1010,16 @@ window.kehrseiteBau = function (K) {
         setTimeout(() => { ton(1400, 0.35); surren([60, 40, 120]); K.auffrischen(); }, LADE_ENDE);
         surren([20, 200, 20, 200, 20]);
     }
+    // Ausruhen in der Offiziers-Suite
+    function ausruhen(box) {
+        box.appendChild(absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
+        auftrag(box, 'ruhe', 'o', 'ausruhen lassen', 0);
+    }
     const GERAETE = {
+        o: { teil: '.item-offiziers-desk', name: 'Schreibtisch', titel: 'AUSRUHEN', fuellen: ausruhen, hinweis: () => {
+            const j = jobsIn('o', 'ruhe')[0];
+            return !j ? 'Jemanden ausruhen lassen' : reif(j) ? 'Ausgeruht, abholen' : 'Jemand ruht, noch ' + restText(j.e - Date.now());
+        } },
         g: { teil: '.item-nullpunkt-cluster', name: 'Nullpunkt-Cluster', titel: 'MATERIAL-TAUSCH', fuellen: box => {
             box.appendChild(absatz(TAUSCH_BM + ' Baumaterial werden zu einer Flux-Zelle.'));
             box.appendChild(el('p', 'ks-preis', 'Baumaterial ' + bauStand().bm + ' · Flux-Zellen ' + bauStand().fz));
@@ -1050,9 +1059,9 @@ window.kehrseiteBau = function (K) {
         if (raum.id === 'g' && !amGeraet) tausch(box);
         if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + meineFunde().length + ' / ' + alleFunde().length + ')', 'warm', () => zeige(x => funde(x, raum))));
         if (raum.id === 'z' && !amGeraet) abholKnopf(box);
-        if (raum.id === 'o') {
-            const k = karte('AUSRUHEN', absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
-            auftrag(k, 'ruhe', 'o', 'ausruhen lassen', 0);
+        if (raum.id === 'o' && !amGeraet) {
+            const k = karte('AUSRUHEN');
+            ausruhen(k);
             box.appendChild(k);
         }
         if (raum.id === 'fg' && !amGeraet) {
