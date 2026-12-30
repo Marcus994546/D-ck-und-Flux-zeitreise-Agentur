@@ -66,7 +66,7 @@
     const gefunden = f => stand().funde.includes(f.id);
     const offeneFunde = raum => raum.funde.filter(f => !gefunden(f));
     // Fertig ist ein Raum, wenn alles gefunden ist, was nicht an die Nacht gebunden ist, und seine Aufgabe gelöst ist.
-    const fertig = raum => !offeneFunde(raum).some(f => f.art !== 'nacht') && (!raum.aufgabe || stand().aufgaben.includes(raum.id));
+    const fertig = raum => !offeneFunde(raum).some(f => f.art !== 'nacht') && (!raum.aufgabe || stand().aufgaben.includes(raum.kapitel));
     // Bis hierhin ist die Basis zugänglich: der erste Raum, der noch nicht fertig ist.
     const grenze = () => {
         const liste = raeume(), i = stand().ende ? -1 : liste.findIndex(r => !fertig(r));
@@ -79,17 +79,16 @@
     const aufgabeBereit = raum => raum.aufgabe && !offeneFunde(raum).some(f => f.art !== 'nacht');
     const erhellt = () => !!stand().ende;
 
-    // Die Stockwerke wie in der eigenen Basis: Zentrale oben, darunter in der Reihenfolge, in der gebaut wurde.
+    // Die Stockwerke wie in der eigenen Basis: Zentrale oben, darunter in der Reihenfolge, in der gebaut wurde. Die Abschnitte
+    // der Geschichte (Funde, Aufgabe) liegen dagegen fest von oben nach unten, egal welcher Raum dort steht.
     function raeume() {
         const gebaut = (gameState.baseData || []).map(r => r.type === 'VAKUUM-SCHMIEDE' ? 'TEMPORAL TIME FORGE' : r.type);
         const platz = r => { const i = gebaut.indexOf(r.typ); return r.typ === 'ZENTRALE' ? -1 : i < 0 ? 999 : i; };
-        return daten().raeume.slice().sort((a, b) => platz(a) - platz(b));
-    }
-    // Verbindungen verlangt ein Rätsel nur so viele, wie bis zu seinem Stockwerk überhaupt möglich sind.
-    function noetigeVerbindungen(raum) {
-        const liste = raeume();
-        const erreichbar = new Set(liste.slice(0, liste.indexOf(raum) + 1).flatMap(r => r.funde.filter(f => f.art !== 'nacht').map(f => f.id)));
-        return Math.min(raum.aufgabe.ziel, daten().erkenntnisse.filter(e => e.paar.every(p => erreichbar.has(p))).length);
+        const abschnitte = daten().raeume;
+        return abschnitte.slice().sort((a, b) => platz(a) - platz(b)).map((zimmer, i) => {
+            const a = abschnitte[i];
+            return { id: zimmer.id, typ: zimmer.typ, satz: zimmer.satz + (a.zusatz ? ' ' + a.zusatz : ''), kapitel: a.id, funde: a.funde, aufgabe: a.aufgabe };
+        });
     }
 
     // ---------- Gegenstände ---------- (gezeichnet auf 40 x 40)
@@ -139,7 +138,75 @@
         person: '<g fill="#4a3a20"><path d="M7 20h4v18H7zM7 29h24v4H7zM27 33h4v5h-4z"/></g><circle cx="21" cy="8" r="6" fill="#c9b36a"/><path d="M14 15h13l2 14H16l-3-8z" fill="#8a7430"/><path d="M19 29h13v8h-5v-4h-8z" fill="#6a5a26"/><path d="M17 5q4-5 9 0" stroke="#eee" stroke-width="2" fill="none"/>',
         tagebuch: '<path d="M8 9h22v27H8z" fill="#5a4426" stroke="#241808"/><path d="M30 11l3 2v25l-3-2z" fill="#cbbd92"/><path d="M13 17h12M13 22h9" stroke="#e8c860" stroke-width="1.6"/><path d="M22 9v15l3-3 3 3V9z" fill="#8a2a20"/>'
     };
+    Object.assign(DINGE, {
+        maske: '<ellipse cx="20" cy="34" rx="16" ry="4" fill="#b8963a"/><path d="M11 12q9-9 18 0l-2 14q-7 9-14 0z" fill="#c9a84a" stroke="#6a5418"/><path d="M15 18h4M22 18h4M17 27h7" stroke="#3a2a08" stroke-width="2"/>',
+        zaehler: '<rect x="5" y="10" width="30" height="21" rx="2" fill="#454a42" stroke="#1c1f19"/><rect x="9" y="14" width="22" height="9" fill="#d8d2bc"/><path d="M14 14v9M20 14v9M25 14v9" stroke="#555"/><circle cx="12" cy="27" r="1.6" fill="#a23a2a"/><path d="M20 31v7" stroke="#222" stroke-width="2"/>'
+    });
     const dingBild = name => '<svg viewBox="0 0 40 40">' + (DINGE[name] || DINGE.zettel) + '</svg>';
+
+    // Gerümpel zur Tarnung: sieht nach Fund aus, ist aber keiner.
+    const KRAM = {
+        tasse: '<path d="M11 16h16v18H11z" fill="#c9c2a8" stroke="#5a5238"/><path d="M27 19q8 2 0 11" fill="none" stroke="#c9c2a8" stroke-width="3"/><path d="M13 16l3 7-2 5" stroke="#444" fill="none"/>',
+        flasche: '<path d="M16 6h8v8l4 6v16H12V20l4-6z" fill="#4a6a52" stroke="#22361f"/><rect x="14" y="24" width="12" height="7" fill="#c9c2a8"/>',
+        zahnrad: '<circle cx="20" cy="24" r="10" fill="#7a7466" stroke="#2c2a22" stroke-width="5" stroke-dasharray="4 3"/><circle cx="20" cy="24" r="3" fill="#1a1812"/>',
+        rolle: '<g fill="none" stroke="#2a2a2a" stroke-width="3"><ellipse cx="19" cy="27" rx="13" ry="8"/><ellipse cx="20" cy="26" rx="9" ry="5"/><path d="M31 29q8 6-3 8"/></g>',
+        buecher: '<path d="M7 29h26v7H7z" fill="#6a3a2a"/><path d="M10 22h23v7H10z" fill="#3a5060"/><path d="M8 16l22-2 1 7-22 2z" fill="#6a6238"/><path d="M11 29v7M14 22v7" stroke="#d8cfae"/>',
+        dose: '<path d="M12 16h17v18H12z" fill="#8a8f92" stroke="#43474a"/><ellipse cx="20.5" cy="16" rx="8.5" ry="3" fill="#a8adb0"/><path d="M12 22h17v7H12z" fill="#8a5a3a"/>',
+        handschuh: '<path d="M10 34V19q3-3 5 1V11q3-3 4 0v8V9q3-3 4 0v10-7q3-3 4 0v12l3-4q4-1 3 3l-6 13z" fill="#7a6a50" stroke="#3a3020"/>',
+        brett: '<path d="M3 30l32-8 3 6-32 9z" fill="#6a4a2a" stroke="#2c1c0c"/><circle cx="10" cy="31" r="1.4" fill="#999"/><circle cx="31" cy="26" r="1.4" fill="#999"/>',
+        blatt: '<path d="M9 7l21-1 2 24-6 5-16-1z" fill="#c4bb98" stroke="#6b5c38"/><path d="M26 35l1-6 5 1" fill="#9a9170"/>'
+    };
+    const kramBild = name => '<svg viewBox="0 0 40 40">' + KRAM[name] + '</svg>';
+
+    const WAND_PLAETZE = [[22, 22], [36, 14], [50, 29], [64, 16], [78, 27], [30, 42], [71, 45], [12, 33], [88, 40], [43, 47], [57, 46], [86, 16]];
+    const BODEN_PLAETZE = [[25, 86], [37, 92], [49, 82], [61, 93], [73, 84], [89, 89], [43, 70], [68, 70], [91, 70], [31, 73], [55, 62]];
+    const mischen = (liste, saat) => liste.map((x, i) => [zahl(saat, i + 1), x]).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+    const PAPIER = ['karte', 'zettel', 'plan', 'liste', 'protokoll', 'kalender', 'tafel', 'kurbel', 'striche', 'kreide', 'riss', 'schatten'];
+
+    // Wo ein Möbelstück auf dem Bildschirm liegt (mit allem, was dazugehört), bezogen auf die Szene.
+    function umriss(ding, rahmen) {
+        const flaeche = k => k.width * k.height, grenze = rahmen.width * rahmen.height * 0.3;
+        const teile = [ding, ...ding.querySelectorAll('*')].map(n => n.getBoundingClientRect()).filter(k => k.width && k.height && flaeche(k) <= grenze);
+        if (!teile.length) return null;
+        const l = Math.max(rahmen.left, Math.min(...teile.map(k => k.left))), o = Math.max(rahmen.top, Math.min(...teile.map(k => k.top)));
+        const r = Math.min(rahmen.right, Math.max(...teile.map(k => k.right))), u = Math.min(rahmen.bottom, Math.max(...teile.map(k => k.bottom)));
+        if (r - l < 6 || u - o < 6) return null;
+        const breite = Math.max(30, r - l), hoehe = Math.max(30, u - o); // Schmales braucht Platz für den Finger
+        return { x: (l + r - breite) / 2 - rahmen.left, y: (o + u - hoehe) / 2 - rahmen.top, w: breite, h: hoehe };
+    }
+    // Verteilt die Funde eines Abschnitts in einem Raum: in Möbeln, an die Wand, auf den Boden. Immer gleich, solange
+    // sich die Einrichtung nicht ändert. Fehlen Möbel, liegt der Fund offen (aber unauffällig) im Raum.
+    function verteile(raum, szene, innen) {
+        const rahmen = szene.getBoundingClientRect(), B = rahmen.width, H = rahmen.height;
+        const moebel = [...innen.querySelectorAll(':scope > .fixed-item')].map(d => umriss(d, rahmen)).filter(Boolean);
+        const mitte = r => [r.x + r.w / 2, r.y + r.h / 2];
+        const drin = (x, y, r, rand) => x >= r.x - rand && x <= r.x + r.w + rand && y >= r.y - rand && y <= r.y + r.h + rand;
+        // Nicht dort, wo der Agent steht, und nichts, was den halben Raum füllt.
+        const frei = moebel.filter(r => r.w * r.h <= B * H * 0.3 && !(r.x + r.w / 2 < 75 && r.y + r.h / 2 > H - 105));
+        const versteckt = [], offen = [], belegt = [];
+        raum.funde.forEach(f => {
+            if (f.versteck !== 'm') return offen.push(f);
+            const platz = mischen(frei, f.id + raum.typ).find(r => !belegt.some(x => drin(...mitte(r), x, 0) || drin(...mitte(x), r, 0)));
+            if (!platz) return offen.push(f);
+            belegt.push(platz);
+            versteckt.push({ f, r: platz });
+        });
+        const punkte = [];
+        const suche = wand => {
+            const liste = mischen(wand ? WAND_PLAETZE : BODEN_PLAETZE, raum.typ + (wand ? 'w' : 'b'));
+            const passt = (p, streng) => {
+                const x = p[0] * B / 100, y = p[1] * H / 100;
+                return !punkte.some(q => Math.hypot(q[0] - x, q[1] - y) < (streng ? 40 : 24)) && !(streng && belegt.some(r => drin(x, y, r, 12)));
+            };
+            const p = liste.find(p => passt(p, true)) || liste.find(p => passt(p, false)) || liste[0];
+            punkte.push([p[0] * B / 100, p[1] * H / 100]);
+            return p;
+        };
+        const liegt = offen.map(f => ({ f, wand: f.versteck === 'w' || (f.versteck === 'm' && PAPIER.includes(f.ding)) })).map(e => Object.assign(e, { p: suche(e.wand) }));
+        const kram = mischen(Object.keys(KRAM).filter(k => k !== 'blatt'), raum.typ).slice(0, 3).map(name => ({ name, p: suche(false) }));
+        kram.push({ name: 'blatt', p: suche(true) });
+        return { moebel, versteckt, liegt, kram, drin };
+    }
 
     // ---------- Räume mit den eigenen Möbeln, vermodert ----------
     const WAENDE = '<div class="r-ceiling"></div><div class="r-left"></div><div class="r-right"></div><div class="r-back"></div><div class="r-floor"><div class="r-floor-grid"></div></div>';
@@ -271,14 +338,15 @@
         #kehrseite .ks-aufzug .bunker-laeufer { font-family:Orbitron, monospace; }
         #kehrseite .ks-wahl { position:sticky; bottom:-14px; z-index:40; margin:0; padding:10px; border:1px solid #ff8800; border-radius:5px; background:#1a1206; text-align:center; font-size:12px; line-height:1.5; color:#ffb866; }
         #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
-        #kehrseite .ks-ding { position:absolute; z-index:30; width:42px; height:42px; margin:-21px 0 0 -21px; padding:0; border:0; background:none; box-shadow:none; cursor:pointer; }
-        #kehrseite .ks-ding svg { display:block; width:100%; height:100%; animation:ks-glanz 3.2s ease-in-out infinite; }
-        #kehrseite .ks-ding.dunkel svg { animation-name:ks-glanz-kalt; animation-duration:4.2s; }
-        #kehrseite .ks-ding.nacht svg { animation-name:ks-glanz-nacht; animation-duration:5.4s; }
-        #kehrseite .ks-ding.alt svg { animation:none; filter:saturate(0.5) brightness(0.7); }
-        @keyframes ks-glanz { 0%, 100% { filter:drop-shadow(0 0 1px rgba(255,230,160,0.4)); } 50% { filter:drop-shadow(0 0 7px rgba(255,230,160,0.95)) brightness(1.2); } }
-        @keyframes ks-glanz-kalt { 0%, 100% { filter:drop-shadow(0 0 2px rgba(150,220,255,0.5)) brightness(0.85); } 50% { filter:drop-shadow(0 0 8px rgba(150,220,255,1)) brightness(1.15); } }
-        @keyframes ks-glanz-nacht { 0%, 100% { filter:drop-shadow(0 0 2px rgba(200,150,255,0.6)); } 50% { filter:drop-shadow(0 0 9px rgba(200,150,255,1)) brightness(1.2); } }
+        #kehrseite .ks-ding, #kehrseite .ks-kram { position:absolute; z-index:30; width:36px; height:36px; margin:-18px 0 0 -18px; padding:0; border:0; background:none; box-shadow:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+        #kehrseite .ks-kram { z-index:29; }
+        #kehrseite .ks-ding svg, #kehrseite .ks-kram svg { display:block; width:25px; height:25px; margin:auto; filter:sepia(0.5) saturate(0.4) brightness(0.3); }
+        #kehrseite .ks-szene.hell .ks-ding svg, #kehrseite .ks-szene.hell .ks-kram svg { filter:sepia(0.6) saturate(0.55) brightness(0.62); }
+        #kehrseite .ks-ding.gross { width:70px; height:70px; margin:-35px 0 0 -35px; }
+        #kehrseite .ks-ding.gross svg { width:60px; height:60px; }
+        #kehrseite .ks-ding.alt { opacity:0.6; }
+        #kehrseite .ks-szene { -webkit-tap-highlight-color:transparent; }
+        #kehrseite .ks-karte p.ks-fundort { font-size:11px; color:#7a8468; }
         #kehrseite .ks-torszene { cursor:pointer; }
         #kehrseite .ks-torszene > svg { display:block; width:100%; height:100%; }
         #kehrseite .ks-torszene span { position:absolute; left:0; right:0; bottom:6px; text-align:center; font-size:11px; letter-spacing:2px; color:#c7d6ae; text-shadow:0 0 4px #000, 0 0 4px #000; }
@@ -376,7 +444,7 @@
             : !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
             : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Der Aufzug läuft wieder. Hier war sehr lange niemand.'));
         if (!erhellt() && alle.every(gefunden) && s.erkenntnisse.length === daten().erkenntnisse.length)
-            box.appendChild(el('p', 'ks-satz', 'Alles ist gefunden. Der Schluss wartet in der Offiziers-Suite.'));
+            box.appendChild(el('p', 'ks-satz', 'Alles ist gefunden. Der Schluss wartet ganz unten.'));
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
 
@@ -400,7 +468,7 @@
         let ziel = null;
         liste.forEach((raum, i) => {
             const offen = i <= bis, weiter = offen && !erhellt() && i === bis, neu = weiter && i > 0 && !s.besucht.includes(raum.id);
-            const raetsel = weiter && raum.aufgabe && !s.aufgaben.includes(raum.id);
+            const raetsel = weiter && raum.aufgabe && !s.aufgaben.includes(raum.kapitel);
             const etage = el('div', 'ks-etage' + (offen ? '' : ' zu') + (weiter ? ' neu' : '') + (raetsel ? ' raetsel' : ''));
             etage.dataset.raum = raum.id;
             const bild = el('div', 'ks-klein bunker-room-preview-wrap');
@@ -588,22 +656,50 @@
         innen.innerHTML = WAENDE;
         szene.appendChild(innen);
         szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>' + (da ? begleiterFigur() : ''));
-        raum.funde.forEach(f => {
-            const sichtbar = erhellt() || (f.art === 'licht' ? hell : !hell && (f.art === 'dunkel' || nacht || gefunden(f)));
-            if (!sichtbar) return;
-            const p = el('button', 'ks-ding ' + f.art + (gefunden(f) ? ' alt' : ''));
-            p.type = 'button';
-            p.style.left = f.x + '%';
-            p.style.top = f.y + '%';
-            p.dataset.fund = f.id;
-            p.innerHTML = dingBild(f.ding);
-            p.setAttribute('aria-label', gefunden(f) ? text(f.titel) : 'Etwas');
-            p.onclick = () => agentHier(raum.id) ? untersuche(f, raum) : melde('Dafür muss dein Starter-Agent in diesem Raum sein.');
-            szene.appendChild(p);
-        });
         box.appendChild(szene);
         antippbar(szene);
         moebliere(innen, raum.typ);
+
+        // Nichts leuchtet: Funde liegen zwischen Gerümpel, hängen als Zettel an der Wand oder stecken in den Möbeln.
+        const sichtbar = f => erhellt() || (f.art === 'licht' ? hell : !hell && (f.art === 'dunkel' || nacht || gefunden(f)));
+        const nichtDa = () => melde('Dafür muss dein Starter-Agent in diesem Raum sein.');
+        const tippe = (f, ort) => agentHier(raum.id) ? untersuche(f, raum, ort) : nichtDa();
+        const lege = (klasse, bild, p, saat, tat) => {
+            const k = el('button', klasse);
+            k.type = 'button';
+            k.style.left = p[0] + '%';
+            k.style.top = p[1] + '%';
+            k.style.rotate = (zahl(saat, 3) % 19 - 9) + 'deg';
+            k.innerHTML = bild;
+            k.setAttribute('aria-label', 'Etwas');
+            k.onclick = tat;
+            szene.appendChild(k);
+            return k;
+        };
+        const versteckt = verteile(raum, szene, innen);
+        versteckt.kram.forEach(g => lege('ks-kram', kramBild(g.name), g.p, raum.typ + g.name, () => {
+            if (!agentHier(raum.id)) return nichtDa();
+            ton(220, 0.03);
+            melde('Nur Gerümpel.');
+        }));
+        versteckt.liegt.forEach(({ f, p }) => {
+            if (!sichtbar(f)) return;
+            const k = lege('ks-ding' + (f.ding === 'person' ? ' gross' : '') + (gefunden(f) ? ' alt' : ''), dingBild(f.ding), p, f.id, () => tippe(f));
+            k.dataset.fund = f.id;
+            if (f.ding === 'person') k.style.rotate = '0deg';
+            if (gefunden(f)) k.setAttribute('aria-label', text(f.titel));
+        });
+        szene.onclick = e => {
+            if (e.target.closest('.ks-ding, .ks-kram, .ks-begleiter')) return;
+            const rahmen = szene.getBoundingClientRect(), x = e.clientX - rahmen.left, y = e.clientY - rahmen.top;
+            const aufMoebel = versteckt.moebel.some(r => versteckt.drin(x, y, r, 4));
+            const treffer = versteckt.versteckt.find(v => sichtbar(v.f) && versteckt.drin(x, y, v.r, 4));
+            if (!aufMoebel && !treffer) return;
+            if (!agentHier(raum.id)) return nichtDa();
+            if (treffer) return tippe(treffer.f, 'moebel');
+            ton(220, 0.03);
+            melde('Nichts Auffälliges.');
+        };
 
         if (!da) {
             box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf(raum.id))
@@ -621,14 +717,15 @@
             if (rest.length) {
                 const n = a => rest.filter(f => f.art === a).length;
                 const teile = [n('licht') && n('licht') + ' bei Licht', n('dunkel') && n('dunkel') + ' im Dunkeln', n('nacht') && 'eines zeigt sich nur nachts'].filter(Boolean);
-                box.appendChild(el('p', 'ks-satz', 'Noch offen: ' + teile.join(' · ') + '.' + (da ? ' Untersuchen kostet 1 Strom.' : '')));
+                box.appendChild(el('p', 'ks-satz', 'Noch offen: ' + teile.join(' · ') + '.' + (da ? ' Ein Fund kostet 1 Strom.' : '')));
+                if (da && s.funde.length < 6) box.appendChild(el('p', 'ks-satz', 'Nichts leuchtet. Manches liegt herum, manches steckt in Dingen, die immer schon hier standen. Sieh genau hin und taste den Raum ab.'));
             }
         }
-        if (raum.aufgabe && !s.aufgaben.includes(raum.id)) {
+        if (raum.aufgabe && !s.aufgaben.includes(raum.kapitel)) {
             if (!aufgabeBereit(raum)) box.appendChild(el('p', 'ks-satz', 'Etwas versperrt den Weg weiter. Erst alles ansehen.'));
             else if (da) box.appendChild(knopf('▼ ' + raum.aufgabe.titel.toUpperCase(), 'warm', () => zeige(b => aufgabe(b, raum))));
         }
-        if (raum.id === 'o' && da && !erhellt()) schlussKnopf(box);
+        if (raum.kapitel === 'o' && da && !erhellt()) schlussKnopf(box);
         const naechster = raeume()[grenze()];
         if (da && !erhellt() && fertig(raum) && raeume().indexOf(naechster) > raeume().indexOf(raum)) {
             box.appendChild(el('p', 'ks-satz', 'Hier geht es nicht weiter. Der Weg darunter ist frei.'));
@@ -637,7 +734,7 @@
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
 
-    function untersuche(f, raum) {
+    function untersuche(f, raum, ort) {
         const neu = !gefunden(f);
         if (neu) {
             if (!verbrauche(1)) return;
@@ -647,11 +744,11 @@
             surren([30, 60, 30]);
         }
         zeige(box => {
-            box.appendChild(fundKarte(f));
+            box.appendChild(fundKarte(f, ort));
             box.appendChild(knopf('WEITER', '', () => zeige(b => raumAnsicht(b, raum))));
         });
     }
-    function fundKarte(f) {
+    function fundKarte(f, ort) {
         const karte = el('div', 'ks-karte');
         const bild = el('div', 'ks-fundbild');
         bild.innerHTML = dingBild(f.ding);
@@ -661,6 +758,7 @@
             karte.appendChild(el('div', 'ks-notiz', eigene && eigene.trim() ? eigene.slice(0, 400) : 'Leere Seiten. Bis auf die letzte.'));
         }
         karte.appendChild(el('p', '', text(f.text)));
+        if (ort === 'moebel') karte.appendChild(el('p', 'ks-fundort', 'Das steckte in etwas, das immer schon hier stand.'));
         if (f.namen) karte.appendChild(el('div', 'ks-notiz', (gameState.agents || []).map(a => a.name || (a.isStarter ? 'Starter-Agent' : 'Agent · Stufe ' + a.level)).join('\n')));
         if (f.begleiter && mitBegleiter()) karte.appendChild(el('p', 'ks-begleitsatz', text(f.begleiter)));
         return karte;
@@ -670,7 +768,7 @@
     function tafel(box) {
         const s = stand(), paare = daten().erkenntnisse;
         const passend = new Set(paare.flatMap(e => e.paar)); // nur was irgendwo dazugehört, landet auf der Tafel
-        const alle = daten().raeume.flatMap(r => r.funde.map(f => Object.assign({ raum: anzeigeName(r.typ) }, f))).filter(f => gefunden(f) && passend.has(f.id));
+        const alle = raeume().flatMap(r => r.funde.map(f => Object.assign({ raum: anzeigeName(r.typ) }, f))).filter(f => gefunden(f) && passend.has(f.id));
         box.appendChild(el('p', 'ks-satz', alle.length < 2 ? 'Noch zu wenig, um etwas zu verbinden.' : 'Tippe zwei Funde an, die zusammengehören.'));
         const offen = paare.filter(e => !s.erkenntnisse.includes(e.id) && e.paar.every(p => s.funde.includes(p)));
         const verbraucht = new Set(paare.filter(e => s.erkenntnisse.includes(e.id)).flatMap(e => e.paar));
@@ -722,13 +820,13 @@
         box.appendChild(karte);
         const geschafft = () => {
             stoppeUhren();
-            if (!s.aufgaben.includes(raum.id)) s.aufgaben.push(raum.id);
+            if (!s.aufgaben.includes(raum.kapitel)) s.aufgaben.push(raum.kapitel);
             sichern();
             [300, 450, 650].forEach((f, n) => setTimeout(() => ton(f, 0.15), n * 180));
             surren([60, 80, 160]);
             wegFrei(raum);
         };
-        AUFGABEN[a.art](box, a.art === 'erkenntnisse' ? Object.assign({}, a, { ziel: noetigeVerbindungen(raum) }) : a, geschafft);
+        AUFGABEN[a.art](box, a, geschafft);
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(b => raumAnsicht(b, raum))));
     }
 
