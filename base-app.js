@@ -1130,8 +1130,6 @@
                         agent.taskStartTs = null;
                         agent.taskDurationMs = null;
                     }
-                    if (agent.location === 'TOR' && window.kehrseiteHelfer && window.kehrseiteHelfer.durchsTor(agent)
-                        && typeof showInfoToast === 'function') showInfoToast((agent.name || 'Ein Agent') + ' ist durch das Tor gegangen.');
                     changed = true;
                     weiterePruefungNoetig = true;
                 }
@@ -2120,6 +2118,27 @@
         setTimeout(aufzugBetrieb, 0);
     }
     setInterval(aufzugStarten, 700);
+
+    // Helfer für die Kehrseite: erst sichtbar bis ganz nach unten fahren, kurz vor dem Tor stehen, dann hindurch.
+    const amTorSeit = {};
+    setInterval(() => {
+        if (!basisGeladen || !window.kehrseiteHelfer) return;
+        (gameState.agents || []).forEach(a => {
+            if (a.isStarter || a.location !== 'TOR' || a.state !== 'idle' || fahrgaeste.has(a.id) || elevatorQueue.some(q => q.agentId === a.id)) { delete amTorSeit[a.id]; return; }
+            if (!amTorSeit[a.id]) amTorSeit[a.id] = Date.now();
+            if (Date.now() - amTorSeit[a.id] < 2000 || !window.kehrseiteHelfer.platzFrei()) return;
+            delete amTorSeit[a.id];
+            const geh = () => {
+                if (!window.kehrseiteHelfer.durchsTor(a)) return;
+                saveGameState();
+                if (bunkerActive) renderBunkerAgentVisuals();
+                if (typeof showInfoToast === 'function') showInfoToast((a.name || 'Dein Agent') + ' ist durchs Tor gegangen und wartet drüben in Raum 0.');
+            };
+            const figur = aufzugZuSehen() && agentFigur(a.id);
+            if (figur) figur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).onfinish = geh;
+            else geh();
+        });
+    }, 800);
 
     // --- Laufwege. Alle Punkte sind Fußpunkte in Pixeln relativ zu #bunker-view. ---
     function agentFigur(agentId) {

@@ -71,7 +71,7 @@ window.kehrseiteBau = function (K) {
     }
 
     // Aus der Basis dem Tor zugewiesen: Auch so kommt ein Helfer herüber, solange Platz ist.
-    const unterwegsZumTor = () => (gameState.agents || []).filter(a => !a.isStarter && a.state === 'waiting_in_quartiere' && a.targetRoom === 'TOR').length;
+    const unterwegsZumTor = () => (gameState.agents || []).filter(a => !a.isStarter && (a.state === 'waiting_in_quartiere' ? a.targetRoom === 'TOR' : a.state === 'idle' && a.location === 'TOR')).length;
     window.kehrseiteHelfer = {
         sperre(a) {
             if (!stand().entriegelt) return 'Das Tor ist noch verriegelt.';
@@ -84,6 +84,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             s.mannschaft = s.mannschaft.filter(m => m.id !== a.id).concat({ id: a.id, von: !von || von === 'TOR' ? 'ZENTRALE' : von });
         },
+        platzFrei: () => helfer().length < plaetze(),
         // Am Tor angekommen: hindurch. Ist inzwischen kein Platz mehr, wartet der Agent davor.
         durchsTor(a) {
             if (a.isStarter || a.location !== 'TOR' || a.state !== 'idle' || helfer().length >= plaetze()) return false;
@@ -623,9 +624,10 @@ window.kehrseiteBau = function (K) {
         const stand_ = !b || !b.schutt ? 'In Trümmern' : !b.strom ? 'Schutt geräumt' : 'Strom liegt';
         return { stand: stand_, merke: j ? (reif(j) ? 'Abholen!' : '⏳ ' + restText(j.e - Date.now())) : '' };
     }
-    // Die Helfer, die in diesem Stockwerk arbeiten, als kleine Figuren.
+    // Die Helfer als kleine Figuren: wo sie arbeiten, und wer frei ist, wartet in Raum 0.
     function helferBild(ort) {
-        const leute = bauStand().jobs.filter(j => j.r === ort && j.a !== 'robot').map(j => agentMit(j.a)).filter(a => a && !a.isStarter).slice(0, 3);
+        const leute = bauStand().jobs.filter(j => j.r === ort && j.a !== 'robot').map(j => agentMit(j.a)).filter(a => a && !a.isStarter)
+            .concat(ort === 'r0' ? helfer().filter(a => !beschaeftigt(a.id)) : []).slice(0, 6);
         return leute.map((a, i) => '<span class="ks-helfer" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>').join('');
     }
     function uebersichtKopf(box) {
