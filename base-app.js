@@ -2331,6 +2331,16 @@
         }
     }
 
+    // Stockwerkanzeige oben im Aufzug: die Zentrale ist 0, alles darunter -1, -2, ..., das Tor T.
+    // Gelesen wird die Stelle, an der der Korb gerade wirklich ist, so zählt sie während der Fahrt mit.
+    setInterval(() => {
+        const car = document.getElementById('bunker-elevator-car'), anzeige = document.getElementById('bunker-elevator-anzeige');
+        if (!car || !anzeige || !car.offsetParent) return;
+        const etage = Math.round((car.offsetTop - 8) / BUNKER_FLOOR_HEIGHT);
+        const text = etage <= 0 ? '0' : etage >= bunkerFloorsData.length ? 'T' : '-' + etage;
+        if (anzeige.textContent !== text) anzeige.textContent = text;
+    }, 150);
+
     async function fahreNach(idx) {
         const car = document.getElementById('bunker-elevator-car');
         const dauer = 900 + 600 * Math.abs(idx - aufzugEtage);

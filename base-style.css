@@ -1326,13 +1326,19 @@
     box-shadow: 0 0 6px rgba(0,170,255,0.4) inset;
 }
 #bunker-elevator-car::after {
-    content: ''; position: absolute; top: 4px; left: 50%; width: 6px; height: 6px;
-    transform: translateX(-50%); border-radius: 50%;
+    content: ''; position: absolute; top: 4px; left: 6px; width: 6px; height: 6px;
+    border-radius: 50%;
     background: #ff3333; box-shadow: 0 0 6px #ff3333, 0 0 10px #ff3333;
     animation: elevator-warnlight 1.4s ease-in-out infinite;
 }
 @keyframes elevator-warnlight { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
+/* Stockwerkanzeige in der Kopfblende */
+#bunker-elevator-anzeige {
+    position: absolute; top: 1px; left: 0; right: 0; z-index: 1; pointer-events: none;
+    font: bold 10px/12px Orbitron, monospace; text-align: center;
+    color: #9ff8ff; text-shadow: 0 0 6px #0af;
+}
 /* Fenster/Sichtfeld + seitliche Streben als Innenstruktur */
 .bunker-elevator-window {
     position: absolute; top: 20px; left: 6px; right: 6px; height: 46px;
