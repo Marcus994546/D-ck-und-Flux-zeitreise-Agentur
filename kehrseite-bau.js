@@ -70,6 +70,29 @@ window.kehrseiteBau = function (K) {
         melde(nameVon(a) + ' ist zurück in der Basis.');
     }
 
+    // Aus der Basis dem Tor zugewiesen: Auch so kommt ein Helfer herüber, solange Platz ist.
+    const unterwegsZumTor = () => (gameState.agents || []).filter(a => !a.isStarter && a.state === 'waiting_in_quartiere' && a.targetRoom === 'TOR').length;
+    window.kehrseiteHelfer = {
+        sperre(a) {
+            if (!stand().entriegelt) return 'Das Tor ist noch verriegelt.';
+            if (a.isChef) return 'Der Chef bleibt in der Basis.';
+            if (!plaetze()) return 'Drüben ist noch kein Platz. Stell zuerst in Raum 0 ein Feldbett auf.';
+            if (helfer().length + unterwegsZumTor() >= plaetze()) return 'Drüben sind alle Plätze belegt. Jedes Feldbett in Raum 0 bringt einen.';
+            return '';
+        },
+        vormerken(a, von) {
+            const s = bauStand();
+            s.mannschaft = s.mannschaft.filter(m => m.id !== a.id).concat({ id: a.id, von: !von || von === 'TOR' ? 'ZENTRALE' : von });
+        },
+        // Am Tor angekommen: hindurch. Ist inzwischen kein Platz mehr, wartet der Agent davor.
+        durchsTor(a) {
+            if (a.isStarter || a.location !== 'TOR' || a.state !== 'idle' || helfer().length >= plaetze()) return false;
+            if (!bauStand().mannschaft.some(m => m.id === a.id)) this.vormerken(a, 'ZENTRALE');
+            a.state = 'drueben';
+            return true;
+        }
+    };
+
     // ---------- Aufträge ----------
     const jobsIn = (raum, art) => bauStand().jobs.filter(j => j.r === raum && j.t === art);
     const reif = j => Date.now() >= j.e;
@@ -579,6 +602,7 @@ window.kehrseiteBau = function (K) {
             m.appendChild(zeile);
         });
         if (da.length < plaetze()) {
+            m.appendChild(absatz('Hol sie hier herüber oder weise sie in deiner Basis dem Tor zu.'));
             const leute = daheimFrei();
             if (!leute.length) m.appendChild(absatz('In deiner Basis hat gerade niemand frei.'));
             else if (!K.agentHier('r0')) m.appendChild(sperrKnopf('Zum Herüberholen muss dein Starter-Agent hier sein'));
@@ -669,7 +693,10 @@ window.kehrseiteBau = function (K) {
     document.head.appendChild(stil);
 
     return {
-        neuBeginnen: () => Object.keys(plaene).forEach(k => delete plaene[k]), // inzwischen gekaufte Möbel zählen mit
+        neuBeginnen() {
+            Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
+            if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
+        },
         NUTZEN, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,

@@ -317,6 +317,8 @@
         #kehrseite .ks-info { display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; font-size:11px; color:#7a8468; }
         #kehrseite .ks-info b { font-family:Orbitron, monospace; font-size:11px; letter-spacing:1px; color:#c7d6ae; overflow-wrap:anywhere; }
         #kehrseite .ks-info em { font-style:normal; color:#e8c860; }
+        #kehrseite .ks-etage .ks-info { gap:2px; }
+        #kehrseite .ks-info .ks-vorteil { margin-top:2px; font-size:10px; line-height:1.3; color:#c9bd92; overflow-wrap:break-word; hyphens:auto; }
         #kehrseite .ks-satz { margin:0; text-align:center; font-size:12px; line-height:1.6; color:#8c9678; }
         #kehrseite .ks-szene { position:relative; width:100%; max-width:420px; height:250px; flex-shrink:0; margin:0 auto; border:1px solid #2a3022; border-radius:6px; overflow:hidden; background:#090a07; -webkit-tap-highlight-color:transparent; }
         #kehrseite .ks-szene > svg { display:block; width:100%; height:100%; }
@@ -543,12 +545,14 @@
             bild.appendChild(vor);
             if (agentHier(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
             bild.insertAdjacentHTML('beforeend', bau.helferBild(raum.id));
-            etage(raum.id, '', bild, anzeigeName(raum.typ), k.stand, k.merke, () => { ton(700, 0.05); betrete(raum.id); });
+            etage(raum.id, '', bild, anzeigeName(raum.typ), k.stand, k.merke, () => { ton(700, 0.05); betrete(raum.id); })
+                .lastChild.appendChild(el('span', 'ks-vorteil', bau.NUTZEN[raum.id]));
             vorschauen.push([vor, raum.typ, z]);
         });
         const bildNull = el('div', 'ks-klein'), teile = MOEBEL.filter(m => anzahl(m.id)).length;
         bildNull.innerHTML = nullBild() + (agentHier('r0') ? vorschauFigur() : '') + bau.helferBild('r0');
-        etage('r0', fertig ? '' : ' neu', bildNull, 'RAUM 0', fertig ? 'Eingerichtet' : teile + ' / ' + MOEBEL.length + ' aufgestellt', fertig ? '' : 'Zuerst hier', () => { ton(700, 0.05); betrete('r0'); });
+        etage('r0', fertig ? '' : ' neu', bildNull, 'RAUM 0', fertig ? 'Eingerichtet' : teile + ' / ' + MOEBEL.length + ' aufgestellt', fertig ? '' : 'Zuerst hier', () => { ton(700, 0.05); betrete('r0'); })
+            .lastChild.appendChild(el('span', 'ks-vorteil', 'Mannschaft, Baumaterial und Chronik.'));
         const bildTor = el('div', 'ks-klein');
         bildTor.innerHTML = torBild() + (agentHier('tor') ? vorschauFigur() : '');
         etage('tor', ' ks-tor', bildTor, 'DAS TOR', 'Zurück', '', () => { ton(400, 0.08); zeige(torAnsicht); });

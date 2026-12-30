@@ -1130,6 +1130,8 @@
                         agent.taskStartTs = null;
                         agent.taskDurationMs = null;
                     }
+                    if (agent.location === 'TOR' && window.kehrseiteHelfer && window.kehrseiteHelfer.durchsTor(agent)
+                        && typeof showInfoToast === 'function') showInfoToast((agent.name || 'Ein Agent') + ' ist durch das Tor gegangen.');
                     changed = true;
                     weiterePruefungNoetig = true;
                 }
@@ -1378,13 +1380,18 @@
         }
         if (targetType === 'TOR') {
             if (!window.torOffen()) return;
+            // Andere Agenten dürfen als Helfer auf die Kehrseite, wenn das Tor entriegelt und drüben Platz ist.
             if (!agent.isStarter) {
-                if (typeof showCustomAlert === 'function') showCustomAlert('Nur dein Starter-Agent darf zum Tor.');
-                return;
+                const sperre = window.kehrseiteHelfer ? window.kehrseiteHelfer.sperre(agent) : 'Nur dein Starter-Agent darf zum Tor.';
+                if (sperre) {
+                    if (typeof showCustomAlert === 'function') showCustomAlert(sperre);
+                    return;
+                }
             }
         }
         if (agent.location === targetType && agent.state !== 'working') return;
         if (targetType === 'TOR') (gameState.kehrseite || (gameState.kehrseite = {})).offen = true;
+        if (targetType === 'TOR' && !agent.isStarter) window.kehrseiteHelfer.vormerken(agent, agent.location);
 
         const oldLocation = agent.location;
         if (agent.state === 'working' && oldLocation === 'OSZILLATIONS-KAMMER') beendeBoostFenster('osz', Date.now());
