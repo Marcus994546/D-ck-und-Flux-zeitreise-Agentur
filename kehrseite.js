@@ -12,7 +12,7 @@
         { id: 'lampe', name: 'Werklampe', c: 1000, m: 5, z: 0, max: 1, zweck: 'Licht in Raum 0. Ohne sie lässt sich nichts aufstellen.' },
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
         { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Wird für den Wiederaufbau gebraucht.' },
-        { id: 'pult', name: 'Chronik-Pult', c: 1500, m: 10, z: 10, max: 1, zweck: 'Hier sammelt sich, was du über diesen Ort erfährst.' },
+        { id: 'pult', name: 'Chronik-Pult', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Hier sammelt sich, was du über diesen Ort erfährst.' },
         { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
     ];
 
@@ -148,89 +148,72 @@
         box.appendChild(deko);
     }
 
-    // ---------- Raum 0 ---------- (gezeichnet auf 340 x 250; gedämpfte Farben, aber nicht alles in einem Ton)
+    // ---------- Raum 0 ---------- (gezeichnet auf 340 x 250, so schlicht wie die Räume der Basis:
+    // dunkle Wände, Bodenraster, einfache Formen mit weichen Verläufen und dünnen Leuchtkanten)
     let bildNr = 0; // Verläufe brauchen je Bild eigene Namen, sonst greifen zwei Bilder ineinander
     function nullBild() {
         const p = 'ks0-' + (++bildNr) + '-';
         const f = id => 'url(#' + p + id + ')';
         const verlauf = (id, a, b) => '<linearGradient id="' + p + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>';
-        const defs = '<defs>' + verlauf('wand', '#2e2f1e', '#1d1e13') + verlauf('boden', '#2a2416', '#15110a') + verlauf('holz', '#ad7f4e', '#704a2a') + verlauf('nuss', '#74502f', '#3a2615')
-            + verlauf('petrol', '#64949a', '#2a4a50') + verlauf('stahl', '#a9b2b4', '#525a5d') + verlauf('messing', '#f0d183', '#8d6c2c') + verlauf('rot', '#b25742', '#6e2c20')
-            + '<radialGradient id="' + p + 'schein"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>';
-        const schatten = (x, y, r) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="4.5" fill="#000" opacity="0.45"/>';
+        const defs = '<defs>' + verlauf('holz', '#6d4a2c', '#2e1d10') + verlauf('metall', '#2c3128', '#161912') + verlauf('tuer', '#2c2b1c', '#1a1a11')
+            + verlauf('kegel', 'rgba(255,233,168,0.20)', 'rgba(255,233,168,0)')
+            + '<radialGradient id="' + p + 'schein"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.38"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>';
+        const schatten = (x, y, r) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="4" fill="#000" opacity="0.55"/>';
+        const puls = (werte, dauer) => '<animate attributeName="opacity" values="' + werte + '" dur="' + dauer + 's" repeatCount="indefinite"/>';
 
-        // Raum: Wände, Dielen, Risse, Spinnweben, die Tür mit der 0
-        const raum = '<path d="M0 0h340v250H0z" fill="#0d0e09"/><path d="M0 0l40 30h260l40-30z" fill="#15160e"/>'
-            + '<path d="M40 30h260v150H40z" fill="' + f('wand') + '" stroke="#383a23"/><path d="M40 168h260" stroke="#35361f" stroke-width="3"/>'
-            + '<path d="M0 250l40-70h260l40 70z" fill="' + f('boden') + '"/><path d="M40 180L0 250M92 180L68 250M144 180l-8 70M196 180l8 70M248 180l24 70M300 180l40 70M24 208h292M10 232h320" stroke="#100d07" stroke-width="1.2" fill="none"/>'
-            + '<path d="M56 30l6 13-4 11 9 15M290 46l-9 12 6 17-5 9M232 30l-4 10 7 8" stroke="#0e0f08" fill="none"/>'
-            + '<path d="M40 30l26 22M40 30l10 30M40 30l34 8M46 44q8 0 14-8M300 30l-24 20M300 30l-8 30M300 30l-32 7M294 46q-8 0-14-9" stroke="#c8ccc0" stroke-width="0.6" opacity="0.3" fill="none"/>'
-            + '<path d="M141 79h58v101h-58z" fill="#3b3c27" stroke="#5a5b3d" stroke-width="2"/><path d="M146 84h48v96h-48z" fill="' + f('nuss') + '" stroke="#20140a"/>'
-            + '<path d="M158 84v96M170 84v96M182 84v96" stroke="#2a1b0e" fill="none"/><path d="M146 100h40M146 158h40" stroke="#565f62" stroke-width="4"/>'
-            + '<g fill="#a9b2b4"><circle cx="150" cy="100" r="1.2"/><circle cx="164" cy="100" r="1.2"/><circle cx="178" cy="100" r="1.2"/><circle cx="150" cy="158" r="1.2"/><circle cx="164" cy="158" r="1.2"/><circle cx="178" cy="158" r="1.2"/></g>'
-            + '<circle cx="187" cy="131" r="3.2" fill="' + f('messing') + '" stroke="#4a3810"/><path d="M162 65h16v12h-16z" fill="' + f('messing') + '" stroke="#4a3810"/><text x="170" y="74.5" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle" fill="#2a1b0e">0</text>';
-        const schlitz = '<path d="M150 176h40v5h-40z" fill="#ffe9a8" opacity="0.35"/><path d="M150 177h40v3h-40z" fill="#fff1bd"/><path d="M146 181h48l16 21h-80z" fill="#ffe9a8" opacity="0.16"/>';
+        // Raum wie in der Basis: Decke, Wände, Rückwand, Bodenraster; dazu die Tür mit der 0
+        const raster = [60, 87.5, 115, 142.5, 170, 197.5, 225, 252.5, 280].map(x => 'M' + x + ' 180L' + (170 + (x - 170) * 1.31) + ' 250').join('') + 'M31 196h278M17 221h306';
+        const raum = '<path d="M0 0h340v250H0z" fill="#0b0c08"/><path d="M0 0h340l-40 30H40z" fill="#1a1c12"/><path d="M0 0l40 30v150L0 250zM340 0l-40 30v150l40 70z" fill="#12130d"/>'
+            + '<path d="M40 30h260v150H40z" fill="#0e0f0a"/><path d="M0 250l40-70h260l40 70z" fill="#14160f"/><path d="' + raster + '" stroke="#8a9660" stroke-opacity="0.17" fill="none"/>'
+            + '<path d="M148 88h44v92h-44z" fill="' + f('tuer') + '" stroke="#4a4e33" stroke-width="2"/><path d="M155 98h30v30h-30zM155 137h30v34h-30z" fill="none" stroke="#3a3c28"/>'
+            + '<circle cx="185" cy="134" r="2.2" fill="#d9a441"/><text x="170" y="117" font-size="9" font-family="monospace" text-anchor="middle" fill="#9a8a50">0</text>';
+        const schlitz = '<path d="M150 177h40v3h-40z" fill="#ffe9a8"/><path d="M148 181h44l14 18h-72z" fill="#ffe9a8" opacity="0.13"/>';
 
-        // Werkbank mit Werkzeugwand, links
-        const werkbank = schatten(92, 193, 54)
-            + '<path d="M50 90h84v48H50z" fill="' + f('nuss') + '" stroke="#241608" stroke-width="2"/>'
-            + '<path d="M56 95h72M56 133h72" stroke="#1e1208" stroke-width="1.6" stroke-dasharray="1.6 6" fill="none"/>'
-            + '<path d="M63 103v28" stroke="#c29058" stroke-width="4" stroke-linecap="round"/><path d="M55 98h16v7H55z" fill="' + f('stahl') + '" stroke="#2c3032"/>'
-            + '<path d="M76 99l22 5-1 10-21-9z" fill="' + f('stahl') + '" stroke="#2c3032"/><path d="M76 105l3 3 1-1.6 3 3 1-1.6 3 3 1-1.6 3 3 1-1.6 3 3 1-1.6" stroke="#2c3032" fill="none"/><path d="M98 102q11 1 9 10l-11 4z" fill="' + f('rot') + '" stroke="#3f1a12"/>'
-            + '<path d="M117 101v27" stroke="#b8c0c2" stroke-width="4" stroke-linecap="round"/><path d="M113 96a6 6 0 1 0 8 0v5h-8z" fill="#b8c0c2" stroke="#525a5d"/>'
-            + '<g fill="none" stroke="#d08234" stroke-width="2"><ellipse cx="126" cy="120" rx="5" ry="9"/><ellipse cx="126" cy="121" rx="3" ry="7"/></g>'
-            + '<path d="M87 118v8" stroke="#b8c0c2" stroke-width="2"/><rect x="84" y="125" width="6" height="11" rx="2.5" fill="#d3ab33" stroke="#5a4510"/>'
-            + '<path d="M51 164v28M133 164v28" stroke="#6d7679" stroke-width="5"/><path d="M51 187h82M51 167l24 19M133 167l-24 19" stroke="#454d50" stroke-width="2" fill="none"/>'
-            + '<path d="M92 172h28v15H92z" fill="' + f('holz') + '" stroke="#2a1b0e"/><path d="M92 179h28M101 172v15M111 172v15" stroke="#4a3018" fill="none"/>'
-            + '<path d="M42 154h100v7H42z" fill="' + f('holz') + '" stroke="#2a1b0e"/><path d="M42 161h100v3H42z" fill="#4a3018"/><path d="M50 157h26M96 156h34M72 159h16" stroke="#5f3d1e" stroke-width="0.8" fill="none"/>'
-            + '<g fill="#4f6b82" stroke="#1e2c38"><path d="M47 143h7v11h-7zM60 143h7v11h-7z"/><path d="M54 148h6v3h-6z"/></g><path d="M67 149h9M76 145v9" stroke="#b8c0c2" stroke-width="2"/>'
-            + '<path d="M88 141h23v13H88z" fill="' + f('rot') + '" stroke="#3f1a12"/><path d="M93 141v-3q0-3 3-3h7q3 0 3 3v3" fill="none" stroke="#3f1a12" stroke-width="2.5"/><path d="M88 146h23" stroke="#3f1a12"/><path d="M96 144h7v4h-7z" fill="' + f('messing') + '"/>'
-            + '<circle cx="121" cy="149" r="4.5" fill="' + f('messing') + '" stroke="#8d6c2c" stroke-dasharray="2 1.5" stroke-width="2.5"/><circle cx="121" cy="149" r="1.5" fill="#3c2816"/>'
-            + '<path d="M129 143h10v11h-10z" fill="#8fbab4" opacity="0.5" stroke="#c4ddd8"/><path d="M130 140h8v3h-8z" fill="#8d6c2c"/><path d="M131 150l5-3M132 152l5-2" stroke="#d8dee0" stroke-width="0.8" fill="none"/>';
+        // Werkbank wie im Technik-Deck: Platte mit Leuchtkante, zwei Beine, darüber ein kleines Holo
+        const werkbank = schatten(92, 190, 38)
+            + '<rect x="74" y="118" width="36" height="28" fill="#5fd0c0" fill-opacity="0.08" stroke="#5fd0c0" stroke-opacity="0.6"/>'
+            + '<g stroke="#8fe0b0" stroke-width="1.2">' + puls('0.9;0.45;0.9', 2.4) + '<path d="M80 125h24M83 132h18M80 139h21"/></g>'
+            + '<path d="M63 160h7v30h-7zM114 160h7v30h-7z" fill="' + f('metall') + '"/><path d="M70 176h44" stroke="#22261c" stroke-width="3"/>'
+            + '<rect x="58" y="153" width="68" height="8" rx="1" fill="#24281e"/><path d="M58 153h68" stroke="#d9a441" stroke-width="2"/>'
+            + '<path d="M67 146h9v6h-9z" fill="#6f7a74"/><path d="M76 148h7" stroke="#6f7a74" stroke-width="2"/>'
+            + '<rect x="100" y="143" width="17" height="9" rx="1" fill="#7a3a2c"/><path d="M105 143v-2h7v2" fill="none" stroke="#7a3a2c" stroke-width="1.5"/><path d="M107 146h3v2h-3z" fill="#d9a441"/>';
 
-        // Chronik-Pult mit aufgeschlagenem Buch und grüner Leselampe, rechts neben der Tür
-        const pult = schatten(224, 193, 29)
-            + '<circle cx="232" cy="136" r="30" fill="' + f('schein') + '"/>'
-            + '<path d="M207 186h34l5 7h-44z" fill="' + f('nuss') + '" stroke="#20140a"/><path d="M214 152h20l-2 34h-16z" fill="' + f('holz') + '" stroke="#2a1b0e"/>'
-            + '<path d="M219 159h10v20h-10z" fill="none" stroke="#4a3018" stroke-width="1.4"/><circle cx="224" cy="169" r="2.6" fill="' + f('messing') + '"/>'
-            + '<path d="M200 150l7-15h35l8 15z" fill="' + f('nuss') + '" stroke="#20140a"/><path d="M200 150h50v4h-50z" fill="#4a3018" stroke="#20140a"/>'
-            + '<path d="M207 148l3-11q7-3 14 0v11q-8-3-17 0z" fill="#e6dcbc" stroke="#7a6a44"/><path d="M224 137q7-3 14 0l4 11q-10-3-18 0z" fill="#f2ead0" stroke="#7a6a44"/>'
-            + '<path d="M212 140h9M211 142.5h10M210 145h11M227 140h9M227 142.5h10M227 145h11" stroke="#7a6a44" stroke-width="0.7" fill="none"/><path d="M224 147q1 7 5 12" stroke="#b25742" stroke-width="2" fill="none"/>'
-            + '<path d="M247 148v-17q0-7-8-8" stroke="#d9b45e" stroke-width="2" fill="none"/><path d="M228 125q1-9 11-9t11 9z" fill="#3f7a52" stroke="#1f3f2a"/><path d="M231 126h16" stroke="#fff1bd" stroke-width="2"/>'
-            + '<path d="M201 144h6v5h-6z" fill="#27323c" stroke="#10161c"/><path d="M204 144q-4-10 5-18q0 10-4 18z" fill="#e8e2cc" stroke="#8a8468" stroke-width="0.6"/>';
+        // Chronik-Pult wie der Schreibtisch der Suite: Holz, Goldkante, grüne Leselampe. Antippbar.
+        const pult = '<g class="ks-pult">' + schatten(227, 191, 24)
+            + '<circle cx="227" cy="146" r="26" fill="' + f('schein') + '">' + puls('0.45;1;0.45', 3) + '</circle>'
+            + '<rect x="212" y="185" width="30" height="5" rx="1" fill="' + f('holz') + '"/><rect x="218" y="155" width="18" height="31" fill="' + f('holz') + '"/>'
+            + '<path d="M222 161h10v17h-10z" fill="none" stroke="#d9a441" stroke-opacity="0.45"/>'
+            + '<path d="M206 155l6-9h30l6 9z" fill="#4a2f1b"/><rect x="206" y="155" width="42" height="4" rx="1" fill="' + f('holz') + '"/><path d="M206 155h42" stroke="#d9a441"/>'
+            + '<path d="M213 153l3-8q6-2 11 0v8q-6-2-14 0zM227 145q5-2 11 0l3 8q-8-2-14 0z" fill="#efe6cc"/><path d="M227 145v8" stroke="#a89c78"/>'
+            + '<path d="M244 154v-13" stroke="#c9992f" stroke-width="1.5"/><path d="M237 141q0-5 7-5t7 5z" fill="#2f8a5c"/><path d="M238 141.5h12" stroke="#ffe9a8" stroke-width="1.2"/>'
+            + '<rect x="201" y="126" width="54" height="68" fill="transparent"/></g>';
 
-        // Notstromgerät mit Tank, Manometer und Warnstreifen, rechts außen
-        const notstrom = schatten(280, 193, 30)
-            + '<path d="M259 181q-18 3-13 14t-20 12" stroke="#15110b" stroke-width="3.5" fill="none"/>'
-            + '<path d="M300 157h7q4 0 4-6v-18" stroke="#7d878a" stroke-width="5" fill="none"/><path d="M307 132h8" stroke="#525a5d" stroke-width="3"/>'
-            + '<path d="M262 188v5M296 188v5" stroke="#142426" stroke-width="6"/>'
-            + '<rect x="256" y="146" width="46" height="43" rx="5" fill="' + f('petrol') + '" stroke="#132224" stroke-width="2"/><path d="M259 150h40" stroke="#9cc4c6" stroke-width="1" opacity="0.6"/>'
-            + '<rect x="262" y="132" width="32" height="15" rx="7" fill="' + f('rot') + '" stroke="#3f1a12"/><path d="M274 128h8v5h-8z" fill="' + f('stahl') + '"/><path d="M270 133v13M288 133v13" stroke="#5a2318" fill="none"/>'
-            + '<circle cx="269" cy="161" r="8.5" fill="#efe6c8" stroke="#d9b45e" stroke-width="2.6"/><path d="M263 161h2M269 155v2M275 161h-2" stroke="#3a3420" fill="none"/><path d="M269 161l4-5" stroke="#b23a28" stroke-width="1.6"/>'
-            + '<path d="M283 155h14M283 159.5h14M283 164h14" stroke="#132224" stroke-width="2.2" fill="none"/>'
-            + '<circle cx="286" cy="170" r="2" fill="#74f09a"/><circle cx="293" cy="170" r="2" fill="#ffd458"/>'
-            + '<path d="M258 175h42v9h-42z" fill="#d3ab33"/><path d="M261 184l7-9M271 184l7-9M281 184l7-9M291 184l7-9" stroke="#1a1a12" stroke-width="3.4" fill="none"/>';
+        // Notstromgerät wie der Teststand: dunkler Kasten, Leuchtkante, pulsierender Kern
+        const notstrom = schatten(278, 191, 24)
+            + '<path d="M259 190v-44q0-10 10-10h18q10 0 10 10v44z" fill="' + f('metall') + '" stroke="#444c36" stroke-width="1.5"/>'
+            + '<path d="M266 137h24" stroke="#ffb03a" stroke-width="2"/>'
+            + '<rect x="268" y="144" width="20" height="24" rx="9" fill="#0d100b" stroke="#5fd0c0" stroke-opacity="0.45"/>'
+            + '<ellipse cx="278" cy="156" rx="5" ry="8" fill="#ffc85a">' + puls('0.35;0.95;0.35', 1.8) + '</ellipse>'
+            + '<path d="M266 174h24M266 178h24" stroke="#0d100b" stroke-width="2"/>'
+            + '<circle cx="270" cy="184" r="1.6" fill="#0f8"/><circle cx="278" cy="184" r="1.6" fill="#0f8">' + puls('1;0.2;1', 1) + '</circle><circle cx="286" cy="184" r="1.6" fill="#d9a441"/>';
 
-        // Feldbetten aus Eisen, jedes mit eigener Decke
-        const DECKEN = [['#b08c3e', '#5a4318', '#dcc078'], ['#4a6a85', '#1f3040', '#86a6be'], ['#93493c', '#3f1a12', '#c88470']];
-        const bett = (x, [farbe, rand, streifen]) => '<g transform="translate(' + x + ' 204)">' + schatten(44, 37, 43)
-            + '<path d="M4 37V7q0-4 4-4t4 4v30M76 37V17q0-4 4-4t4 4v20" stroke="#7d878a" stroke-width="3" fill="none"/><path d="M4 9h8M4 15h8" stroke="#7d878a" stroke-width="2"/>'
-            + '<path d="M5 23h78v6H5z" fill="' + f('stahl') + '" stroke="#23282a"/>'
-            + '<rect x="8" y="14" width="72" height="10" rx="3" fill="#d4cbab" stroke="#6a6448"/><path d="M16 15v8M25 15v8" stroke="#a89f80" fill="none"/>'
-            + '<path d="M11 15q0-9 10-9t11 4q1 5-1 6z" fill="#f0e9d2" stroke="#7a7458"/>'
-            + '<path d="M32 12q22-4 48 1l2 12q-3 4-9 4H37q-6-7-5-17z" fill="' + farbe + '" stroke="' + rand + '"/><path d="M41 11q-3 9 0 18M45 11q-3 9 0 18" stroke="' + streifen + '" stroke-width="1.6" fill="none"/><path d="M34 17q24 3 46 0" stroke="' + rand + '" fill="none" opacity="0.6"/></g>';
+        // Feldbetten: schlichtes Gestell, weißes Kissen, jede Decke in ihrer Farbe
+        const DECKEN = ['#335588', '#7d6428', '#6a2c34'];
+        const bett = (x, farbe) => '<g transform="translate(' + x + ' 207)">' + schatten(39, 33, 41)
+            + '<rect x="2" y="6" width="6" height="27" rx="2" fill="' + f('holz') + '"/><rect x="71" y="15" width="5" height="18" rx="2" fill="' + f('holz') + '"/>'
+            + '<rect x="7" y="23" width="65" height="6" fill="' + f('holz') + '"/><path d="M7 23h65" stroke="#d9a441" stroke-opacity="0.45"/>'
+            + '<rect x="8" y="17" width="63" height="7" rx="2" fill="#cfcabb"/><rect x="10" y="11" width="16" height="8" rx="3" fill="#f4f2ea"/>'
+            + '<path d="M29 15h42v13H31q-3-6-2-13z" fill="' + farbe + '"/><path d="M29 19h42" stroke="#fff" stroke-opacity="0.22" stroke-width="1.5"/></g>';
 
-        // Emaillierte Hängelampe an der Kette
-        const lampe = '<path d="M170 0v28" stroke="#6a6448" stroke-width="2.4" stroke-dasharray="4 2"/>'
-            + '<path d="M152 48L72 238h196L188 48z" fill="#ffe9a8" opacity="0.06"/><circle cx="170" cy="50" r="46" fill="' + f('schein') + '"/>'
-            + '<path d="M166 25h8v7h-8z" fill="' + f('messing') + '" stroke="#4a3810"/><path d="M150 47q3-17 20-17t20 17z" fill="#356656" stroke="#16281f" stroke-width="1.5"/>'
-            + '<path d="M157 41q4-7 13-8" stroke="#8fc4ae" stroke-width="1.5" fill="none" opacity="0.8"/><ellipse cx="170" cy="52" rx="6" ry="6.5" fill="#fff3c4"/><path d="M167 51l3 4 3-4" stroke="#c08a2a" fill="none"/><path d="M149 47h42" stroke="#d9b45e" stroke-width="3"/>';
+        // Deckenlicht wie in der Basis: flacher Leuchtbalken mit Lichtkegel
+        const lampe = '<path d="M142 36h56l28 142H114z" fill="' + f('kegel') + '"/><ellipse cx="170" cy="35" rx="52" ry="16" fill="' + f('schein') + '"/>'
+            + '<rect x="138" y="29" width="64" height="8" rx="2" fill="#ffe9a8" fill-opacity="0.35" stroke="#e8d48a"/>';
 
         const hat = id => anzahl(id) > 0;
         return '<svg viewBox="0 0 340 250" preserveAspectRatio="none">' + defs + raum + schlitz
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
-            + [20, 126, 232].slice(0, anzahl('feldbett')).map((x, i) => bett(x, DECKEN[i])).join('')
-            + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.7"/>' + schlitz)
+            + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, DECKEN[i])).join('')
+            + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
             + '</svg>';
     }
 
@@ -664,10 +647,17 @@
             : 'Diesen Raum hat es in deiner Basis nie gegeben. Er ist leer und dunkel. Unter der Tür schimmert Licht.')));
         const szene = el('div', 'ks-szene');
         szene.innerHTML = nullBild();
+        const pult = szene.querySelector('.ks-pult'); // das Pult selbst ist der Knopf, wie die Möbel in der Basis
+        if (pult) {
+            pult.setAttribute('role', 'button');
+            pult.setAttribute('aria-label', 'Chronik lesen');
+            pult.setAttribute('tabindex', '0');
+            pult.style.cursor = 'pointer';
+            pult.onclick = () => { ton(520, 0.1); zeige(chronik); };
+        }
         if (!ausbauOffen) box.appendChild(szene);
         if (!da) box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
-        if (anzahl('pult')) box.appendChild(knopf('CHRONIK LESEN', 'warm', () => zeige(chronik)));
         if (eingerichtet()) box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Der Wiederaufbau oben kommt mit dem nächsten Update.'));
         box.appendChild(knopf(ausbauOffen ? 'AUSBAU-MENÜ SCHLIESSEN' : 'AGENTUR-AUSBAU ÖFFNEN', '', () => { ausbauOffen = !ausbauOffen; zeige(raumNull); }));
         if (ausbauOffen) {
