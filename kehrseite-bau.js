@@ -119,8 +119,13 @@ window.kehrseiteBau = function (K) {
         s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
         sichern();
         ton(520, 0.12);
-        K.auffrischen();
-        melde(nameVon(wer) + ' ist an der Arbeit.');
+        if (!robot && !wer.isStarter && raum !== 'r0') { // der Helfer fährt sichtbar mit dem Aufzug hin
+            K.helferFahren(id, 'r0', raum, true);
+            melde(nameVon(wer) + ' fährt los.');
+        } else {
+            K.auffrischen();
+            melde(nameVon(wer) + ' ist an der Arbeit.');
+        }
     }
 
     function ausbeute(art) {
@@ -160,6 +165,8 @@ window.kehrseiteBau = function (K) {
         jobs.filter(reif).forEach(j => {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
+            const wer = agentMit(j.a);
+            if (wer && !wer.isStarter && j.r !== 'r0') K.helferFahren(j.a, j.r, 'r0', false); // und zurück zu Raum 0
             const b = ausbeute(j.t);
             ['bm', 'ez', 'fz'].forEach(k => { s[k] += b[k] || 0; summe[k] += b[k] || 0; });
             const f = findet(j.t);
@@ -694,8 +701,14 @@ window.kehrseiteBau = function (K) {
     }
     // Die Helfer als kleine Figuren: wo sie arbeiten, und wer frei ist, wartet in Raum 0.
     function helferBild(ort) {
-        const leute = bauStand().jobs.filter(j => j.r === ort && j.a !== 'robot').map(j => agentMit(j.a)).filter(a => a && !a.isStarter)
-            .concat(ort === 'r0' ? helfer().filter(a => !beschaeftigt(a.id)) : []).slice(0, 6);
+        // Wer gerade im Aufzug ist, steht nirgends; wer noch auf ihn wartet, steht am Start.
+        const wo = a => {
+            const f = K.helferFahrt(a.id);
+            if (f) return f.start ? '' : f.von;
+            const j = bauStand().jobs.find(x => x.a === a.id);
+            return j ? j.r : 'r0';
+        };
+        const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
         return leute.map((a, i) => '<span class="ks-helfer" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>').join('');
     }
     function uebersichtKopf(box) {
