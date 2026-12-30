@@ -195,7 +195,7 @@ window.kehrseiteBau = function (K) {
     }
 
     function ausbeute(art) {
-        if (art === 'forge') return { fz: 1 + (Math.random() < 0.35 ? 1 : 0) };
+        if (art === 'forge') return { fz: 1 + zufall(5) }; // eine bis fünf, jede Zahl gleich wahrscheinlich
         if (art === 'flick' || art === 'ruhe' || art === 'forschen' || art === 'schacht' || LIFT[art]) return {};
         let bm = art === 'schutt' ? 36 + zufall(9) : 22 + zufall(7);
         let ez = art === 'schutt' ? 1 + (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.4 ? 1 : 0);
@@ -905,7 +905,7 @@ window.kehrseiteBau = function (K) {
             : sperrKnopf('Gerade ist nichts abzuholen'));
     }
     function einsatz(box) {
-        box.appendChild(absatz('Dauert lange und bringt ein bis zwei Flux-Zellen.'));
+        box.appendChild(absatz('Dauert lange und bringt eine bis fünf Flux-Zellen.'));
         auftrag(box, 'forge', 'fg', 'losschicken', 0);
     }
     const GERAETE = {
