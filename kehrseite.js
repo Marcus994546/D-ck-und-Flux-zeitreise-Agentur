@@ -291,6 +291,11 @@
         #kehrseite .ks-lampe { position:absolute; top:5px; left:19px; width:8px; height:8px; border-radius:50%; background:#2c2c22; }
         #kehrseite .ks-aufzug.an .ks-lampe { background:#e8c860; box-shadow:0 0 9px #e8c860; animation:ks-flackern 5s infinite; }
         @keyframes ks-flackern { 0%, 71%, 77%, 100% { opacity:1; } 73% { opacity:0.2; } 75% { opacity:0.8; } 76% { opacity:0.1; } }
+        /* 03:17 Uhr: eine Minute lang flackert alles. Höchstens zwei Aussetzer je Sekunde, das ist für die Augen harmlos. */
+        #kehrseite .ks-stoerung { position:absolute; inset:0; z-index:50; display:none; background:#000; opacity:0; pointer-events:none; }
+        #kehrseite.ks-317 .ks-stoerung { display:block; animation:ks-317 4s steps(1, end) infinite; }
+        @keyframes ks-317 { 0% { opacity:0; } 6% { opacity:0.72; } 9% { opacity:0; } 14% { opacity:0.45; } 17% { opacity:0; } 41% { opacity:0; } 44% { opacity:0.88; } 53% { opacity:0.2; } 56% { opacity:0; } 72% { opacity:0.6; } 75% { opacity:0; } 100% { opacity:0; } }
+        @media (prefers-reduced-motion: reduce) { #kehrseite.ks-317 .ks-stoerung { animation:none; opacity:0.4; } }
         #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
         #kehrseite .ks-klein { position:relative; width:160px; flex-shrink:0; border-radius:4px; overflow:hidden; background:#090a07; pointer-events:none; }
         #kehrseite .ks-etage .ks-info { flex:1; }
@@ -722,7 +727,12 @@
     }
 
     // ---------- Öffnen und Schließen ----------
-    let stromUhr = 0;
+    let stromUhr = 0, nachtUhr = 0;
+    function prueft317() {
+        const jetzt = new Date(), an = jetzt.getHours() === 3 && jetzt.getMinutes() === 17;
+        if (!fenster.querySelector('.ks-stoerung')) fenster.appendChild(el('div', 'ks-stoerung'));
+        fenster.classList.toggle('ks-317', an);
+    }
     window.openKehrseite = function () {
         if (!basisGeladen) return;
         if (!fenster) baue();
@@ -736,6 +746,9 @@
         zeige(uebersicht);
         clearInterval(stromUhr);
         stromUhr = setInterval(kopfStrom, 5000);
+        prueft317();
+        clearInterval(nachtUhr);
+        nachtUhr = setInterval(prueft317, 1000);
     };
     window.closeKehrseite = function () {
         // Zurück-Taste (backnav.js hat den Eintrag dann schon entnommen): erst aus dem Raum zur Übersicht.
@@ -746,6 +759,7 @@
             return;
         }
         clearInterval(stromUhr);
+        clearInterval(nachtUhr);
         stoppeUhren();
         if (fenster) fenster.style.display = 'none';
         if (bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none') renderBunkerView();
