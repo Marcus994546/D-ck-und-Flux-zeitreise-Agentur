@@ -217,15 +217,27 @@ window.kehrseiteBau = function (K) {
         return { bm, ez, fz };
     }
     const fundListe = () => (window.KEHRSEITE && window.KEHRSEITE.funde) || [];
-    function findet(art) {
+    const offeneFunde = () => fundListe().filter(f => !bauStand().funde.includes(f.id));
+    function nimmFunde(anzahlNeu) {
+        const s = bauStand(), neu = [];
+        for (let offen = offeneFunde(); neu.length < anzahlNeu && offen.length; offen = offeneFunde()) {
+            const f = offen[zufall(offen.length)];
+            s.funde = s.funde.concat(f.id);
+            neu.push(f);
+        }
+        return neu;
+    }
+    // Wer alle Räume aufbaut, findet garantiert alles: Sobald die restlichen Schuttberge nicht mehr reichen
+    // (höchstens ein sicheres Stück je Raum), liegt in jedem davon etwas.
+    function findet(art, raum) {
         const s = bauStand(), mehr = fertig('sc');
-        const chance = art === 'schutt' ? (mehr ? 0.6 : 0.35) : art === 'truemmer' ? (mehr ? 0.2 : 0.1) : 0;
-        if (Math.random() >= chance) return null;
-        const offen = fundListe().filter(f => !s.funde.includes(f.id));
-        if (!offen.length) return null;
-        const f = offen[zufall(offen.length)];
-        s.funde = s.funde.concat(f.id);
-        return f;
+        const chance = art === 'schutt' ? (mehr ? 0.75 : 0.5) : art === 'truemmer' ? (mehr ? 0.3 : 0.2) : 0;
+        let menge = Math.random() < chance ? 1 : 0;
+        if (art === 'schutt') {
+            const rest = raeume().filter(r => r.id !== raum && !fertig(r.id) && !(s.bau[r.id] || {}).schutt).length;
+            menge = Math.max(menge, offeneFunde().length - rest);
+        }
+        return nimmFunde(menge);
     }
     const beuteText = b => [b.bm && b.bm + ' Baumaterial', b.ez && b.ez + (b.ez === 1 ? ' Energiezelle' : ' Energiezellen'), b.fz && b.fz + (b.fz === 1 ? ' Flux-Zelle' : ' Flux-Zellen')].filter(Boolean).join(', ');
     function xp(menge) {
@@ -314,7 +326,7 @@ window.kehrseiteBau = function (K) {
     const liftStufe = () => bauStand().lift.stufe || 0;
     // Das Beweisstück aus dem Schacht zählt zu den Funden, liegt aber nie im Schutt.
     const alleFunde = () => fundListe().concat(schacht() ? [schacht().fund] : []);
-    const meineFunde = () => bauStand().funde.map(id => fundListe().find(f => f.id === id)).concat(schacht() && liftStufe() ? [schacht().fund] : []).filter(Boolean);
+    const meineFunde = () => bauStand().funde.map(id => fundListe().find(f => f.id === id)).concat(schacht() && (liftStufe() || bauStand().schachtBeweis) ? [schacht().fund] : []).filter(Boolean);
     function schachtText() {
         const a = schacht(), ganz = liftStufe() >= 3 && bauStand().berichte >= berichte().length - 1;
         return K.text(a.text + (ganz ? '\n\n' + a.nachtrag : ''));
@@ -478,8 +490,7 @@ window.kehrseiteBau = function (K) {
             if (wer && (j.t === 'truemmer' || !wer.isStarter)) K.sucheVorbei(wer); // falls noch oben: heim zu Raum 0
             const b = ausbeute(j.t);
             ['bm', 'ez', 'fz'].forEach(k => { s[k] += b[k] || 0; summe[k] += b[k] || 0; });
-            const f = findet(j.t);
-            if (f) funde.push(f);
+            funde.push(...findet(j.t, j.r));
             if (j.t === 'schutt') baustelle(j.r).schutt = 1;
             if (j.t === 'flick') { baustelle(j.r).flick = 1; raeumeGeflickt.push(j.r); }
             if (j.t === 'ruhe') s.ausgeruht = s.ausgeruht.filter(x => x !== j.a).concat(j.a);
@@ -581,6 +592,8 @@ window.kehrseiteBau = function (K) {
         s.passiv[raum.id] = Date.now();
         xp(10);
         if (typeof window.logEreignis === 'function') window.logEreignis('Kehrseite: ' + anzeigeName(raum.typ) + ' ist wiederaufgebaut.');
+        // Sicherheitsnetz für ältere Spielstände: Mit dem letzten Raum landet alles Übrige im Archiv.
+        if (raeume().every(r => fertig(r.id)) && nimmFunde(Infinity).length) melde('Die letzten Beweisstücke liegen jetzt im Artefakt-Archiv.');
         return true;
     }
     function feiere(raum) {
@@ -1177,11 +1190,12 @@ window.kehrseiteBau = function (K) {
     const test = {
         jobsFertig() { const s = bauStand(); s.jobs = s.jobs.map(j => Object.assign({}, j, { e: Date.now() })); sichern(); },
         material() { const s = bauStand(); s.bm += 500; s.ez += 50; s.fz += 20; sichern(); },
+        beweise() { nimmFunde(Infinity); bauStand().schachtBeweis = true; sichern(); },
         zuruecksetzen() {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], schachtBeweis: false, ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
             sichern();
         }
     };

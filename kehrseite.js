@@ -592,6 +592,12 @@
             bau.test.material();
             menueZu();
             auffrischen();
+        }), knopf('Alle Beweisstücke ins Archiv', '', () => {
+            if (!istAdmin()) return;
+            bau.test.beweise();
+            menueZu();
+            auffrischen();
+            melde('Alle Beweisstücke liegen im Artefakt-Archiv.');
         }), wiederaufbauWeg, leeren, knopf('Schließen', 'leise', menueZu));
         menue.appendChild(karte);
         menue.onclick = e => { if (e.target === menue) menueZu(); };
