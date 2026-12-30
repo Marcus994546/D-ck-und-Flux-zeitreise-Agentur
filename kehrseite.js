@@ -190,6 +190,15 @@
             if (window.stopParadoxAmbientEffects) window.stopParadoxAmbientEffects();
             if (z && z.fertig) box.insertAdjacentHTML('beforeend', '<div class="ks-risse">' + RISSE + '</div>');
         }
+        // Der Herzmonitor zeigt erst im reparierten Raum etwas: einen Puls, obwohl die Kammer leer ist (siehe impuls.js).
+        box.querySelectorAll('.i-monitor').forEach(m => { // was beim Aufbau aus der Basis drinsteht, gilt hier nicht
+            const heil = !!(z && z.fertig);
+            m.classList.toggle('geist', heil);
+            m.classList.toggle('flach', !heil);
+            m.classList.remove('rot');
+            m.querySelector('.im-puls').textContent = '♥ --';
+            m.querySelector('.im-zeit').textContent = '';
+        });
         // Drüben ist das Archiv leer: Die Artefakte liegen in der Basis. Ist es wieder aufgebaut, zeigt es die Fundstücke.
         box.querySelectorAll('.regal-artifact-icon, #artifact-fallback-display').forEach(n => n.remove());
         if (typ === 'ARTEFAKT-ARCHIV' && z && z.fertig) bau.stelleFundeAus(box, box.id === 'ks-gross');

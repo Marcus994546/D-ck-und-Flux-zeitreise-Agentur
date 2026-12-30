@@ -102,12 +102,18 @@
         if (hat('impuls_ente') && !da('ente')) neu(raum, 'i-ente' + (localStorage.getItem('flux_ente_kokel') ? ' kokel' : ''), ENTE);
     }
 
-    // Puls der leeren Kammer: [Schläge je Minute, Sekunden], mal langsam, mal schnell.
-    const PULSE = [[58, 6], [66, 4], [118, 5], [144, 4], [88, 5], [48, 7], [103, 4], [134, 3]];
-    function leerPuls() {
-        let t = (Date.now() / 1000) % PULSE.reduce((summe, x) => summe + x[1], 0);
-        return PULSE.find(x => (t -= x[1]) < 0)[0];
+    // Nur auf der Kehrseite: Im reparierten Raum schlägt ein Herz, obwohl niemand in der Kammer ist, mal langsam, mal schnell.
+    const PULSE = [[58, 6], [66, 4], [118, 5], [144, 4], [88, 5], [48, 7], [103, 4], [134, 3]]; // [Schläge je Minute, Sekunden]
+    function geisterPuls(monitor) {
+        const jetzt = Date.now() / 1000;
+        let t = jetzt % PULSE.reduce((summe, x) => summe + x[1], 0);
+        const puls = PULSE.find(x => (t -= x[1]) < 0)[0];
+        // Nur das Tempo ändern, dann springt die Linie beim Wechsel nicht.
+        const lauf = monitor.querySelector('.im-linie').getAnimations()[0];
+        if (lauf) lauf.playbackRate = 1.6 / (1.7 - (puls - 72) / 96 * 1.25);
+        monitor.querySelector('.im-puls').textContent = '♥ ' + (puls + Math.floor(jetzt) % 4);
     }
+    setInterval(() => { if (!document.hidden) document.querySelectorAll('#kehrseite .i-monitor.geist').forEach(geisterPuls); }, 500);
 
     // --- Stand anzeigen (läuft jede halbe Sekunde, solange der Raum offen ist) ---
     let finale = null;
@@ -132,15 +138,12 @@
         const monitor = raum.querySelector('.i-monitor');
         if (monitor) {
             const p = erster ? anteil(erster) : 0;
-            const leer = erster ? 0 : leerPuls(); // als läge jemand in der Kammer
+            monitor.classList.toggle('flach', !erster);
             monitor.classList.toggle('rot', p > 0.75);
-            monitor.style.setProperty('--takt', erster ? (1.7 - p * 1.25).toFixed(2) + 's' : '1.6s');
-            // Leer wird nur das Tempo geändert, dann springt die Linie beim Wechsel nicht.
-            const lauf = monitor.querySelector('.im-linie').getAnimations()[0];
-            if (lauf) lauf.playbackRate = erster ? 1 : 1.6 / (1.7 - (leer - 72) / 96 * 1.25);
+            monitor.style.setProperty('--takt', (1.7 - p * 1.25).toFixed(2) + 's');
             const sek = erster ? Math.max(0, Math.ceil(rest(erster) / 1000)) : 0;
-            monitor.querySelector('.im-puls').textContent = erster ? '♥ ' + Math.round(72 + p * 96 + (Math.floor(Date.now() / 1000) % 5)) : '♥ ' + (leer + Math.floor(Date.now() / 1000) % 4);
-            monitor.querySelector('.im-zeit').textContent = erster ? Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0') : '';
+            monitor.querySelector('.im-puls').textContent = erster ? '♥ ' + Math.round(72 + p * 96 + (Math.floor(Date.now() / 1000) % 5)) : '♥ --';
+            monitor.querySelector('.im-zeit').textContent = erster ? Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0') : 'LEER';
         }
         const tafel = raum.querySelector('.i-tafel span');
         if (tafel) tafel.textContent = '✝ ' + geblieben().length;

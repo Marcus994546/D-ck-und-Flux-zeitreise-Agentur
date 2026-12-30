@@ -2123,6 +2123,8 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .i-monitor.rot { --farbe: #ff4d5e; box-shadow: 0 0 12px rgba(255,60,80,0.5); }
 .im-linie { position: absolute; left: 0; top: 1px; height: 21px; width: 200%; display: flex; animation: i-lauf var(--takt, 1.6s) linear infinite; }
 .im-linie svg { width: 50%; height: 100%; stroke: var(--farbe); filter: drop-shadow(0 0 2px var(--farbe)); }
+.i-monitor.flach .im-linie { display: none; }
+.i-monitor.flach::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 1px; background: var(--farbe); opacity: 0.6; }
 @keyframes i-lauf { to { transform: translateX(-50%); } }
 .im-puls, .im-zeit { position: absolute; bottom: 0; font-size: 8px; line-height: 10px; color: var(--farbe); font-family: monospace; }
 .im-puls { left: 3px; }
