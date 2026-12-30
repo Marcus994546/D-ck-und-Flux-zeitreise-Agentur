@@ -991,7 +991,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261230za'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261230zb'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1534,6 +1534,7 @@ window.startGlobalNotification = function() {
             clearInterval(matrixInterval);
             startupLayer.style.display = "none";
             window.f_start();
+            if (window.wurmlochAus) window.wurmlochAus(); // Ankunft von der Kehrseite
 
             // App-Verknüpfung (Manifest-Shortcut) "Tägliche Zeitanomalie": öffnet direkt das
             // Missionsmenü, das den Tages-Anomalie-Button (inkl. aktuellem Streak) ohnehin schon
@@ -1545,6 +1546,7 @@ window.startGlobalNotification = function() {
             return;
         }
 
+        if (window.wurmlochAus) window.wurmlochAus();
         setTimeout(() => {
             barFill.style.transition = "width 0.4s ease-out";
             const bootSteps = [

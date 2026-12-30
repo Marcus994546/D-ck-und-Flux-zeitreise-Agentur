@@ -518,8 +518,15 @@
 
     function zumTerminal(taste) {
         taste.disabled = true;
+        // Zurück ins Terminal geht es durch denselben Zeitstrom wie am Tor.
+        if (window.wurmloch) window.wurmloch();
+        ton(300, 0.12);
+        setTimeout(() => ton(620, 0.14), 200);
+        surren([40, 120, 80]);
+        addEventListener('pageshow', () => { taste.disabled = false; }, { once: true });
+        const flug = new Promise(weiter => setTimeout(weiter, 700));
         const warten = new Promise(weiter => setTimeout(weiter, 1500)); // ohne Netz nicht hängen bleiben
-        Promise.race([Promise.resolve(saveGameState()).catch(() => {}), warten]).then(() => { window.location.href = 'index.html'; });
+        Promise.all([flug, Promise.race([Promise.resolve(saveGameState()).catch(() => {}), warten])]).then(() => { window.location.href = 'index.html'; });
     }
 
     // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------
