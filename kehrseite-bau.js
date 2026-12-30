@@ -949,7 +949,74 @@ window.kehrseiteBau = function (K) {
         box.appendChild(absatz('Dauert lange und bringt eine bis fünf Flux-Zellen.'));
         auftrag(box, 'forge', 'fg', 'losschicken', 0);
     }
+    const maxStrom = () => fertig('tr') ? 30 : 20;
+    // Der Tausch im Renaissance-Generator
+    function tausch(box) {
+        const s = bauStand(), da = K.agentHier('g');
+        box.appendChild(da && s.bm >= TAUSCH_BM ? knopf(TAUSCH_BM + ' BAUMATERIAL → 1 FLUX-ZELLE', 'warm', () => {
+            if (s.bm < TAUSCH_BM) return;
+            s.bm -= TAUSCH_BM;
+            s.fz++;
+            sichern();
+            ton(990, 0.2);
+            K.auffrischen();
+        }) : sperrKnopf(da ? 'Zum Tauschen fehlen ' + (TAUSCH_BM - s.bm) + ' Baumaterial' : 'Dein Starter-Agent muss hier sein'));
+    }
+    // Die Ladung im Impuls-Kondensator: Kern mit Ringen und Blitzen, der Balken füllt sich Strich für Strich.
+    // Gespeichert wird sofort beim Antippen; die Animation merkt sich ihren Beginn und übersteht so ein Neuzeichnen.
+    const LADE_AB = 400, LADE_DAUER = 1600, LADE_ENDE = 2600;
+    let ladeShow = null; // { von, start }
+    function ladung(box) {
+        const s = bauStand(), max = maxStrom(), geladen = s.impulsTag === heute();
+        const weg = ladeShow ? Date.now() - ladeShow.start : 0, laeuft = !!ladeShow && weg < LADE_ENDE;
+        const von = laeuft ? Math.min(ladeShow.von, max) : K.stromJetzt();
+        const feld = el('div', 'ks-lade' + (laeuft ? ' laeuft' : von >= max ? ' voll' : ''));
+        if (laeuft) feld.style.setProperty('--weg', -weg + 'ms');
+        const blitz = d => '<path class="ks-lade-blitz" d="' + d + '"/>';
+        feld.innerHTML = '<svg viewBox="0 0 200 130" aria-hidden="true"><circle class="ks-lade-ring" cx="100" cy="65" r="52"/><circle class="ks-lade-ring innen" cx="100" cy="65" r="38"/>'
+            + blitz('M8 65l22-10 6 14 14-11 8 7') + blitz('M192 65l-20 11-9-15-13 10-8-6') + blitz('M100 2l-9 17 14 6-10 14 5 9') + blitz('M100 128l10-18-15-5 11-15-6-8')
+            + '<circle class="ks-lade-kern" cx="100" cy="65" r="22"/></svg>';
+        const balken = el('div', 'ks-lade-balken'), schritt = LADE_DAUER / Math.max(1, max - von);
+        for (let i = 0; i < max; i++) {
+            const strich = el('i', i < von ? 'an' : laeuft ? 'neu' : '');
+            if (strich.className === 'neu') strich.style.animationDelay = Math.round(LADE_AB + (i - von) * schritt - weg) + 'ms';
+            balken.appendChild(strich);
+        }
+        const zahlEl = el('b', 'ks-lade-zahl', von + ' / ' + max);
+        feld.append(balken, zahlEl);
+        box.appendChild(feld);
+        if (laeuft) {
+            const zaehle = () => {
+                if (!zahlEl.isConnected) return;
+                const p = Math.max(0, Math.min(1, (Date.now() - ladeShow.start - LADE_AB) / LADE_DAUER));
+                zahlEl.textContent = Math.round(von + (max - von) * p) + ' / ' + max;
+                if (p < 1) requestAnimationFrame(zaehle);
+            };
+            requestAnimationFrame(zaehle);
+        }
+        box.appendChild(laeuft ? sperrKnopf('Lädt …') : geladen ? sperrKnopf('Heute schon geladen') : !K.agentHier('i') ? sperrKnopf('Dein Starter-Agent muss hier sein')
+            : von >= max ? sperrKnopf('Der Strombalken ist schon voll') : knopf('STROMBALKEN VOLL LADEN', 'warm', lade));
+    }
+    function lade() {
+        const s = bauStand();
+        if (s.impulsTag === heute() || !K.agentHier('i')) return;
+        ladeShow = { von: K.stromJetzt(), start: Date.now() };
+        s.impulsTag = heute();
+        K.stromVoll();
+        sichern();
+        K.holoNeu();
+        ton(300, 0.1);
+        for (let n = 1; n <= 6; n++) setTimeout(() => ton(300 + n * 130, 0.07), n * 260);
+        setTimeout(() => { ton(1400, 0.35); surren([60, 40, 120]); K.auffrischen(); }, LADE_ENDE);
+        surren([20, 200, 20, 200, 20]);
+    }
     const GERAETE = {
+        g: { teil: '.item-nullpunkt-cluster', name: 'Nullpunkt-Cluster', titel: 'MATERIAL-TAUSCH', fuellen: box => {
+            box.appendChild(absatz(TAUSCH_BM + ' Baumaterial werden zu einer Flux-Zelle.'));
+            box.appendChild(el('p', 'ks-preis', 'Baumaterial ' + bauStand().bm + ' · Flux-Zellen ' + bauStand().fz));
+            tausch(box);
+        }, hinweis: () => 'Material tauschen' },
+        i: { teil: '.item-impuls-kern', name: 'Pulsgenerator', titel: 'IMPULS-LADUNG', fuellen: ladung, hinweis: () => bauStand().impulsTag === heute() ? 'Heute schon geladen' : 'Strombalken voll laden' },
         fg: { teil: '.item-holo-projektor', name: 'Holo-Projektor', titel: 'ZEITREISE-TERMINAL', fuellen: einsatz, hinweis: () => {
             const j = jobsIn('fg', 'forge')[0];
             return !j ? 'Einsatz starten' : reif(j) ? 'Einsatz fertig, abholen' : 'Einsatz läuft, noch ' + restText(j.e - Date.now());
@@ -961,13 +1028,7 @@ window.kehrseiteBau = function (K) {
     };
     function extras(box, raum, amGeraet) {
         const s = bauStand();
-        if (raum.id === 'i') box.appendChild(s.impulsTag === heute() ? sperrKnopf('Heute schon geladen') : K.agentHier('i') ? knopf('STROMBALKEN VOLL LADEN', 'warm', () => {
-            s.impulsTag = heute();
-            K.stromVoll();
-            sichern();
-            ton(1200, 0.3);
-            K.auffrischen();
-        }) : sperrKnopf('Dein Starter-Agent muss hier sein'));
+        if (raum.id === 'i' && !amGeraet) ladung(box);
         if (raum.id === 'w') {
             const fehlt = NACHSCHUB_CREDITS - (gameState.credits || 0);
             const k = karte('NACHSCHUB AUS DER BASIS', absatz('Eine Kiste mit ' + NACHSCHUB_BM + ' Baumaterial für ' + K.zahlText(NACHSCHUB_CREDITS) + ' Credits. Einmal am Tag.'));
@@ -986,14 +1047,7 @@ window.kehrseiteBau = function (K) {
                 }));
             box.appendChild(k);
         }
-        if (raum.id === 'g') box.appendChild(K.agentHier('g') && s.bm >= TAUSCH_BM ? knopf(TAUSCH_BM + ' BAUMATERIAL → 1 FLUX-ZELLE', 'warm', () => {
-            if (s.bm < TAUSCH_BM) return;
-            s.bm -= TAUSCH_BM;
-            s.fz++;
-            sichern();
-            ton(990, 0.2);
-            K.auffrischen();
-        }) : sperrKnopf(K.agentHier('g') ? 'Zum Tauschen fehlen ' + (TAUSCH_BM - s.bm) + ' Baumaterial' : 'Dein Starter-Agent muss hier sein'));
+        if (raum.id === 'g' && !amGeraet) tausch(box);
         if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + meineFunde().length + ' / ' + alleFunde().length + ')', 'warm', () => zeige(x => funde(x, raum))));
         if (raum.id === 'z' && !amGeraet) abholKnopf(box);
         if (raum.id === 'o') {
@@ -1163,6 +1217,31 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-leute .ks-knopf { width:auto; padding:6px 10px; font-size:11px; }
         #kehrseite .ks-helfer { position:absolute; bottom:6px; z-index:20; width:14px; height:34px; }
         #kehrseite .ks-szene .ks-raum > .fixed-item.ks-tippbar, #kehrseite .ks-szene .ks-raum > .fixed-item.ks-tippbar * { pointer-events:auto; cursor:pointer; }
+        #kehrseite .ks-lade { display:flex; flex-direction:column; align-items:center; gap:8px; margin:4px 0 8px; }
+        #kehrseite .ks-lade svg { display:block; width:200px; max-width:100%; height:auto; overflow:visible; }
+        #kehrseite .ks-lade-ring { fill:none; stroke:#2f6f66; stroke-width:3; stroke-dasharray:22 12; transform-origin:100px 65px; animation:ks-drehen 14s linear infinite; }
+        #kehrseite .ks-lade-ring.innen { stroke-width:2; stroke-dasharray:8 8; animation-duration:9s; animation-direction:reverse; }
+        #kehrseite .ks-lade-kern { fill:#123a35; stroke:#5fd0c0; stroke-width:2; transform-origin:100px 65px; }
+        #kehrseite .ks-lade-blitz { fill:none; stroke:#bff8ff; stroke-width:2; stroke-linejoin:round; opacity:0; filter:drop-shadow(0 0 4px #4dd0ff); }
+        #kehrseite .ks-lade-balken { display:flex; gap:2px; width:100%; }
+        #kehrseite .ks-lade-balken i { flex:1; height:24px; background:#1c2019; border-radius:1px; }
+        #kehrseite .ks-lade-balken i.an { background:#e8c860; box-shadow:0 0 5px #e8c860; }
+        #kehrseite .ks-lade-balken i.neu { animation:ks-strich 0.35s ease-out forwards; }
+        #kehrseite .ks-lade-zahl { font-family:Orbitron, monospace; font-size:15px; letter-spacing:2px; color:#e8c860; }
+        #kehrseite .ks-lade.voll .ks-lade-kern { fill:#e8c860; stroke:#fff3c0; filter:drop-shadow(0 0 9px #e8c860); }
+        #kehrseite .ks-lade.voll .ks-lade-ring { stroke:#8a7a3a; }
+        #kehrseite .ks-lade.laeuft .ks-lade-ring { stroke:#5fd0c0; animation-duration:1.1s; }
+        #kehrseite .ks-lade.laeuft .ks-lade-ring.innen { animation-duration:0.7s; }
+        #kehrseite .ks-lade.laeuft .ks-lade-blitz { animation:ks-zucken 0.42s steps(1, end) infinite; animation-iteration-count:5; }
+        #kehrseite .ks-lade.laeuft .ks-lade-blitz:nth-of-type(2) { animation-delay:0.11s; }
+        #kehrseite .ks-lade.laeuft .ks-lade-blitz:nth-of-type(3) { animation-delay:0.23s; }
+        #kehrseite .ks-lade.laeuft .ks-lade-blitz:nth-of-type(4) { animation-delay:0.32s; }
+        #kehrseite .ks-lade.laeuft .ks-lade-kern { animation:ks-kern-laden 2s ease-in var(--weg) forwards, ks-kern-knall 0.6s ease-out calc(2s + var(--weg)) forwards; }
+        @keyframes ks-drehen { to { transform:rotate(360deg); } }
+        @keyframes ks-zucken { 0% { opacity:1; } 30% { opacity:0.15; } 55% { opacity:0.9; } 70%, 100% { opacity:0; } }
+        @keyframes ks-strich { 0% { background:#fff; box-shadow:0 0 14px #fff3c0; transform:scaleY(1.4); } 100% { background:#e8c860; box-shadow:0 0 5px #e8c860; transform:scaleY(1); } }
+        @keyframes ks-kern-laden { from { fill:#123a35; filter:none; transform:scale(0.85); } to { fill:#9fe8dc; filter:drop-shadow(0 0 14px #5fd0c0); transform:scale(1.12); } }
+        @keyframes ks-kern-knall { 0% { fill:#fff; filter:drop-shadow(0 0 40px #fff); transform:scale(1.7); } 100% { fill:#e8c860; filter:drop-shadow(0 0 9px #e8c860); transform:scale(1); } }
         #kehrseite .ks-robo { position:absolute; right:14px; bottom:6px; z-index:20; width:18px; height:24px; pointer-events:auto; cursor:pointer; }
         #kehrseite .ks-robo::after { content:''; position:absolute; inset:-20px -8px -8px; }
         #kehrseite .ks-robo svg { display:block; width:100%; height:100%; overflow:visible; }
@@ -1204,7 +1283,7 @@ window.kehrseiteBau = function (K) {
                 : liftStufe() >= 3 ? 'Aufzug ansehen' : liftStufe() ? 'Aufzug reparieren' : 'Aufzug untersuchen';
         },
         NUTZEN, tat, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
-        maxStrom: () => fertig('tr') ? 30 : 20,
+        maxStrom,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
     };
