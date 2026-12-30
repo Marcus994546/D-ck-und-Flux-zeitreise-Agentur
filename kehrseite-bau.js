@@ -174,6 +174,8 @@ window.kehrseiteBau = function (K) {
         return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
     }
     const TUT = { schutt: 'Räumt Schutt', flick: 'Repariert', forge: 'In der Time Forge', truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht', schacht: 'Untersucht den Aufzug', antrieb: 'Repariert den Aufzug', kabine: 'Repariert den Aufzug' };
+    // Schon einmal losgelegt: Dann bleibt Gebautes sichtbar, auch wenn Raum 0 gerade nicht vollständig ist (neues Telefon).
+    const begonnen = () => eingerichtet() || bauStand().aufgebaut.length > 0 || Object.keys(bauStand().bau).length > 0;
     const auftragVon = id => bauStand().jobs.find(x => x.a === id);
     function tat(id) { // fürs Agentenprofil: was, wo, wie lange noch
         const j = auftragVon(id);
@@ -876,7 +878,7 @@ window.kehrseiteBau = function (K) {
         szene.appendChild(innen);
         if (!ganz && !b.strom) szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>');
         box.appendChild(szene);
-        moebliere(innen, raum.typ, eingerichtet() ? zustand(raum) : null);
+        moebliere(innen, raum.typ, begonnen() ? zustand(raum) : null);
         roboterIn(szene, raum.id);
         box.appendChild(el('p', 'ks-satz ks-nutzen', (ganz ? 'Vorteil: ' : 'Wenn er steht: ') + NUTZEN[raum.id]));
         const geraet = ganz && eingerichtet() && GERAETE[raum.id], ding = geraet && innen.querySelector(geraet.teil);
@@ -889,7 +891,8 @@ window.kehrseiteBau = function (K) {
             box.appendChild(el('p', 'ks-satz ks-nutzen', geraet.name + ' antippen: ' + geraet.hinweis()));
         }
         if (!eingerichtet()) {
-            box.appendChild(el('p', 'ks-satz', 'Hier liegt alles in Trümmern. Ohne Raum 0 lässt sich nichts aufbauen.'));
+            box.appendChild(el('p', 'ks-satz', begonnen() && !K.anzahl('telefon') ? 'Hier geht es erst weiter, wenn in Raum 0 das Telefon repariert ist.'
+                : 'Hier liegt alles in Trümmern. Ohne Raum 0 lässt sich nichts aufbauen.'));
             box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
             return;
         }
@@ -1033,7 +1036,7 @@ window.kehrseiteBau = function (K) {
 
     // ---------- Raum 0: Vorräte und Mannschaft ----------
     function nullZusatz(box) {
-        if (!eingerichtet() || heimkehr()) return;
+        if (!begonnen() || heimkehr()) return;
         passives();
         box.appendChild(lager());
         const da = helfer(), m = karte('MANNSCHAFT · ' + da.length + ' / ' + plaetze() + ' HELFER');
@@ -1063,7 +1066,7 @@ window.kehrseiteBau = function (K) {
 
     // ---------- Übersicht ----------
     function kachel(raum) {
-        if (!eingerichtet()) return { stand: 'In Trümmern', merke: '' };
+        if (!begonnen()) return { stand: 'In Trümmern', merke: '' };
         const spur = naechster() && naechster().raum === raum.id && !forschung() ? 'Nächste Spur' : '';
         if (fertig(raum.id)) {
             const j = bauStand().jobs.find(x => x.r === raum.id);
@@ -1097,7 +1100,7 @@ window.kehrseiteBau = function (K) {
         s.jobs = s.jobs.filter(j => !(j.a === id && j.t === 'truemmer'));
     }
     function uebersichtKopf(box) {
-        if (!eingerichtet()) return;
+        if (!begonnen()) return;
         passives();
         const s = bauStand();
         box.appendChild(el('p', 'ks-satz', 'Wiederaufgebaut: ' + s.aufgebaut.length + ' / ' + raeume().length));

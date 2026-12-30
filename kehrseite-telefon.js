@@ -26,18 +26,20 @@
 
         // Gezeichnet in das Bild von Raum 0 (340 x 250), an der Wand rechts neben der Tür.
         function bild() {
-            if (!K.eingerichtet()) return '';
-            const blinkt = klingelt() && !abgehoben;
+            const heil = K.anzahl('telefon') > 0, licht = K.anzahl('lampe') > 0;
+            const blinkt = heil && klingelt() && !abgehoben;
             const takt = werte => '<animate attributeName="opacity" values="' + werte + '" keyTimes="0;0.08;0.16;0.24;0.32;1" dur="2.4s" repeatCount="indefinite"/>';
             const hoerer = '<path d="M0 0q-5 1-5 6v10q0 5 5 6l2-4q-2-1-2-3v-8q0-2 2-3z" fill="#3a4034" stroke="#8a9660" stroke-opacity="0.6" stroke-width="0.8"/>';
-            return '<g class="ks-telefon"><g transform="translate(218 68)">'
+            // Kaputt oder abgehoben baumelt der Hörer an der Schnur. Ohne Lampe sieht man es nur schwach.
+            return '<g class="ks-telefon' + (heil ? '' : ' ks-tot') + '" opacity="' + (licht ? 1 : 0.6) + '"><g transform="translate(218 68)">'
                 + '<rect x="0" y="0" width="20" height="32" rx="3" fill="#1d2119" stroke="#5a6048" stroke-width="1.2"/>'
                 + '<circle cx="10" cy="19" r="6" fill="#0d100b" stroke="#8a9660" stroke-opacity="0.7"/><circle cx="10" cy="19" r="3.4" fill="none" stroke="#8a9660" stroke-width="1.4" stroke-dasharray="1.2 1.8"/>'
                 + '<path d="M5 28h10" stroke="#5fd0c0" stroke-opacity="0.5"/>'
                 + (blinkt ? '<circle cx="10" cy="6" r="7" fill="#ffb03a" opacity="0">' + takt('0;0.35;0;0.35;0;0') + '</circle>'
                     + '<circle cx="10" cy="6" r="2.4" fill="#ffc85a" opacity="0.2">' + takt('0.2;1;0.2;1;0.2;0.2') + '</circle>'
                     : '<circle cx="10" cy="6" r="2.4" fill="#4a3a18"/>')
-                + (abgehoben
+                + (heil ? '' : '<path d="M14 1l-4 9 5 4-6 8" fill="none" stroke="#070805" stroke-width="1.2"/><path d="M6 0q-2-9 6-13" fill="none" stroke="#5a6048" stroke-width="1"/><path d="M11 -15l3 1m-2 3l3-1" stroke="#c07a3a" stroke-width="1"/>')
+                + (abgehoben || !heil
                     ? '<path d="M2 24q-10 8-6 18t-3 16" fill="none" stroke="#5a6048" stroke-width="1.1"/><g transform="translate(-7 54) rotate(14)">' + hoerer + '</g>'
                     : '<path d="M-1 25q-8 6-3 11t7-4" fill="none" stroke="#5a6048" stroke-width="1.1"/><g transform="translate(-1 6)">' + hoerer + '</g>')
                 + '</g><rect x="206" y="60" width="40" height="52" fill="transparent"/></g>';
@@ -68,6 +70,7 @@
         }
 
         async function abheben() {
+            if (!K.anzahl('telefon')) return K.melde('Die Leitung ist tot. Reparieren kannst du es im Ausbaumenü.');
             if (abgehoben) { stumm(); K.auffrischen(); return; }
             if (stimmeSpur) stimmeStumm();
             const ton = window.klickTonAktiv !== false, ctx = ton ? window.holeKlang() : null; // noch im Antippen wecken

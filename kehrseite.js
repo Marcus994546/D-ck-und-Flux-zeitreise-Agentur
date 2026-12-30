@@ -14,7 +14,9 @@
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
         { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Antippen, um Material suchen zu lassen.' },
         { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Forschungsakte zu lesen: Berichte und Theorien deines Agenten.' },
-        { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
+        { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' },
+        // Hängt von Anfang an an der Wand, nur kaputt (kehrseite-telefon.js).
+        { id: 'telefon', name: 'Telefon', c: 500, m: 5, z: 0, max: 1, tat: 'REPARIEREN', getan: '✓ repariert', zweck: 'Die Leitung ist tot. Erst wenn es wieder geht, kann oben der Wiederaufbau beginnen.' }
     ];
 
     // Die Räume (Kürzel, Art, Beschreibung). Die Anordnung kommt aus der eigenen Basis.
@@ -278,7 +280,7 @@
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
             + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, KOJEN[i])).join('')
             + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
-            + telefon.bild() + lift + '</svg>';
+            + lift + telefon.bild() + '</svg>';
     }
 
     // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen in der Übersicht und groß vor dem Tor, nicht in den Räumen.
@@ -576,7 +578,7 @@
         }), knopf('Telefon: Anruf testen', '', () => {
             if (!istAdmin()) return;
             menueZu();
-            if (!eingerichtet()) return melde('Erst muss Raum 0 stehen.');
+            if (!anzahl('telefon')) return melde('Erst muss das Telefon repariert sein.');
             telefon.testen();
             auffrischen();
             melde('In Raum 0 blinkt das Telefon.');
@@ -1238,10 +1240,10 @@
                 karte.append(el('h4', '', m.name.toUpperCase() + (m.max > 1 ? ' · ' + n + ' / ' + m.max : '')), el('p', '', m.zweck));
                 if (!voll) {
                     const sperre = !da ? 'Dein Starter-Agent muss hier sein' : m.id !== 'lampe' && !licht ? 'Erst die Werklampe' : !bezahlbar(m) ? 'Dafür reicht es noch nicht' : '';
-                    const k = knopf(sperre || 'AUFSTELLEN', sperre ? '' : 'warm', () => kaufen(m));
+                    const k = knopf(sperre || m.tat || 'AUFSTELLEN', sperre ? '' : 'warm', () => kaufen(m));
                     k.disabled = !!sperre;
                     karte.append(el('p', 'ks-preis', preisText(m)), k);
-                } else karte.appendChild(el('p', 'ks-preis', '✓ aufgestellt'));
+                } else karte.appendChild(el('p', 'ks-preis', m.getan || '✓ aufgestellt'));
                 box.appendChild(karte);
             });
         }
@@ -1298,7 +1300,7 @@
     const ANLEITUNG = [
         ['', 'Hinter dem Tor liegt deine eigene Basis, hundert Jahre später. Alles ist verfallen. Ganz unten ist ein Raum, den es bei dir nie gab: Raum 0.'],
         ['DEINE AUFGABE', 'Richte Raum 0 ein, baue die Räume darüber wieder auf und finde mit deinem Starter-Agent heraus, was hier passiert ist.'],
-        ['SO BEGINNST DU', '1. In Raum 0 den Agentur-Ausbau öffnen und alles aufstellen, zuerst die Werklampe. Das kostet Credits, Materie- und Chronos-Zellen aus deiner Basis.',
+        ['SO BEGINNST DU', '1. In Raum 0 den Agentur-Ausbau öffnen und alles aufstellen, zuerst die Werklampe, und das Telefon reparieren. Das kostet Credits, Materie- und Chronos-Zellen aus deiner Basis.',
             '2. Die Werkbank antippen und Material suchen lassen.',
             '3. Helfer herüberholen. Jedes Feldbett ist ein Platz.'],
         ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 2 Strom, zurück zu Raum 0 ist frei. Einen Agent Material suchen zu lassen kostet 3 Strom. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
@@ -1364,7 +1366,7 @@
         weg.onclick = () => { zettel.shift(); zeigeZettel(); };
         zettelFeld.append(lesen, weg);
     }
-    const telefon = window.baueTelefon({ stand, eingerichtet, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
+    const telefon = window.baueTelefon({ stand, anzahl, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
         starter, agentHier, mitBegleiter, raumNull, verbrauche, fahrtStrom: FAHRT_STROM, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
