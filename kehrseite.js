@@ -426,6 +426,11 @@
             menueZu();
             kopfStrom();
             melde('Energie ist voll.');
+        }), knopf(Date.now() < testBis ? 'Flackern stoppen' : '03:17 testen (1 Minute)', '', () => {
+            if (!istAdmin()) return;
+            testBis = Date.now() < testBis ? 0 : Date.now() + 60000;
+            menueZu();
+            prueft317();
         }), leeren, knopf('Schließen', 'leise', menueZu));
         menue.appendChild(karte);
         menue.onclick = e => { if (e.target === menue) menueZu(); };
@@ -727,9 +732,9 @@
     }
 
     // ---------- Öffnen und Schließen ----------
-    let stromUhr = 0, nachtUhr = 0;
+    let stromUhr = 0, nachtUhr = 0, testBis = 0; // testBis: Admin-Vorschau ohne auf die Nacht zu warten
     function prueft317() {
-        const jetzt = new Date(), an = jetzt.getHours() === 3 && jetzt.getMinutes() === 17;
+        const jetzt = new Date(), an = (jetzt.getHours() === 3 && jetzt.getMinutes() === 17) || jetzt.getTime() < testBis;
         if (!fenster.querySelector('.ks-stoerung')) fenster.appendChild(el('div', 'ks-stoerung'));
         fenster.classList.toggle('ks-317', an);
     }
@@ -760,6 +765,7 @@
         }
         clearInterval(stromUhr);
         clearInterval(nachtUhr);
+        testBis = 0;
         stoppeUhren();
         if (fenster) fenster.style.display = 'none';
         if (bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none') renderBunkerView();
