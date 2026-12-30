@@ -11,7 +11,7 @@
     const MOEBEL = [
         { id: 'lampe', name: 'Werklampe', c: 1000, m: 5, z: 0, max: 1, zweck: 'Licht in Raum 0. Ohne sie lässt sich nichts aufstellen.' },
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
-        { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Antippen, um Trümmer holen zu lassen.' },
+        { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Antippen, um Material suchen zu lassen.' },
         { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Er zeigt, was du über diesen Ort erfährst.' },
         { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
     ];
@@ -671,15 +671,17 @@
         clearTimeout(gehilfeUhr);
         gehilfen = [];
     }
-    // Ein Helfer wechselt das Stockwerk. "zeigen": gleich in die Übersicht, damit man ihn fahren sieht.
-    function helferFahren(id, von, nach, zeigen) {
+    // Ein Helfer wechselt das Stockwerk. Mit "danach": gleich in die Übersicht, damit man ihn fahren sieht,
+    // und anschließend zurück in diese Ansicht (ein Raum-Kürzel oder 'werkbank').
+    function helferFahren(id, von, nach, danach) {
+        const zeigen = !!danach;
         const alt = helferFahrt(id);
         if (alt) {
             if (!alt.start) von = alt.von;
             if (alt === gehilfen[0]) clearTimeout(gehilfeUhr);
             gehilfen = gehilfen.filter(f => f !== alt);
         }
-        const fahrt = { id, von, nach, schauen: !!zeigen, zurueck: !!zeigen };
+        const fahrt = { id, von, nach, danach, schauen: zeigen };
         if (!zeigen) { if (von !== nach) gehilfen.push(fahrt); return; }
         clearTimeout(gehilfeUhr);
         gehilfen = [fahrt].concat(gehilfen.filter(f => !f.start));
@@ -720,6 +722,9 @@
             bei(f.heim, 0, sanft), bei(von, f.ruf), bei(von, f.ab, sanft), bei(nach, f.an), bei(nach, f.raus, sanft), bei(f.heim, f.ende)
         ], { duration: f.ende, fill: 'both' });
         lauf.currentTime = korb.currentTime = lief;
+        const bild = (opacity, ms) => ({ opacity, offset: Math.min(1, ms / f.ende) });
+        if (f.nach === 'tor') figur.animate([bild(1, 0), bild(1, f.raus - 700), bild(0, f.raus), bild(0, f.ende)], { duration: f.ende, fill: 'both' }).currentTime = lief;
+        else if (f.von === 'tor') figur.animate([bild(0, 0), bild(1, 700), bild(1, f.ende)], { duration: f.ende, fill: 'both' }).currentTime = lief;
         if (f.schauen) spaeter(0, () => mitteAuf(kabine));
         if (lief < f.ab) spaeter(f.ab - lief, () => { ton(90, 0.35); surren(60); });
         if (lief < f.an) spaeter(f.an - lief, () => ton(880, 0.12));
@@ -733,7 +738,10 @@
     function helferDa() {
         const f = gehilfen.shift();
         if (!f || !inUebersicht || !fenster || fenster.style.display === 'none') return;
-        if (f.zurueck && f.unberuehrt && !gehilfen.length && !reise && stand().platz === f.nach) return betrete(f.nach);
+        if (f.danach && f.unberuehrt && !gehilfen.length && !reise) {
+            if (f.danach === 'werkbank' && stand().platz === 'r0') return zeige(werkbankBlick);
+            if (f.danach === stand().platz) return betrete(f.danach);
+        }
         if (mitte.querySelector('.bunker-agent-figure-selected')) return;
         const hoehe = mitte.scrollTop;
         zeige(uebersicht);
@@ -764,7 +772,7 @@
         box.appendChild(szene);
         antippbar(szene);
         if (agentHier('tor')) {
-            if (!eingerichtet()) box.appendChild(fahrKnopf('r0', '▲ NACH OBEN ZU RAUM 0'));
+            box.appendChild(fahrKnopf('r0', '▲ NACH OBEN ZU RAUM 0'));
             box.appendChild(knopf(agentName() + ' zurückschicken', 'leise', () => window.schickeStarterZurueck()));
         } else if (mitBegleiter()) box.appendChild(reise ? unterwegs() : fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
@@ -817,7 +825,7 @@
         if (eingerichtet()) {
             box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
             const w = bau.werkStand();
-            box.appendChild(el('p', 'ks-satz ks-nutzen', 'Werkbank antippen: Trümmer holen'
+            box.appendChild(el('p', 'ks-satz ks-nutzen', 'Werkbank antippen: Material suchen'
                 + (w.fertig ? ' · ' + w.fertig + ' fertig' : '') + (w.laeuft ? ' · ' + w.laeuft + ' unterwegs' : '')));
         }
         box.appendChild(knopf(ausbauOffen ? 'AUSBAU-MENÜ SCHLIESSEN' : 'AGENTUR-AUSBAU ÖFFNEN', '', () => { ausbauOffen = !ausbauOffen; zeige(raumNull); }));
@@ -885,7 +893,7 @@
     }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahrKnopf, helferFahren, helferFahrt,
+        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt,
         reist: () => !!reise,
         neuZeichnenIst: f => { neuZeichnen = f; },
         stromVoll: () => { const s = stand(); s.strom = bau.maxStrom(); s.stromTs = Date.now(); }

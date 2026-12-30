@@ -119,8 +119,12 @@ window.kehrseiteBau = function (K) {
         s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
         sichern();
         ton(520, 0.12);
-        if (!robot && !wer.isStarter && raum !== 'r0') { // der Helfer fährt sichtbar mit dem Aufzug hin
-            K.helferFahren(id, 'r0', raum, true);
+        if (art === 'truemmer') { // gesucht wird draußen: sichtbar mit dem Aufzug hinunter vor das Tor
+            if (wer.isStarter) K.fahre('tor');
+            else K.helferFahren(id, 'r0', 'tor', 'werkbank');
+            melde(nameVon(wer) + ' geht vor das Tor suchen.');
+        } else if (!robot && !wer.isStarter && raum !== 'r0') { // der Helfer fährt sichtbar mit dem Aufzug hin
+            K.helferFahren(id, 'r0', raum, raum);
             melde(nameVon(wer) + ' fährt los.');
         } else {
             K.auffrischen();
@@ -166,7 +170,7 @@ window.kehrseiteBau = function (K) {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
             const wer = agentMit(j.a);
-            if (wer && !wer.isStarter && j.r !== 'r0') K.helferFahren(j.a, j.r, 'r0', false); // und zurück zu Raum 0
+            if (wer && !wer.isStarter && (j.r !== 'r0' || j.t === 'truemmer')) K.helferFahren(j.a, j.t === 'truemmer' ? 'tor' : j.r, 'r0'); // und zurück zu Raum 0
             const b = ausbeute(j.t);
             ['bm', 'ez', 'fz'].forEach(k => { s[k] += b[k] || 0; summe[k] += b[k] || 0; });
             const f = findet(j.t);
@@ -519,8 +523,8 @@ window.kehrseiteBau = function (K) {
         laufend.forEach(j => {
             const wer = j.a === 'robot' ? 'robot' : agentMit(j.a);
             const name = wer ? nameVon(wer) : 'Ein Agent';
-            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + (art === 'ruhe' ? ' ruht sich aus' : ' arbeitet') + '. Noch ' + restText(j.e - Date.now()))); return; }
-            k.appendChild(absatz('✓ ' + name + (art === 'ruhe' ? ' ist ausgeruht.' : ' ist fertig.')));
+            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + (art === 'ruhe' ? ' ruht sich aus' : art === 'truemmer' ? ' sucht draußen' : ' arbeitet') + '. Noch ' + restText(j.e - Date.now()))); return; }
+            k.appendChild(absatz('✓ ' + name + (art === 'ruhe' ? ' ist ausgeruht.' : art === 'truemmer' ? ' hat etwas gefunden.' : ' ist fertig.')));
             const h = darfAbholen(j) ? knopf('ABHOLEN', 'warm', () => hole([j])) : sperrKnopf('Zum Abholen muss dein Starter-Agent hier sein');
             k.appendChild(h);
         });
@@ -654,10 +658,10 @@ window.kehrseiteBau = function (K) {
     }
     function werkbankAnsicht(box) {
         passives();
-        box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus den Trümmern draußen macht sie Baumaterial.'));
+        box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus dem, was draußen vor dem Tor herumliegt, macht sie Baumaterial.'));
         box.appendChild(lager());
         if (!K.agentHier('r0')) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf('r0')) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
-        const k = karte('TRÜMMER HOLEN', absatz('Geht so oft du willst, auch mit mehreren Agenten zugleich.'));
+        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach holst du hier das Gefundene ab. Geht so oft du willst, auch mit mehreren zugleich.'));
         auftrag(k, 'truemmer', 'r0', 'losschicken', 0, false);
         box.appendChild(k);
         naechstesAuffrischen();
@@ -706,7 +710,7 @@ window.kehrseiteBau = function (K) {
             const f = K.helferFahrt(a.id);
             if (f) return f.start ? '' : f.von;
             const j = bauStand().jobs.find(x => x.a === a.id);
-            return j ? j.r : 'r0';
+            return !j ? 'r0' : j.t === 'truemmer' ? '' : j.r; // wer Material sucht, ist draußen
         };
         const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
         return leute.map((a, i) => '<span class="ks-helfer" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>').join('');
