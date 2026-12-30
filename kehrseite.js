@@ -433,7 +433,9 @@
         for (let i = 0; i < max; i++) stromAnzeige.appendChild(el('i', i < n ? 'an' : ''));
         stromAnzeige.appendChild(el('b', '', String(n)));
     }
+    let uebersichtHoehe = null; // wo in der Übersicht du zuletzt warst
     function zeige(neu) {
+        if (inUebersicht) uebersichtHoehe = mitte.scrollTop;
         stoppeUhren();
         nachholen();
         meldung.style.display = 'none';
@@ -583,6 +585,7 @@
             ton(s.lampeAus ? 300 : 800, 0.05);
             if (s.lampeAus) return;
             beruehrt = 0;
+            bleiben = false; // Aufzug angetippt: ab jetzt mitfahren
             abwaehlen();
             if (fahrten.length) { mitteAuf(kabine); folgeStarten(kabine); }
         };
@@ -680,7 +683,11 @@
         if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
         if (zurueckZurEtage) {
             beruehrt = 0; // eben zur Übersicht gewechselt
-            if (ziel) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
+            bleiben = uebersichtHoehe !== null;
+            // Zurück aus einem Raum geht es an dieselbe Stelle; nur beim Öffnen steht dein Starter-Agent in der Mitte.
+            const merke = uebersichtHoehe;
+            if (merke !== null) setTimeout(() => { mitte.scrollTop = merke; }, 0);
+            else if (ziel) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         }
         zeigeFahrten(bunker, kabine);
         folgeStarten(kabine);
@@ -705,6 +712,7 @@
     // Jede Fahrt hat feste Zeitpunkte und läuft weiter, auch wenn gerade ein Raum offen ist. Neue Fahrten
     // reihen sich hinten ein: Der Aufzug fährt erst zu Ende und springt nie.
     let fahrtUhr = 0, korbEtage = null, beruehrt = 0;
+    let bleiben = false; // nach der Rückkehr aus einem Raum zieht der fahrende Aufzug das Bild nicht mit
     const helferFahrt = id => fahrten.find(f => f.id === id);
     function helferStopp() {
         clearTimeout(fahrtUhr);
@@ -800,7 +808,7 @@
         plan.alle.push(f);
         fahrten.push(f);
         planen();
-        if (!f.leise) beruehrt = 0; // gerade losgeschickt: sofort mitfahren
+        if (!f.leise) { beruehrt = 0; bleiben = false; } // gerade losgeschickt: sofort mitfahren
         if (id in wanderOrt) wanderOrt[id] = nach;
         uhrStellen();
         return f;
@@ -886,7 +894,7 @@
         if (!kabine.isConnected || !fahrten.length) { delete kabine.dataset.folgt; return; }
         const t = Date.now(), faehrt = fahrten.some(x => t >= x.beginn && t <= x.an + 200), anzeige = kabine.querySelector('.ks-anzeige');
         if (anzeige) anzeige.textContent = etagenName(korbBei(t));
-        if (faehrt && !stand().lampeAus && t - beruehrt > 2500 && !mitte.querySelector('.bunker-agent-figure-selected')) mitteAuf(kabine);
+        if (faehrt && !bleiben && !stand().lampeAus && t - beruehrt > 2500 && !mitte.querySelector('.bunker-agent-figure-selected')) mitteAuf(kabine);
         requestAnimationFrame(() => folge(kabine));
     }
     function folgeStarten(kabine) {
@@ -1237,6 +1245,8 @@
         bau.neuBeginnen();
         if (neu) sichern();
         zurueckZurEtage = true;
+        inUebersicht = false;
+        uebersichtHoehe = null;
         zeige(uebersicht);
         clearInterval(stromUhr);
         stromUhr = setInterval(kopfStrom, 5000);
