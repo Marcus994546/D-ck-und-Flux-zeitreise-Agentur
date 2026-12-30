@@ -4316,7 +4316,7 @@ window.openRoom = (type) => {
     }
     
     // Glitch-Status verwalten
-    const glitchLayer = document.getElementById('dimension-glitch-layer');
+    const glitchLayer = document.querySelector('#room-area > #dimension-glitch-layer'); // die Vorschau läuft für sich
     if (glitchLayer) {
         if (type === 'PARADOXON-FILTER') glitchLayer.classList.add('active');
         else glitchLayer.classList.remove('active');
@@ -4377,7 +4377,8 @@ window.reloadFurniture = (type) => {
     if (oldReloadParadox) oldReloadParadox(type);
     if (type === 'PARADOXON-FILTER') {
         const room = document.getElementById(window._roomAreaTargetId || 'room-area');
-        if (room && !document.getElementById('dimension-glitch-layer')) {
+        // Jeder Raum braucht seine eigene Ebene: die kleine Vorschau und der geöffnete Raum.
+        if (room && !room.querySelector(':scope > #dimension-glitch-layer')) {
             const glitch = document.createElement('div'); 
             glitch.id = 'dimension-glitch-layer';
             glitch.classList.add('active'); // Direkt aktivieren
