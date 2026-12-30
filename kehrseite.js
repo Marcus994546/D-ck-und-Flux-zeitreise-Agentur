@@ -245,7 +245,22 @@
     const figurTeile = () => '<div class="bunker-agent-level">★ Lvl ' + ((starter() || {}).level || 1) + '</div><div class="bunker-figure"></div>';
     const begleiterFigur = () => mitBegleiter() ? '<div class="ks-begleiter bunker-agent-starter">' + figurTeile() + '</div>' : '';
     // In den verkleinerten Stockwerken liegt er in einer eigenen Ebene mit demselben Maßstab wie in der Basis.
-    const vorschauFigur = () => '<div class="bunker-room-preview ks-figuren" data-wer="' + ((starter() || {}).id || '') + '"><div class="bunker-agent-figure bunker-agent-starter ks-agent">' + figurTeile() + '</div></div>';
+    // Stehplätze wie in der Basis: mitten im Raum, bei mehreren nebeneinander. Wer steht, behält seinen Platz.
+    const stehplatz = {};
+    function versatz(ort, id) {
+        let p = stehplatz[id];
+        if (!p || p.ort !== ort) {
+            const belegt = new Set(Object.values(stehplatz).filter(x => x.ort === ort).map(x => x.platz));
+            let n = 0;
+            while (belegt.has(n)) n++;
+            p = stehplatz[id] = { ort, platz: n };
+        }
+        return (p.platz % 2 ? -1 : 1) * Math.ceil(p.platz / 2) * 17;
+    }
+    const vorschauFigur = ort => { // die Raumvorschau ist auf 0.46 verkleinert, der Versatz muss das ausgleichen
+        const id = (starter() || {}).id || '';
+        return '<div class="bunker-room-preview ks-figuren" data-wer="' + id + '"><div class="bunker-agent-figure bunker-agent-starter ks-agent" style="margin-left:' + Math.round(versatz(ort, id) / 0.46) + 'px">' + figurTeile() + '</div></div>';
+    };
 
     // Dasselbe Menü wie in der Basis; "Agent zuweisen" wählt ihn hier für den Aufzug aus.
     function agentMenue(zuweisen) {
@@ -348,7 +363,10 @@
         #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
         #kehrseite .ks-figuren { background:transparent; pointer-events:none; font-family:Orbitron, monospace; }
         #kehrseite .ks-agent { pointer-events:auto; }
-        #kehrseite .ks-agent::after { content:''; position:absolute; inset:-30px -55px -10px; }
+        #kehrseite .ks-agent::after { content:''; position:absolute; inset:-30px -30px -10px; }
+        #kehrseite .bunker-laeufer .bunker-agent-figure { pointer-events:auto; cursor:pointer; }
+        #kehrseite .bunker-laeufer .bunker-agent-figure::after { content:''; position:absolute; inset:-30px -20px -10px; }
+        #kehrseite .ks-gehilfe .bunker-agent-figure-selected .bunker-figure { filter:hue-rotate(140deg) brightness(1.5) drop-shadow(0 0 6px #fff); }
         #kehrseite .ks-bunker > .bunker-laeufer { font-family:Orbitron, monospace; }
         #kehrseite .ks-gehilfe .bunker-figure { filter:hue-rotate(140deg); }
         body.vip-post #kehrseite .item-sn-holoprojektor { animation:none !important; }
@@ -508,7 +526,8 @@
     function uebersicht(box) {
         inUebersicht = true;
         fahrten = fahrten.filter(f => (gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
-        if (korbEtage === null) korbEtage = stockwerk(stand().platz);
+        Object.keys(stehplatz).forEach(id => { if (!(gameState.agents || []).some(a => a.id === id && a.state === 'drueben')) delete stehplatz[id]; });
+        if (korbEtage === null) korbEtage = stockwerk(stand().aufzug || stand().platz);
         let gewaehlt = false, helferWahl = null;
         const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen');
         const s = stand(), liste = raeume(), dabei = mitBegleiter(), fertig = eingerichtet();
@@ -555,30 +574,31 @@
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
-            if (starterZeigen(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
+            if (starterZeigen(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur(raum.id));
             bild.insertAdjacentHTML('beforeend', bau.helferBild(raum.id));
             etage(raum.id, '', bild, anzeigeName(raum.typ), k.stand, k.merke, () => { ton(700, 0.05); betrete(raum.id); })
                 .lastChild.appendChild(el('span', 'ks-vorteil', bau.NUTZEN[raum.id]));
             vorschauen.push([vor, raum.typ, z]);
         });
         const bildNull = el('div', 'ks-klein'), teile = MOEBEL.filter(m => anzahl(m.id)).length;
-        bildNull.innerHTML = nullBild() + (starterZeigen('r0') ? vorschauFigur() : '') + bau.helferBild('r0');
+        bildNull.innerHTML = nullBild() + (starterZeigen('r0') ? vorschauFigur('r0') : '') + bau.helferBild('r0');
         etage('r0', fertig ? '' : ' neu', bildNull, 'RAUM 0', fertig ? 'Eingerichtet' : teile + ' / ' + MOEBEL.length + ' aufgestellt', fertig ? '' : 'Zuerst hier', () => { ton(700, 0.05); betrete('r0'); })
             .lastChild.appendChild(el('span', 'ks-vorteil', 'Mannschaft, Baumaterial und Chronik.'));
         const bildTor = el('div', 'ks-klein');
-        bildTor.innerHTML = torBild() + (agentHier('tor') ? vorschauFigur() : '');
+        bildTor.innerHTML = torBild() + (agentHier('tor') ? vorschauFigur('tor') : '');
         etage('tor', ' ks-tor', bildTor, 'DAS TOR', 'Zurück', '', () => { ton(400, 0.08); zeige(torAnsicht); });
 
         box.appendChild(bunker);
         vorschauen.forEach(([vor, typ, z]) => moebliere(vor, typ, z));
         const figur = bunker.querySelector('.ks-agent');
         const waehle = () => {
-            const figur = bunker.querySelector('.ks-agent'); // er kann inzwischen weitergezogen sein
+            const sid = (starter() || {}).id; // er kann inzwischen weitergezogen oder gerade unterwegs sein
+            const figur = bunker.querySelector('.ks-agent, .bunker-laeufer[data-fahrt="' + sid + '"] .bunker-agent-figure');
             if (!figur) return;
             gewaehlt = true;
             helferWahl = null;
             bunker.querySelectorAll('.ks-helfer').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
-            hinweis.textContent = agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen';
+            hinweis.textContent = agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen' + (wandert() && bau.suchtNoch(sid) ? ' (die Suche wird abgebrochen)' : '');
             figur.classList.add('bunker-agent-figure-selected');
             box.appendChild(hinweis);
             // Solange Raum 0 nicht steht, rückt er gleich ins Bild.
@@ -587,20 +607,22 @@
         ruesteFigur = f => { if (f) f.onclick = e => { if (helferWahl) return; e.stopPropagation(); agentMenue(waehle); }; };
         ruesteFigur(figur);
         const waehleHelfer = id => {
-            const ding = bunker.querySelector('.ks-helfer[data-wer="' + id + '"]'), a = (gameState.agents || []).find(x => x.id === id);
+            const ding = bunker.querySelector('.ks-helfer[data-wer="' + id + '"], .bunker-laeufer[data-fahrt="' + id + '"] .bunker-agent-figure'), a = (gameState.agents || []).find(x => x.id === id);
             if (!a) return;
             gewaehlt = false;
             helferWahl = id;
             bunker.querySelectorAll('.bunker-agent-figure-selected').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
             if (ding) ding.classList.add('bunker-agent-figure-selected');
-            hinweis.textContent = (a.name || 'Helfer') + ' ausgewählt (Lvl ' + (a.level || 1) + '). Ziel-Stockwerk antippen';
+            hinweis.textContent = (a.name || 'Helfer') + ' ausgewählt (Lvl ' + (a.level || 1) + '). Ziel-Stockwerk antippen' + (bau.suchtNoch(id) ? ' (die Suche wird abgebrochen)' : '');
             box.appendChild(hinweis);
         };
         bunker.addEventListener('click', e => { // gilt auch für Figuren, die erst später dazukommen
-            const ding = e.target.closest('.ks-helfer');
+            const ding = e.target.closest('.ks-helfer, .bunker-laeufer[data-fahrt]');
             if (!ding) return;
             e.stopPropagation();
-            helferMenue(ding.dataset.wer, waehleHelfer);
+            const id = ding.dataset.wer || ding.dataset.fahrt;
+            if (id === (starter() || {}).id) agentMenue(waehle);
+            else helferMenue(id, waehleHelfer);
         }, true);
         spaeter(2500, wanderSchritt);
         const gleichWaehlen = vorgewaehlt && !!figur;
@@ -625,7 +647,7 @@
         mitte.scrollTop += (k.top + k.height / 2) - (m.top + m.height / 2);
     }
     // Wegstrecken in Pixeln: Raummitte - Tür - Aufzug.
-    const RAUM_X = 138, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
+    const RAUM_X = 140, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
     const GANG_MS = Math.round((RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y)) * MS_PRO_PIXEL);
     const TUER_MS = Math.round((RAUM_X - TUER_X) * MS_PRO_PIXEL); // davon der Weg bis zur Aufzugtür
     const SANFT = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
@@ -651,7 +673,7 @@
     // Wer nur umherstreift und noch nicht eingestiegen ist, lässt dem Vortritt, den du gerade schickst.
     function weicheAus() {
         const f = fahrten[0];
-        if (!f || !f.leise || fahrten.length > 1 || Date.now() >= f.ab) return;
+        if (!f || !f.leise || fahrten.length > 1 || Date.now() >= f.los) return;
         korbEtage = korbBei(Date.now());
         fahrten = [];
         clearTimeout(fahrtUhr);
@@ -665,9 +687,11 @@
         const korbStart = letzte ? Math.max(jetzt, letzte.an + 200) : jetzt, korbVon = letzte ? letzte.etNach : korbEtage;
         const etVon = stockwerk(von), etNach = stockwerk(nach);
         const da = korbStart + (korbVon === etVon ? 0 : 600 + 200 * Math.abs(korbVon - etVon)); // leer fährt er flotter
-        const tuer = Math.max(da, start + TUER_MS); // erst wenn der Aufzug da ist, geht es hinein
-        const ab = tuer + (GANG_MS - TUER_MS) + 330, an = ab + 900 + 600 * Math.abs(etNach - etVon);
-        const f = Object.assign({ id, von, nach, etVon, etNach, start, korbStart, korbVon, da, tuer, ab, an, ende: an + 200 + GANG_MS }, art);
+        const los = Math.max(da, start); // bis der Aufzug da ist, wird in der Raummitte gewartet
+        const ab = los + GANG_MS + 330, an = ab + 900 + 600 * Math.abs(etNach - etVon);
+        const vonX = RAUM_X + versatz(von, id), nachX = RAUM_X + versatz(nach, id);
+        const f = Object.assign({ id, von, nach, etVon, etNach, vonX, nachX, start, korbStart, korbVon, da, los, ab, an, ende: an + 200 + GANG_MS }, art);
+        stand().aufzug = nach; // hier bleibt er stehen; gespeichert wird mit dem nächsten Auftrag
         fahrten.push(f);
         if (id in wanderOrt) wanderOrt[id] = nach;
         uhrStellen();
@@ -689,8 +713,11 @@
         if (bunker && (da.every(f => f.leise) || mitte.querySelector('.bunker-agent-figure-selected'))) {
             // Nur die Figur wird umgesetzt, nichts neu gezeichnet.
             return da.forEach(f => {
+                const gewaehlt = !!bunker.querySelector('[data-fahrt="' + f.id + '"] .bunker-agent-figure-selected');
                 bunker.querySelectorAll('[data-fahrt="' + f.id + '"]').forEach(n => n.remove());
                 stelleHin(bunker, f.id, f.nach);
+                const neu = gewaehlt && bunker.querySelector('.ks-etage[data-raum="' + f.nach + '"] ' + (f.id === (starter() || {}).id ? '.ks-agent' : '.ks-helfer[data-wer="' + f.id + '"]'));
+                if (neu) neu.classList.add('bunker-agent-figure-selected');
             });
         }
         auffrischen();
@@ -716,10 +743,10 @@
         bunker.appendChild(figur);
         const punkt = (x, i, y, t, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, (t - f.start) / (f.ende - f.start)), easing: easing || 'linear' });
         figur.animate([
-            punkt(RAUM_X, f.etVon, FUSS_Y, f.start), punkt(TUER_X, f.etVon, FUSS_Y, f.start + TUER_MS), punkt(TUER_X, f.etVon, FUSS_Y, f.tuer),
-            punkt(KORB_X, f.etVon, KORB_Y, f.tuer + GANG_MS - TUER_MS),
+            punkt(f.vonX, f.etVon, FUSS_Y, f.start), punkt(f.vonX, f.etVon, FUSS_Y, f.los), punkt(TUER_X, f.etVon, FUSS_Y, f.los + TUER_MS),
+            punkt(KORB_X, f.etVon, KORB_Y, f.los + GANG_MS),
             punkt(KORB_X, f.etVon, KORB_Y, f.ab, SANFT), punkt(KORB_X, f.etNach, KORB_Y, f.an), punkt(KORB_X, f.etNach, KORB_Y, f.an + 200),
-            punkt(TUER_X, f.etNach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(RAUM_X, f.etNach, FUSS_Y, f.ende)
+            punkt(TUER_X, f.etNach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(f.nachX, f.etNach, FUSS_Y, f.ende)
         ], { duration: f.ende - f.start, fill: 'both' }).currentTime = jetzt - f.start;
         if (f.leise) return;
         if (jetzt < f.ab) spaeter(f.ab - jetzt, () => { ton(90, 0.35); surren(60); });
@@ -746,24 +773,34 @@
         weicheAus();
         const s = stand(), sucht = wandert(), sid = starter().id, eigene = helferFahrt(sid);
         const von = eigene ? eigene.nach : sucht ? ortVon(sid) : s.platz;
-        const gerufen = () => { if (sucht) { s.gerufen = true; s.platz = ziel; delete wanderOrt[sid]; sichern(); } };
+        const abbruch = sucht && bau.suchtNoch(sid); // wer schon fertig ist, behält seine Ausbeute
+        const gerufen = () => {
+            if (!sucht) return;
+            if (abbruch) bau.sucheAbbrechen(sid); else s.gerufen = true;
+            s.platz = ziel;
+            delete wanderOrt[sid];
+            sichern();
+        };
         if (von === ziel) {
             gerufen();
             if (eigene) Object.assign(eigene, { reise: true, leise: false }); // er ist schon auf dem Weg dorthin
             abwaehlen();
-            return auffrischen();
+            auffrischen();
+            if (abbruch) melde('Suche abgebrochen.');
+            return;
         }
         if (!stromfrei(ziel) && !verbrauche(1)) return;
         gerufen();
         s.platz = ziel; // gespeichert wird gleich das Ziel, da ist er aber erst nach der Fahrt
         if (ziel !== 'tor') s.ort = ziel;
-        sichern();
         neueFahrt(sid, von, ziel, { reise: true });
+        sichern();
         abwaehlen();
         auffrischen();
+        if (abbruch) melde('Suche abgebrochen.');
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
-    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
+    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
     // Ein Helfer wechselt das Stockwerk. Er läuft sofort los; welche Ansicht offen ist, ändert sich nicht.
     function helferFahren(id, von, nach) {
         if (von === nach) return;
@@ -815,9 +852,9 @@
         const klein = bunker.querySelector('.ks-etage[data-raum="' + ort + '"] .ks-klein');
         if (!klein) return;
         if (id === (starter() || {}).id) {
-            klein.insertAdjacentHTML('beforeend', vorschauFigur());
+            klein.insertAdjacentHTML('beforeend', vorschauFigur(ort));
             ruesteFigur(klein.querySelector('.ks-agent'));
-        } else klein.insertAdjacentHTML('beforeend', bau.helferFigur(id, klein.querySelectorAll('.ks-helfer').length));
+        } else klein.insertAdjacentHTML('beforeend', bau.helferFigur(id, ort));
     }
     // Solange die Übersicht offen ist, zieht nacheinander jeder Suchende ein Stück weiter.
     function wanderSchritt() {
@@ -854,7 +891,7 @@
         const chef = document.getElementById('agent-info-chef-btn');
         if (chef) chef.style.display = 'none'; // befördert wird nur in der Basis
         const tut = bau.taetigkeit(id);
-        if (tut) { knopfZu.disabled = true; knopfZu.innerText = tut; knopfZu.onclick = null; }
+        if (tut && !bau.suchtNoch(id)) { knopfZu.disabled = true; knopfZu.innerText = tut; knopfZu.onclick = null; }
         else knopfZu.onclick = () => { window.closeAgentInfoPopup(); waehle(id); };
     }
     function schickeHelfer(id, ort) {
@@ -1010,6 +1047,7 @@
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
         starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
+        vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
         reist: () => !!reise(),
         neuZeichnenIst: f => { neuZeichnen = f; },

@@ -116,7 +116,6 @@ window.kehrseiteBau = function (K) {
         if (!robot && !wer.isStarter && raum !== 'r0' && !K.verbrauche(1)) return;
         const von = platzVon(id);
         neuerAuftrag(id, raum, art, bm);
-        sichern();
         ton(520, 0.12);
         if (art === 'truemmer') { // zum Suchen geht es durch die Räume
             K.schickeSuchen(wer);
@@ -130,6 +129,7 @@ window.kehrseiteBau = function (K) {
             K.auffrischen();
             melde(nameVon(wer) + ' ist an der Arbeit.');
         }
+        sichern(); // erst jetzt, damit auch das Stockwerk des Aufzugs mit drin ist
     }
 
     // Wo ein Helfer steht, wenn er nichts zu tun hat (ohne Eintrag: in Raum 0).
@@ -164,21 +164,24 @@ window.kehrseiteBau = function (K) {
     // In der Übersicht angetippt und einem Raum zugewiesen: hinfahren und anpacken, was dort ansteht.
     function zuweisen(id, ort) {
         const a = helfer().find(x => x.id === id), m = eintrag(id);
-        if (!a || !m || beschaeftigt(id)) return false;
+        const abbruch = suchtNoch(id);
+        if (!a || !m || (beschaeftigt(id) && !abbruch)) return false;
         if (ort === 'tor') { melde('Zurück in deine Basis schickst du Helfer in Raum 0, bei „Mannschaft“.'); return false; }
         if (ort !== 'r0' && !eingerichtet()) { melde('Erst muss Raum 0 stehen.'); return false; }
-        const von = platzVon(id);
+        K.weicheAus();
+        const von = abbruch ? K.wanderOrt(id, false) : platzVon(id);
         if (ort !== von && ort !== 'r0' && !K.verbrauche(1)) return false;
+        if (abbruch) { sucheAbbrechen(id); K.vergissOrt(id); }
         let art = wartetArbeit(ort, id);
         const bm = art === 'flick' ? flickPreis(plan(raeume().find(r => r.id === ort))) : 0;
         const zuTeuer = bm > bauStand().bm;
         if (zuTeuer) art = '';
         if (art) neuerAuftrag(id, ort, art, bm);
         else m.platz = ort;
-        sichern();
         if (ort !== von) K.helferFahren(id, von, ort); // den Ton macht schon der Tipp aufs Stockwerk
         else K.auffrischen();
-        melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.'));
+        sichern();
+        melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.') + (abbruch ? ' Die Suche ist abgebrochen.' : ''));
         return true;
     }
 
@@ -774,10 +777,16 @@ window.kehrseiteBau = function (K) {
             return j.r;
         };
         const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
-        return leute.map((a, i) => helferFigur(a.id, i)).join('');
+        return leute.map(a => helferFigur(a.id, ort)).join('');
     }
-    const helferFigur = (id, i) => '<span class="ks-helfer" data-wer="' + id + '" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>';
+    const helferFigur = (id, ort) => '<span class="ks-helfer" data-wer="' + id + '" style="left:calc(50% + ' + (K.versatz(ort, id) - 7) + 'px)"><span class="bunker-figure"></span></span>';
     const suche = id => bauStand().jobs.find(j => j.a === id && j.t === 'truemmer');
+    // Wer beim Suchen woanders hingeschickt wird, bricht ab: kein Material, kein Fundstück.
+    const suchtNoch = id => { const j = suche(id); return !!j && !reif(j); };
+    function sucheAbbrechen(id) {
+        const s = bauStand();
+        s.jobs = s.jobs.filter(j => !(j.a === id && j.t === 'truemmer'));
+    }
     function uebersichtKopf(box) {
         if (!eingerichtet()) return;
         passives();
@@ -843,7 +852,7 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-leute { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12px; color:#d5dcc4; }
         #kehrseite .ks-leute span { flex:1; min-width:0; }
         #kehrseite .ks-leute .ks-knopf { width:auto; padding:6px 10px; font-size:11px; }
-        #kehrseite .ks-helfer { position:absolute; bottom:8px; z-index:20; width:14px; height:34px; }
+        #kehrseite .ks-helfer { position:absolute; bottom:6px; z-index:20; width:14px; height:34px; }
         #kehrseite .ks-helfer .bunker-figure { position:absolute; left:0; bottom:0; filter:hue-rotate(140deg); }`;
     document.head.appendChild(stil);
 
@@ -852,7 +861,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
