@@ -136,6 +136,47 @@
     // Was als Möbelstück zählt: keine unsichtbaren Platzhalter, keine Lebewesen.
     const moebelStuecke = box => [...box.querySelectorAll(':scope > .fixed-item')].filter(d => d.classList.length > 1 && !/s-katze|i-chef/.test(d.className));
     // box muss schon im Dokument hängen und eine eigene id haben.
+    // ---------- Was der Paradoxon-Filter drüben zeigt ----------
+    // Keine fremden Welten wie in der Basis, sondern düstere: es brennt, und etwas geht um. Alles selbst gezeichnet.
+    const flamme = (x, y, g, t) => '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')"><g class="ks-flamme" style="animation-delay:-' + t + 's">'
+        + '<path d="M0 0C-16-2-18-18-9-30C-8-20-3-20-4-26C-7-40 2-46 5-58C8-44 17-40 15-26C19-28 20-33 19-37C27-24 24-3 0 0Z" fill="#ff6a12"/>'
+        + '<path d="M1-2C-9-4-10-14-4-22C-3-15 1-16 1-22C2-28 7-30 7-37C11-28 17-20 12-10C10-5 6-2 1-2Z" fill="#ffd35a"/></g></g>';
+    const geist = (x, y, g, t) => '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')"><g class="ks-geist" style="animation-delay:-' + t + 's">'
+        + '<path d="M-17 34V-2C-17-28 17-28 17-2V34L11 27L6 35L0 27L-6 35L-11 27Z" fill="#cfeee6" opacity="0.62"/>'
+        + '<ellipse cx="-6" cy="-6" rx="3.4" ry="5" fill="#04100e"/><ellipse cx="6" cy="-6" rx="3.4" ry="5" fill="#04100e"/><ellipse cx="0" cy="7" rx="3" ry="6" fill="#04100e"/></g></g>';
+    const funken = [30, 76, 118, 171, 214, 262, 305].map((x, i) => '<circle class="ks-funke" cx="' + x + '" cy="' + (232 - i % 3 * 18) + '" r="' + (1.4 + i % 2) + '" fill="#ffb347" style="animation-delay:-' + (i * 0.7) + 's"/>').join('');
+    const baum = x => '<path d="M' + x + ' 250l4-92-26-34 29 20 1-52 9 50 24-30-19 44 6 94z" fill="#070303"/>';
+    const RISSE = [
+        // Die Stadt brennt
+        ['linear-gradient(180deg, #14060a, #5a1408 62%, #c2400c)',
+            '<circle cx="80" cy="62" r="34" fill="#2a0d0d" opacity="0.8"/><circle cx="112" cy="48" r="26" fill="#1c0809" opacity="0.8"/>'
+            + flamme(62, 132, 1.1, 0.2) + flamme(166, 100, 1.5, 0.9) + flamme(268, 138, 1.2, 0.5)
+            + '<path d="M0 250V150h28v-22h40v34h30v-60h24l10-10 14 22h28v-18h34v74h24v-40h52v26h26v-20h30v114z" fill="#0b0405"/>'
+            + '<path d="M40 150h8v12h-8zM112 126h8v12h-8zM136 144h8v12h-8zM182 130h8v12h-8zM252 158h8v12h-8zM300 176h8v12h-8zM72 188h8v12h-8z" fill="#ff8a1e"/>'
+            + flamme(22, 250, 1, 1.3) + flamme(214, 250, 1.3, 0.4) + funken],
+        // Im Gang gehen Geister um
+        ['radial-gradient(circle at 50% 46%, #17403a, #04100f 70%)',
+            '<g stroke="#2c5a50" stroke-width="1.6" fill="none"><path d="M0 0L124 82H216L340 0M0 250L124 168H216L340 250M124 82V168M216 82V168M46 30V220M294 30V220"/></g>'
+            + geist(170, 132, 0.8, 1.6) + geist(92, 150, 1.5, 0) + geist(262, 120, 1.15, 2.8)],
+        // Der Wald steht in Flammen
+        ['linear-gradient(180deg, #0e0503, #3d0f05 55%, #9c3405)',
+            flamme(66, 236, 1.9, 0.3) + flamme(152, 244, 1.4, 1.1) + flamme(236, 232, 2.1, 0.7) + flamme(312, 244, 1.5, 0.1)
+            + baum(30) + baum(108) + baum(198) + baum(282) + flamme(112, 250, 1.1, 0.8) + flamme(204, 252, 0.9, 0.5) + funken],
+        // Ein Friedhof unter rotem Mond
+        ['linear-gradient(180deg, #100616, #24101c 60%, #0a0608)',
+            '<circle cx="262" cy="54" r="30" fill="#b3261c"/><circle cx="252" cy="46" r="8" fill="#8c1a14"/>'
+            + geist(190, 136, 1.3, 1) + '<path d="M0 196q90-22 170-4t170-6v64H0z" fill="#0b0709"/>'
+            + '<g fill="#3c3440"><path d="M40 206v-38q0-18 18-18t18 18v38zM128 196v-30q0-14 14-14t14 14v30zM246 204v-44q0-20 20-20t20 20v44z"/></g>'
+            + '<g stroke="#1b161e" stroke-width="3" fill="none"><path d="M58 162v22M50 170h16M266 154v24M258 163h16"/></g>' + geist(70, 184, 0.62, 2.2)],
+        // Ein Zimmer brennt aus, niemand löscht
+        ['linear-gradient(180deg, #060202, #2b0903 70%, #5e1c04)',
+            '<g stroke="#3a1208" stroke-width="2" fill="none"><path d="M0 196H340M52 0V196M288 0V196"/></g>'
+            + '<circle cx="170" cy="62" r="24" fill="#120806" stroke="#8a4a2a" stroke-width="3"/><path d="M170 62V46M170 62l13 8M158 44l9 14-6 9 8 16" stroke="#c98a5a" stroke-width="2" fill="none"/>'
+            + flamme(58, 204, 1.7, 0.6) + flamme(286, 204, 1.9, 0.2)
+            + '<g fill="#090302"><path d="M108 156h124v10H108zM116 166h8v46h-8zM216 166h8v46h-8zM146 128h44v28h-44zM70 150h12v62H70zM70 182h34v8H70zM96 190h7v22h-7z"/></g>'
+            + flamme(136, 158, 0.8, 1.2) + flamme(206, 158, 1, 0.4) + geist(312, 104, 0.7, 3.4) + funken]
+    ].map(([grund, inhalt], i) => '<div class="ks-riss" style="background:' + grund + '; animation-delay:' + (i * 6 - 30) + 's">'
+        + '<svg viewBox="0 0 340 250" preserveAspectRatio="xMidYMid slice">' + inhalt + '</svg></div>').join('');
     function moebliere(box, typ, z) {
         const alt = window._roomAreaTargetId;
         window._roomAreaTargetId = box.id;
@@ -143,6 +184,11 @@
             window.reloadFurniture(typ);
         } catch (e) { console.error('Kehrseite: Möbel für ' + typ, e); }
         window._roomAreaTargetId = alt || 'room-area';
+        if (typ === 'PARADOXON-FILTER') { // die Bilder der Basis gehören nicht hierher
+            box.querySelectorAll('#dimension-glitch-layer').forEach(n => n.remove());
+            if (window.stopParadoxAmbientEffects) window.stopParadoxAmbientEffects();
+            if (z && z.fertig) box.insertAdjacentHTML('beforeend', '<div class="ks-risse">' + RISSE + '</div>');
+        }
         // Drüben ist das Archiv leer: Die Artefakte liegen in der Basis. Ist es wieder aufgebaut, zeigt es die Fundstücke.
         box.querySelectorAll('.regal-artifact-icon, #artifact-fallback-display').forEach(n => n.remove());
         if (typ === 'ARTEFAKT-ARCHIV' && z && z.fertig) bau.stelleFundeAus(box, box.id === 'ks-gross');
@@ -354,6 +400,18 @@
             86%, 100% { background-color:rgba(0,0,0,0.78); box-shadow:none; }
         }
         @media (prefers-reduced-motion: reduce) { #kehrseite.ks-317 .ks-klein::after, #kehrseite.ks-317 .ks-szene::after { animation:none; background-color:rgba(0,0,0,0.45); } }
+        /* Paradoxon-Filter: ein Riss nach dem anderen, dazwischen kurz Ruhe */
+        #kehrseite .ks-risse { position:absolute; inset:0; z-index:10; overflow:hidden; pointer-events:none; }
+        #kehrseite .ks-riss { position:absolute; inset:0; opacity:0; animation:ks-riss 30s linear infinite; }
+        #kehrseite .ks-riss > svg { display:block; width:100%; height:100%; }
+        @keyframes ks-riss { 0% { opacity:0; } 2% { opacity:0.84; } 3% { opacity:0.35; } 4%, 13% { opacity:0.84; } 16%, 100% { opacity:0; } }
+        #kehrseite .ks-flamme { transform-box:fill-box; transform-origin:50% 100%; animation:ks-lodern 1.1s ease-in-out infinite alternate; }
+        @keyframes ks-lodern { 0% { transform:scale(1, 0.86) skewX(-4deg); } 50% { transform:scale(0.93, 1.12) skewX(3deg); } 100% { transform:scale(1.06, 0.95) skewX(-2deg); } }
+        #kehrseite .ks-geist { animation:ks-schweben 4.4s ease-in-out infinite alternate; }
+        @keyframes ks-schweben { from { transform:translate(-13px, 7px); opacity:0.35; } to { transform:translate(13px, -9px); opacity:1; } }
+        #kehrseite .ks-funke { animation:ks-funke 3.4s linear infinite; }
+        @keyframes ks-funke { from { transform:translate(0, 0); opacity:1; } to { transform:translate(14px, -150px); opacity:0; } }
+        @media (prefers-reduced-motion: reduce) { #kehrseite .ks-flamme, #kehrseite .ks-geist, #kehrseite .ks-funke { animation:none; } }
         #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
         #kehrseite .ks-antrieb .ks-schacht { border-right-color:#8a9660; }
         #kehrseite .ks-antrieb .ks-gleis { border-color:rgba(232,200,96,0.45); box-shadow:0 0 8px rgba(232,200,96,0.3); }
