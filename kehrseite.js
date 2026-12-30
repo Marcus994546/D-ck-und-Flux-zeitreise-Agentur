@@ -229,6 +229,11 @@
             if (typ === 'ARTEFAKT-ARCHIV' && typeof placeArtifactsInShelves === 'function') placeArtifactsInShelves();
         } catch (e) { console.error('Kehrseite: Möbel für ' + typ, e); }
         window._roomAreaTargetId = alt || 'room-area';
+        // Die Basis hält jeden Kasten außer 'room-area' für die Vorschau und würde den großen Impuls-Raum auf
+        // Vorschaugröße schrumpfen. Deshalb die passende Klasse selbst setzen; in der Ruine blitzt nichts.
+        const gross = !box.classList.contains('bunker-room-preview');
+        if (gross && box.classList.contains('emp-active-scaled')) box.classList.replace('emp-active-scaled', 'emp-active');
+        if (!erhellt()) box.classList.remove('emp-active', 'emp-active-scaled');
         if (erhellt()) return;
         // Alles steht ein wenig schief.
         box.querySelectorAll(':scope > .fixed-item').forEach((ding, i) => {
@@ -381,6 +386,7 @@
         #kehrseite .ks-klopf-licht { width:60px; height:60px; margin:0 auto; border-radius:50%; background:#15180f; border:1px solid #56613f; }
         #kehrseite .ks-klopf-licht.an { background:#e8c860; box-shadow:0 0 30px #e8c860; }
         #kehrseite.hell { background:#14130c; }
+        #kehrseite .ks-raum:not(.heil) .kern-ring-accel { visibility:hidden; }
         #kehrseite.hell .ks-szene .ks-raum > .fixed-item { filter:sepia(0.2) brightness(1.15) !important; }
         #kehrseite .ks-klein .fixed-item, #kehrseite .ks-klein .fixed-item *, #kehrseite .ks-klein .fixed-item::before, #kehrseite .ks-klein .fixed-item::after, #kehrseite .ks-klein .fixed-item *::before, #kehrseite .ks-klein .fixed-item *::after { animation:none !important; } /* Vorschauen stehen still, das schont das Handy */
         #kehrseite .ks-meldung { position:absolute; left:50%; top:60px; transform:translateX(-50%); width:min(90%, 420px); box-sizing:border-box; padding:12px 14px; border:1px solid #56613f; border-radius:6px; background:#10130c; text-align:center; font-size:13px; line-height:1.6; color:#ffe9a8; z-index:5; }`;
