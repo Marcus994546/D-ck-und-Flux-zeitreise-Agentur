@@ -326,7 +326,7 @@ window.kehrseiteBau = function (K) {
         heimkehr();
         const s = bauStand(), stufe = liftStufe();
         box.appendChild(absatz(['Er fährt, aber er klingt nicht gut. Nur einer passt hinein.', 'Untersucht. Der Antrieb ist getrennt.',
-            'Der Antrieb läuft wieder. Es fehlt noch die Kabine.', 'Repariert. Zwei passen gleichzeitig hinein.'][stufe]));
+            'Der Antrieb läuft wieder. Es fehlt noch die Kabine.', 'Repariert. Zwei passen gleichzeitig hinein, und er fährt 10 % schneller.'][stufe]));
         box.appendChild(lager());
         const schritt = (nr, name) => karte(nr + ' · ' + name + (stufe >= nr ? ' ✓' : ''));
         const k1 = schritt(1, 'SCHACHT UNTERSUCHEN');
@@ -469,7 +469,7 @@ window.kehrseiteBau = function (K) {
         if (neuerBericht) zeigen(wer() + ' hat einen neuen Bericht', berichte()[neuerBericht].titel, berichtText(neuerBericht));
         if (lift === 1 && schacht()) zeigen(wer() + ' war im Aufzugschacht', schacht().titel, schachtText() + '\n\nGefunden: ' + schacht().fund.titel + '\n' + beweisText(schacht().fund), fundBild(schacht().fund.id));
         if (lift === 2) zeigen('Der Aufzugantrieb läuft wieder', 'Aufzug', 'Der Antrieb läuft wieder. Es fehlt noch die Kabine.');
-        if (lift === 3) zeigen('Der Aufzug ist repariert', 'Aufzug', 'Der Aufzug ist wieder ganz. Ab jetzt passen zwei gleichzeitig hinein.');
+        if (lift === 3) zeigen('Der Aufzug ist repariert', 'Aufzug', 'Der Aufzug ist wieder ganz. Ab jetzt passen zwei gleichzeitig hinein, und er fährt 10 % schneller.');
         if (fertige.length) zeigen(fertige.map(r => anzeigeName(r.typ)).join(', ') + (fertige.length === 1 ? ' steht wieder' : ' stehen wieder'),
             'Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + spurHinweis(fertige.map(r => r.id))
             + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + beweisText(f)).join(''));

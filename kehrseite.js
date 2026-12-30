@@ -745,10 +745,13 @@
         alle.forEach(f => Object.assign(f, { los: null, ab: null, an: null, ende: null, beginn: null, platz: 0 }));
         const davor = alle.map((f, i) => alle.slice(0, i).filter(x => x.id === f.id).pop()); // wer schon fährt, muss erst ankommen
         const ab = (f, i) => !davor[i] ? f.start : davor[i].ende === null ? Infinity : Math.max(f.start, davor[i].ende);
-        const wartende = () => alle.filter((f, i) => f.los === null && ab(f, i) <= t);
+        // wen du selbst schickst, der darf vor denen einsteigen, die nur umherstreifen
+        const wartende = () => alle.filter((f, i) => f.los === null && ab(f, i) <= t).sort((a, b) => !!a.leise - !!b.leise);
         for (let runde = 0; runde < 6 * alle.length + 6; runde++) {
             const warten = wartende();
-            const ziele = plan.plaetze > 1 ? drin.map(f => f.etNach).concat(drin.length < plan.plaetze ? warten.map(f => f.etVon) : [])
+            // Zu zweit zählt zuerst, wen du selbst geschickt hast; die Stöbernden kommen danach dran.
+            const meine = plan.plaetze > 1 ? drin.filter(f => !f.leise).map(f => f.etNach).concat(drin.length < plan.plaetze ? warten.filter(f => !f.leise).map(f => f.etVon) : []) : [];
+            const ziele = meine.length ? meine : plan.plaetze > 1 ? drin.map(f => f.etNach).concat(drin.length < plan.plaetze ? warten.map(f => f.etVon) : [])
                 : drin.length ? [drin[0].etNach] : warten.slice(0, 1).map(f => f.etVon);
             if (!ziele.length) { // nichts zu tun: bis zum nächsten Wunsch stehen bleiben
                 const naechster = Math.min(...alle.map((f, i) => f.los === null ? ab(f, i) : Infinity));
@@ -762,7 +765,7 @@
             if (ziel !== etage) {
                 drin.forEach(f => { if (f.ab === null) f.ab = t; });
                 punkte.push([t, etage, true]);
-                t += 900 + 600 * Math.abs(ziel - etage); // leer so schnell wie besetzt
+                t += (900 + 600 * Math.abs(ziel - etage)) * (plan.plaetze > 1 ? 0.9 : 1); // leer so schnell wie besetzt, repariert 10 % flotter
                 etage = ziel;
                 punkte.push([t, etage, false]);
             }
@@ -1039,11 +1042,19 @@
             return fertigDamit(a) ? unterwegsHeim(a) : j.t === 'truemmer'; // suchen: umherstreifen, fertig: heimgehen
         });
         if (!leute.length) return;
-        const heim = leute.find(fertigDamit), a = heim || leute[wanderNr++ % leute.length];
-        const von = ortVon(a.id), nach = heim ? 'r0' : freierRaum(a.id, von);
-        if (nach === von) return;
-        neueFahrt(a.id, von, nach, { leise: true });
-        bunker.querySelectorAll('[data-wer="' + a.id + '"]').forEach(n => n.remove());
+        // Im reparierten Aufzug ziehen zwei gleichzeitig los. Wer fertig ist, geht zuerst.
+        const plaetze = bau.aufzugPlaetze(), dran = leute.filter(fertigDamit).slice(0, plaetze);
+        for (let i = 0; i < leute.length && dran.length < plaetze; i++) {
+            const a = leute[wanderNr++ % leute.length];
+            if (!dran.includes(a)) dran.push(a);
+        }
+        dran.forEach(a => {
+            const von = ortVon(a.id), nach = fertigDamit(a) ? 'r0' : freierRaum(a.id, von);
+            if (nach === von) return;
+            neueFahrt(a.id, von, nach, { leise: true });
+            bunker.querySelectorAll('[data-wer="' + a.id + '"]').forEach(n => n.remove());
+        });
+        if (!fahrten.length) return;
         const kabine = bunker.querySelector('.ks-aufzug');
         zeigeFahrten(bunker, kabine);
         folgeStarten(kabine);
