@@ -12,7 +12,7 @@
         { id: 'lampe', name: 'Werklampe', c: 1000, m: 5, z: 0, max: 1, zweck: 'Licht in Raum 0. Ohne sie lässt sich nichts aufstellen.' },
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
         { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Wird für den Wiederaufbau gebraucht.' },
-        { id: 'pult', name: 'Chronik-Pult', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Hier sammelt sich, was du über diesen Ort erfährst.' },
+        { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Er zeigt, was du über diesen Ort erfährst.' },
         { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
     ];
 
@@ -148,62 +148,70 @@
         box.appendChild(deko);
     }
 
-    // ---------- Raum 0 ---------- (gezeichnet auf 340 x 250, so schlicht wie die Räume der Basis:
-    // dunkle Wände, Bodenraster, einfache Formen mit weichen Verläufen und dünnen Leuchtkanten)
+    // ---------- Raum 0 ---------- (gezeichnet auf 340 x 250. Alles stammt aus der Basis, ist also Zukunft:
+    // so schlicht wie dort, mit dunklem Metall, Leuchtkanten und Holos)
     let bildNr = 0; // Verläufe brauchen je Bild eigene Namen, sonst greifen zwei Bilder ineinander
     function nullBild() {
         const p = 'ks0-' + (++bildNr) + '-';
         const f = id => 'url(#' + p + id + ')';
         const verlauf = (id, a, b) => '<linearGradient id="' + p + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>';
-        const defs = '<defs>' + verlauf('holz', '#6d4a2c', '#2e1d10') + verlauf('metall', '#2c3128', '#161912') + verlauf('tuer', '#2c2b1c', '#1a1a11')
-            + verlauf('kegel', 'rgba(255,233,168,0.20)', 'rgba(255,233,168,0)')
+        const defs = '<defs>' + verlauf('metall', '#2c3128', '#141711') + verlauf('tuer', '#272c23', '#161a13')
+            + verlauf('kegel', 'rgba(255,233,168,0.20)', 'rgba(255,233,168,0)') + verlauf('holo', 'rgba(95,208,192,0)', 'rgba(95,208,192,0.38)')
             + '<radialGradient id="' + p + 'schein"><stop offset="0" stop-color="#ffe9a8" stop-opacity="0.38"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>';
         const schatten = (x, y, r) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="4" fill="#000" opacity="0.55"/>';
         const puls = (werte, dauer) => '<animate attributeName="opacity" values="' + werte + '" dur="' + dauer + 's" repeatCount="indefinite"/>';
+        const lauf = (bis, dauer) => '<animate attributeName="stroke-dashoffset" from="0" to="' + bis + '" dur="' + dauer + 's" repeatCount="indefinite"/>';
 
-        // Raum wie in der Basis: Decke, Wände, Rückwand, Bodenraster; dazu die Tür mit der 0
+        // Raum wie in der Basis, mit Leuchtleisten; dazu die Schiebetür mit der 0
         const raster = [60, 87.5, 115, 142.5, 170, 197.5, 225, 252.5, 280].map(x => 'M' + x + ' 180L' + (170 + (x - 170) * 1.31) + ' 250').join('') + 'M31 196h278M17 221h306';
         const raum = '<path d="M0 0h340v250H0z" fill="#0b0c08"/><path d="M0 0h340l-40 30H40z" fill="#1a1c12"/><path d="M0 0l40 30v150L0 250zM340 0l-40 30v150l40 70z" fill="#12130d"/>'
             + '<path d="M40 30h260v150H40z" fill="#0e0f0a"/><path d="M0 250l40-70h260l40 70z" fill="#14160f"/><path d="' + raster + '" stroke="#8a9660" stroke-opacity="0.17" fill="none"/>'
-            + '<path d="M148 88h44v92h-44z" fill="' + f('tuer') + '" stroke="#4a4e33" stroke-width="2"/><path d="M155 98h30v30h-30zM155 137h30v34h-30z" fill="none" stroke="#3a3c28"/>'
-            + '<circle cx="185" cy="134" r="2.2" fill="#d9a441"/><text x="170" y="117" font-size="9" font-family="monospace" text-anchor="middle" fill="#9a8a50">0</text>';
+            + '<path d="M40 30v150M300 30v150M80 30v150M260 30v150" stroke="#8a9660" stroke-opacity="0.12" fill="none"/>'
+            + '<path d="M0 250l40-70h260l40 70" stroke="#5fd0c0" stroke-opacity="0.35" stroke-width="1.5" fill="none"/>'
+            + '<path d="M144 180v-88l6-6h40l6 6v88z" fill="#1d2119" stroke="#5a6048" stroke-width="1.5"/><path d="M149 93h42v87h-42z" fill="' + f('tuer') + '"/>'
+            + '<path d="M170 93v87" stroke="#070805" stroke-width="2"/><path d="M155 103v68M185 103v68" stroke="#8a9660" stroke-opacity="0.22"/>'
+            + '<path d="M159 89h22" stroke="#5fd0c0" stroke-width="2">' + puls('1;0.45;1', 3) + '</path>'
+            + '<circle cx="170" cy="121" r="9" fill="#0d100b" stroke="#5fd0c0" stroke-opacity="0.6"/><text x="170" y="124.5" font-size="10" font-family="Orbitron, sans-serif" text-anchor="middle" fill="#8fe8dc">0</text>';
         const schlitz = '<path d="M150 177h40v3h-40z" fill="#ffe9a8"/><path d="M148 181h44l14 18h-72z" fill="#ffe9a8" opacity="0.13"/>';
 
-        // Werkbank wie im Technik-Deck: Platte mit Leuchtkante, zwei Beine, darüber ein kleines Holo
+        // Werkbank wie im Technik-Deck: Platte mit Leuchtkante, darüber ein Holo, darauf ein schwebendes Bauteil
         const werkbank = schatten(92, 190, 38)
-            + '<rect x="74" y="118" width="36" height="28" fill="#5fd0c0" fill-opacity="0.08" stroke="#5fd0c0" stroke-opacity="0.6"/>'
-            + '<g stroke="#8fe0b0" stroke-width="1.2">' + puls('0.9;0.45;0.9', 2.4) + '<path d="M80 125h24M83 132h18M80 139h21"/></g>'
+            + '<rect x="74" y="112" width="36" height="28" fill="#5fd0c0" fill-opacity="0.08" stroke="#5fd0c0" stroke-opacity="0.6"/>'
+            + '<g stroke="#8fe0b0" stroke-width="1.2">' + puls('0.9;0.45;0.9', 2.4) + '<path d="M80 119h24M83 126h18M80 133h21"/></g>'
             + '<path d="M63 160h7v30h-7zM114 160h7v30h-7z" fill="' + f('metall') + '"/><path d="M70 176h44" stroke="#22261c" stroke-width="3"/>'
-            + '<rect x="58" y="153" width="68" height="8" rx="1" fill="#24281e"/><path d="M58 153h68" stroke="#d9a441" stroke-width="2"/>'
-            + '<path d="M67 146h9v6h-9z" fill="#6f7a74"/><path d="M76 148h7" stroke="#6f7a74" stroke-width="2"/>'
-            + '<rect x="100" y="143" width="17" height="9" rx="1" fill="#7a3a2c"/><path d="M105 143v-2h7v2" fill="none" stroke="#7a3a2c" stroke-width="1.5"/><path d="M107 146h3v2h-3z" fill="#d9a441"/>';
+            + '<rect x="58" y="153" width="68" height="8" rx="1" fill="#24281e"/><path d="M58 153h68" stroke="#ffb03a" stroke-width="2"/>'
+            + '<rect x="65" y="148" width="14" height="4" rx="1" fill="#3a4034"/><circle cx="68" cy="150" r="1" fill="#0f8"/>'
+            + '<path d="M100 152h20" stroke="#5fd0c0" stroke-width="2"/><path d="M110 137l7 5v6l-7 5-7-5v-6zM103 142l7 4 7-4M110 146v7" fill="#5fd0c0" fill-opacity="0.07" stroke="#5fd0c0" stroke-width="0.9">' + puls('1;0.55;1', 2) + '</path>';
 
-        // Chronik-Pult wie der Schreibtisch der Suite: Holz, Goldkante, grüne Leselampe. Antippbar.
-        const pult = '<g class="ks-pult">' + schatten(227, 191, 24)
-            + '<circle cx="227" cy="146" r="26" fill="' + f('schein') + '">' + puls('0.45;1;0.45', 3) + '</circle>'
-            + '<rect x="212" y="185" width="30" height="5" rx="1" fill="' + f('holz') + '"/><rect x="218" y="155" width="18" height="31" fill="' + f('holz') + '"/>'
-            + '<path d="M222 161h10v17h-10z" fill="none" stroke="#d9a441" stroke-opacity="0.45"/>'
-            + '<path d="M206 155l6-9h30l6 9z" fill="#4a2f1b"/><rect x="206" y="155" width="42" height="4" rx="1" fill="' + f('holz') + '"/><path d="M206 155h42" stroke="#d9a441"/>'
-            + '<path d="M213 153l3-8q6-2 11 0v8q-6-2-14 0zM227 145q5-2 11 0l3 8q-8-2-14 0z" fill="#efe6cc"/><path d="M227 145v8" stroke="#a89c78"/>'
-            + '<path d="M244 154v-13" stroke="#c9992f" stroke-width="1.5"/><path d="M237 141q0-5 7-5t7 5z" fill="#2f8a5c"/><path d="M238 141.5h12" stroke="#ffe9a8" stroke-width="1.2"/>'
-            + '<rect x="201" y="126" width="54" height="68" fill="transparent"/></g>';
+        // Holo-Projektor für die Chronik: Sockel, Lichtkegel, schwebende Seite. Antippbar.
+        const pult = '<g class="ks-pult">' + schatten(227, 191, 25)
+            + '<path d="M218 176l-14-52h46l-14 52z" fill="' + f('holo') + '">' + puls('0.7;1;0.7', 2.6) + '</path>'
+            + '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="3.2s" repeatCount="indefinite"/>'
+            + '<rect x="213" y="129" width="28" height="32" rx="2" fill="#5fd0c0" fill-opacity="0.14" stroke="#8fe8dc"/>'
+            + '<path d="M218 136h18M218 141h14M218 146h18M218 151h11" stroke="#c4fff4" stroke-width="1.1"/></g>'
+            + '<ellipse cx="227" cy="164" rx="21" ry="5" fill="none" stroke="#5fd0c0" stroke-opacity="0.8" stroke-dasharray="7 5">' + lauf(24, 1.6) + '</ellipse>'
+            + '<path d="M208 190l5-11h28l5 11z" fill="' + f('metall') + '" stroke="#444c36"/><ellipse cx="227" cy="178" rx="13" ry="3.5" fill="#8fe8dc">' + puls('0.6;1;0.6', 2.6) + '</ellipse>'
+            + '<path d="M213 186h28" stroke="#5fd0c0" stroke-opacity="0.7"/>'
+            + '<rect x="200" y="122" width="54" height="72" fill="transparent"/></g>';
 
-        // Notstromgerät wie der Teststand: dunkler Kasten, Leuchtkante, pulsierender Kern
+        // Notstromgerät wie der Teststand: Kapsel mit laufender Spule
         const notstrom = schatten(278, 191, 24)
-            + '<path d="M259 190v-44q0-10 10-10h18q10 0 10 10v44z" fill="' + f('metall') + '" stroke="#444c36" stroke-width="1.5"/>'
+            + '<path d="M259 190v-44q0-14 19-14t19 14v44z" fill="' + f('metall') + '" stroke="#444c36" stroke-width="1.5"/>'
             + '<path d="M266 137h24" stroke="#ffb03a" stroke-width="2"/>'
-            + '<rect x="268" y="144" width="20" height="24" rx="9" fill="#0d100b" stroke="#5fd0c0" stroke-opacity="0.45"/>'
-            + '<ellipse cx="278" cy="156" rx="5" ry="8" fill="#ffc85a">' + puls('0.35;0.95;0.35', 1.8) + '</ellipse>'
-            + '<path d="M266 174h24M266 178h24" stroke="#0d100b" stroke-width="2"/>'
-            + '<circle cx="270" cy="184" r="1.6" fill="#0f8"/><circle cx="278" cy="184" r="1.6" fill="#0f8">' + puls('1;0.2;1', 1) + '</circle><circle cx="286" cy="184" r="1.6" fill="#d9a441"/>';
+            + '<rect x="267" y="142" width="22" height="32" rx="11" fill="#0d100b" stroke="#5fd0c0" stroke-opacity="0.45"/>'
+            + '<ellipse cx="278" cy="158" rx="6" ry="12" fill="none" stroke="#ffc85a" stroke-width="1.6" stroke-dasharray="5 3">' + lauf(16, 0.8) + '</ellipse>'
+            + '<ellipse cx="278" cy="158" rx="2.5" ry="6" fill="#ffc85a">' + puls('0.35;0.95;0.35', 1.8) + '</ellipse>'
+            + '<circle cx="270" cy="183" r="1.6" fill="#0f8"/><circle cx="278" cy="183" r="1.6" fill="#0f8">' + puls('1;0.2;1', 1) + '</circle><circle cx="286" cy="183" r="1.6" fill="#d9a441"/>';
 
-        // Feldbetten: schlichtes Gestell, weißes Kissen, jede Decke in ihrer Farbe
-        const DECKEN = ['#335588', '#7d6428', '#6a2c34'];
-        const bett = (x, farbe) => '<g transform="translate(' + x + ' 207)">' + schatten(39, 33, 41)
-            + '<rect x="2" y="6" width="6" height="27" rx="2" fill="' + f('holz') + '"/><rect x="71" y="15" width="5" height="18" rx="2" fill="' + f('holz') + '"/>'
-            + '<rect x="7" y="23" width="65" height="6" fill="' + f('holz') + '"/><path d="M7 23h65" stroke="#d9a441" stroke-opacity="0.45"/>'
-            + '<rect x="8" y="17" width="63" height="7" rx="2" fill="#cfcabb"/><rect x="10" y="11" width="16" height="8" rx="3" fill="#f4f2ea"/>'
-            + '<path d="M29 15h42v13H31q-3-6-2-13z" fill="' + farbe + '"/><path d="M29 19h42" stroke="#fff" stroke-opacity="0.22" stroke-width="1.5"/></g>';
+        // Feldbetten wie die Kojen der Quartiere: Metallgestell mit Leuchtleiste und kleinem Holo überm Kissen
+        const KOJEN = [['#2c4a78', '#6fb0ff'], ['#24564a', '#5fd0c0'], ['#6a5424', '#ffb03a']];
+        const bett = (x, [decke, licht]) => '<g transform="translate(' + x + ' 207)">' + schatten(39, 33, 41)
+            + '<ellipse cx="39" cy="32" rx="33" ry="3" fill="' + licht + '" opacity="0.2"/>'
+            + '<rect x="2" y="2" width="7" height="29" rx="2" fill="' + f('metall') + '" stroke="#444c36"/><rect x="70" y="16" width="6" height="15" rx="2" fill="' + f('metall') + '" stroke="#444c36"/>'
+            + '<rect x="9" y="23" width="61" height="6" fill="' + f('metall') + '"/><path d="M11 28.5h57" stroke="' + licht + '" stroke-width="1.5"/>'
+            + '<rect x="9" y="17" width="61" height="6" rx="2" fill="#2f342c"/><rect x="11" y="12" width="15" height="7" rx="3" fill="#d8ddd6"/>'
+            + '<path d="M29 15h41v10H32q-4-4-3-10z" fill="' + decke + '"/><path d="M29 15.5h41" stroke="' + licht + '" stroke-opacity="0.8"/>'
+            + '<g stroke="#0f8"><rect x="12" y="-3" width="13" height="10" fill="#0f8" fill-opacity="0.1" stroke-opacity="0.6"/><path d="M14 0h9M14 3h6" stroke-width="0.8">' + puls('1;0.4;1', 2.2) + '</path></g></g>';
 
         // Deckenlicht wie in der Basis: flacher Leuchtbalken mit Lichtkegel
         const lampe = '<path d="M142 36h56l28 142H114z" fill="' + f('kegel') + '"/><ellipse cx="170" cy="35" rx="52" ry="16" fill="' + f('schein') + '"/>'
@@ -212,7 +220,7 @@
         const hat = id => anzahl(id) > 0;
         return '<svg viewBox="0 0 340 250" preserveAspectRatio="none">' + defs + raum + schlitz
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
-            + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, DECKEN[i])).join('')
+            + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, KOJEN[i])).join('')
             + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
             + '</svg>';
     }
@@ -323,6 +331,8 @@
         #kehrseite .ks-karte { border:1px solid #56613f; border-radius:6px; background:#0e100a; padding:14px; }
         #kehrseite .ks-karte h4 { margin:0 0 8px; font-family:Orbitron, monospace; font-size:12px; letter-spacing:1px; color:#e8c860; }
         #kehrseite .ks-karte p { margin:0 0 8px; font-size:13px; line-height:1.7; color:#d5dcc4; white-space:pre-line; }
+        #kehrseite .ks-karte.ks-holo { border-color:rgba(95,208,192,0.55); background:repeating-linear-gradient(0deg, rgba(95,208,192,0.06) 0 1px, transparent 1px 4px), #0a100d; box-shadow:0 0 14px rgba(95,208,192,0.18); }
+        #kehrseite .ks-karte.ks-holo h4 { color:#8fe8dc; }
         #kehrseite .ks-konto { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; font-size:11px; color:#8c9678; }
         #kehrseite .ks-konto b { color:#e8c860; }
         #kehrseite .ks-angebot p { margin:0 0 6px; font-size:12px; line-height:1.5; }
@@ -647,7 +657,7 @@
             : 'Diesen Raum hat es in deiner Basis nie gegeben. Er ist leer und dunkel. Unter der Tür schimmert Licht.')));
         const szene = el('div', 'ks-szene');
         szene.innerHTML = nullBild();
-        const pult = szene.querySelector('.ks-pult'); // das Pult selbst ist der Knopf, wie die Möbel in der Basis
+        const pult = szene.querySelector('.ks-pult'); // der Projektor selbst ist der Knopf, wie die Möbel in der Basis
         if (pult) {
             pult.setAttribute('role', 'button');
             pult.setAttribute('aria-label', 'Chronik lesen');
@@ -687,7 +697,7 @@
         neuZeichnen = () => zeige(chronik);
         const eintraege = (window.KEHRSEITE && window.KEHRSEITE.chronik) || [];
         eintraege.slice(0, 1 + (stand().aufgebaut || []).length).forEach(e => {
-            const karte = el('div', 'ks-karte');
+            const karte = el('div', 'ks-karte ks-holo');
             karte.append(el('h4', '', text(e.titel)), el('p', '', text(e.text)));
             box.appendChild(karte);
         });
