@@ -392,7 +392,7 @@
         #kehrseite .ks-angebot p.ks-preis { color:#c9bd92; font-size:11px; }
         #kehrseite .ks-angebot .ks-knopf { padding:9px; }
         #kehrseite .ks-angebot.steht { opacity:0.6; }
-        #kehrseite .ks-meldung { position:absolute; left:50%; top:60px; transform:translateX(-50%); width:min(90%, 420px); box-sizing:border-box; padding:12px 14px; border:1px solid #56613f; border-radius:6px; background:#10130c; text-align:center; font-size:13px; line-height:1.6; color:#ffe9a8; z-index:45; }`;
+        #kehrseite .ks-meldung { z-index:55; position:absolute; left:50%; top:60px; transform:translateX(-50%); width:min(90%, 420px); box-sizing:border-box; padding:12px 14px; border:1px solid #56613f; border-radius:6px; background:#10130c; text-align:center; font-size:13px; line-height:1.6; color:#ffe9a8; z-index:45; }`;
     document.head.appendChild(stil);
 
     // ---------- Fenster ----------
@@ -1034,6 +1034,26 @@
         } else if (neuZeichnen) neuZeichnen();
         else return;
         mitte.scrollTop = hoehe;
+        holoFuellen(); // ein offenes Holo-Fenster zeigt denselben Stand wie der Raum
+    }
+    // Ein Holo-Fenster wie das Terminal in der Basis: mit Knöpfen, und es zeichnet sich mit dem Raum neu.
+    let holoStand = null;
+    function holo(titel, fuellen) {
+        menueZu();
+        const hinten = el('div', 'ks-menue'), karte = el('div', 'ks-karte ks-holo');
+        hinten.appendChild(karte);
+        hinten.onclick = e => { if (e.target === hinten) menueZu(); };
+        fenster.appendChild(menue = hinten);
+        holoStand = { hinten, karte, titel, fuellen };
+        holoFuellen();
+    }
+    function holoFuellen() {
+        if (!holoStand || holoStand.hinten !== menue) return;
+        const { karte, titel, fuellen } = holoStand;
+        karte.textContent = '';
+        karte.appendChild(el('h4', '', titel));
+        fuellen(karte);
+        karte.appendChild(knopf('SCHLIESSEN', 'leise', menueZu));
     }
     // Ein Blatt über allem: Fundstücke, Nachrichten, ein fertiger Raum.
     function blatt(titel, inhalt, bild) {
@@ -1070,7 +1090,7 @@
     }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
+        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },

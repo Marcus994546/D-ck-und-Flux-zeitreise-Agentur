@@ -703,6 +703,15 @@ window.kehrseiteBau = function (K) {
         box.appendChild(szene);
         moebliere(innen, raum.typ, eingerichtet() ? zustand(raum) : null);
         box.appendChild(el('p', 'ks-satz ks-nutzen', (ganz ? 'Vorteil: ' : 'Wenn er steht: ') + NUTZEN[raum.id]));
+        const geraet = ganz && eingerichtet() && GERAETE[raum.id], ding = geraet && innen.querySelector(geraet.teil);
+        if (ding) {
+            ding.classList.add('ks-tippbar');
+            ding.setAttribute('role', 'button');
+            ding.setAttribute('aria-label', geraet.name + ' öffnen');
+            ding.setAttribute('tabindex', '0');
+            ding.onclick = () => { ton(1200, 0.05); K.holo(geraet.titel, geraet.fuellen); };
+            box.appendChild(el('p', 'ks-satz ks-nutzen', geraet.name + ' antippen: ' + geraet.hinweis()));
+        }
         if (!eingerichtet()) {
             box.appendChild(el('p', 'ks-satz', 'Hier liegt alles in Trümmern. Ohne Raum 0 lässt sich nichts aufbauen.'));
             box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
@@ -710,7 +719,7 @@ window.kehrseiteBau = function (K) {
         }
         if (!K.agentHier(raum.id)) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf(raum.id)) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
         box.appendChild(lager());
-        if (ganz) { spurKarte(box, raum); extras(box, raum); }
+        if (ganz) { spurKarte(box, raum); extras(box, raum, !!ding); }
         else {
             const n = naechster();
             if (n && n.raum === raum.id) box.appendChild(el('p', 'ks-satz', 'Nächste Spur: Sobald der Raum wieder steht, will ' + wer() + ' ihn untersuchen.'));
@@ -751,7 +760,27 @@ window.kehrseiteBau = function (K) {
             k.appendChild(zeile);
         }));
     }
-    function extras(box, raum) {
+    // Wie in der Basis: In diesen Räumen ist das Möbelstück selbst das Terminal. Fehlt es, steht alles darunter.
+    function abholKnopf(box) {
+        const bereit = reifeJobs();
+        box.appendChild(bereit.length ? knopf('ALLE FERTIGEN ABHOLEN (' + bereit.length + ')', 'warm', () => { K.holoZu(); hole(reifeJobs()); })
+            : sperrKnopf('Gerade ist nichts abzuholen'));
+    }
+    function einsatz(box) {
+        box.appendChild(absatz('Dauert lange und bringt ein bis zwei Flux-Zellen.'));
+        auftrag(box, 'forge', 'fg', 'losschicken', 0, false);
+    }
+    const GERAETE = {
+        fg: { teil: '.item-holo-projektor', name: 'Holo-Projektor', titel: 'ZEITREISE-TERMINAL', fuellen: einsatz, hinweis: () => {
+            const j = jobsIn('fg', 'forge')[0];
+            return !j ? 'Einsatz starten' : reif(j) ? 'Einsatz fertig, abholen' : 'Einsatz läuft, noch ' + restText(j.e - Date.now());
+        } },
+        z: { teil: '.item-desk', name: 'Pult', titel: 'EINSATZPULT', fuellen: abholKnopf, hinweis: () => {
+            const n = reifeJobs().length;
+            return 'Aufträge einsammeln' + (n ? ' · ' + n + ' fertig' : '');
+        } }
+    };
+    function extras(box, raum, amGeraet) {
         const s = bauStand();
         if (raum.id === 'i') box.appendChild(s.impulsTag === heute() ? sperrKnopf('Heute schon geladen') : K.agentHier('i') ? knopf('STROMBALKEN VOLL LADEN', 'warm', () => {
             s.impulsTag = heute();
@@ -787,18 +816,15 @@ window.kehrseiteBau = function (K) {
             K.auffrischen();
         }) : sperrKnopf(K.agentHier('g') ? 'Zum Tauschen fehlen ' + (TAUSCH_BM - s.bm) + ' Baumaterial' : 'Dein Starter-Agent muss hier sein'));
         if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + s.funde.length + ' / ' + fundListe().length + ')', 'warm', () => zeige(x => funde(x, raum))));
-        if (raum.id === 'z') {
-            const bereit = reifeJobs();
-            box.appendChild(bereit.length ? knopf('ALLE FERTIGEN ABHOLEN (' + bereit.length + ')', 'warm', () => hole(reifeJobs())) : sperrKnopf('Gerade ist nichts abzuholen'));
-        }
+        if (raum.id === 'z' && !amGeraet) abholKnopf(box);
         if (raum.id === 'o') {
             const k = karte('AUSRUHEN', absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
             auftrag(k, 'ruhe', 'o', 'ausruhen lassen', 0, false);
             box.appendChild(k);
         }
-        if (raum.id === 'fg') {
-            const k = karte('EINSATZ FÜR FLUX-ZELLEN', absatz('Dauert lange und bringt ein bis zwei Flux-Zellen.'));
-            auftrag(k, 'forge', 'fg', 'losschicken', 0, false);
+        if (raum.id === 'fg' && !amGeraet) {
+            const k = karte('EINSATZ FÜR FLUX-ZELLEN');
+            einsatz(k);
             box.appendChild(k);
         }
     }
@@ -952,6 +978,7 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-leute span { flex:1; min-width:0; }
         #kehrseite .ks-leute .ks-knopf { width:auto; padding:6px 10px; font-size:11px; }
         #kehrseite .ks-helfer { position:absolute; bottom:6px; z-index:20; width:14px; height:34px; }
+        #kehrseite .ks-szene .ks-raum > .fixed-item.ks-tippbar, #kehrseite .ks-szene .ks-raum > .fixed-item.ks-tippbar * { pointer-events:auto; cursor:pointer; }
         #kehrseite .ks-theorie { margin-top:10px; padding:2px 0 2px 10px; border-left:3px solid #e8c860; }
         #kehrseite .ks-theorie b { font-size:10px; letter-spacing:2px; color:#e8c860; }
         #kehrseite .ks-theorie p { margin:3px 0 0; }
