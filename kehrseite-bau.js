@@ -124,7 +124,7 @@ window.kehrseiteBau = function (K) {
         if (!robot && !wer.isStarter && raum !== 'r0' && platzVon(id) !== raum && !K.verbrauche(1)) return;
         const von = robot ? roboOrt() : platzVon(id);
         neuerAuftrag(id, raum, art, bm);
-        if (zellen) { s.ez -= zellen.ez; s.fz -= zellen.fz; }
+        if (zellen) { s.ez -= zellen.ez; s.fz -= zellen.fz; K.holoZu(); } // Aufzug-Fenster nicht offen liegen lassen
         ton(520, 0.12);
         if (robot) { // der Roboter fährt nie: er ist einfach da
             const ziel = art === 'truemmer' ? irgendEinRaum() : raum, wechsel = ziel !== von;
@@ -313,7 +313,9 @@ window.kehrseiteBau = function (K) {
         neuerAuftrag(a.id, 'r0', 'schacht', 0);
         ton(520, 0.12);
         sichern();
+        K.holoZu(); // das Fenster soll nicht offen liegen bleiben, bis er fertig ist
         K.auffrischen();
+        melde(wer() + ' ist im Schacht.');
     }
     function aufzugFuellen(box) {
         heimkehr();
