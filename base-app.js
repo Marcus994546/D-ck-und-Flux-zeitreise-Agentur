@@ -226,6 +226,26 @@
         return now - taskStartTs + bonus;
     }
     // Zeitpunkt, an dem seit "start" die Dauer samt Boosts erreicht war.
+    // --- 24-Stunden-Grenze: Nach 24 Stunden Abwesenheit arbeiten weder Agenten noch Räume ---
+    const WEG_GRENZE_MS = 24 * 3600000;
+    let unsichtbarSeit = 0; // die Seite liegt offen im Hintergrund
+    const zuLangeWeg = () => !!unsichtbarSeit && Date.now() - unsichtbarSeit > WEG_GRENZE_MS;
+    // Was vor einer Pause lief, rückt um deren Länge nach hinten, als hätte die Basis so lange stillgestanden.
+    // "pauseBis" wird mitgespeichert, damit keine Pause zweimal zählt.
+    function wendePausenAn(pausen) {
+        let angewendet = false;
+        pausen.slice().sort((a, b) => a.von - b.von).forEach(p => {
+            const von = Math.max(p.von, gameState.pauseBis || 0), bis = p.bis;
+            if (!(bis - von > 1000)) return;
+            const schiebe = t => !t || t >= bis ? t : t > von ? bis : t + (bis - von);
+            gameState.agents.forEach(a => { if (a.taskStartTs) a.taskStartTs = schiebe(a.taskStartTs); });
+            gameState.baseData.forEach(r => { if (r.lastTick) r.lastTick = schiebe(r.lastTick); });
+            (gameState.boostFenster || []).forEach(f => { f.von = schiebe(f.von); f.bis = schiebe(f.bis); });
+            gameState.pauseBis = bis;
+            angewendet = true;
+        });
+        return angewendet;
+    }
     function fertigZeitpunkt(start, dauer) {
         let unten = start, oben = start + dauer;
         while (oben - unten > 1) {
@@ -1073,6 +1093,7 @@
     // Timer im Browser) - dadurch funktioniert das System auch korrekt, wenn die Seite
     // zwischenzeitlich geschlossen war und man erst Stunden später wieder reinschaut.
     function tickAgents() {
+        if (zuLangeWeg()) return false;
         ensureAgentsInitialized();
         if (!gameState.agentSystemUnlocked) return false;
         const now = Date.now();
@@ -1288,7 +1309,7 @@
     // Analog zu tickAgents(): holt reale, seit dem letzten Tick vergangene Zeit nach (auch nach
     // längerer Abwesenheit), aktuell nur für den Thermo-Koppler (1 Credit alle 2h, passiv).
     function tickPassiveRooms() {
-        if (!Array.isArray(gameState.baseData)) return false;
+        if (!Array.isArray(gameState.baseData) || zuLangeWeg()) return false;
         let changed = false;
         const now = Date.now();
         gameState.baseData.forEach(room => {
@@ -1582,6 +1603,7 @@
                     if (data.suite) gameState.suite = data.suite;
                     if (data.kehrseite) gameState.kehrseite = data.kehrseite;
                     if (data.impuls) gameState.impuls = data.impuls;
+                    if (data.pauseBis) gameState.pauseBis = data.pauseBis;
                 }
                 gameState.credits = fusedCredits;
                 gameState.materieZellen = fusedMz;
@@ -1601,6 +1623,10 @@
                 // folgeAufzugScroll) - die startet bei jedem Laden aus, ganz unabhängig davon, wie
                 // viele nachgeholte Aufzugfahrten hier gerade automatisch ablaufen.
                 try {
+                    // Länger als 24 Stunden weg: erst die überzählige Zeit herausrechnen (auch für Pausen,
+                    // die das Terminal schon festgehalten hat), dann nachholen.
+                    const profil = snap1 && snap1.exists() ? snap1.data() : null;
+                    if (window.pausenAus && wendePausenAn(window.pausenAus(profil, Date.now()))) saveGameState();
                     tickAgents();
                     tickPassiveRooms();
                 } catch (e) {
@@ -1666,6 +1692,7 @@
                     ...(gameState.impuls ? { impuls: gameState.impuls } : {}),
                     ...(gameState.kehrseite ? { kehrseite: gameState.kehrseite } : {}),
                     archivMeilensteineGezeigt: gameState.archivMeilensteineGezeigt || [],
+                    ...(gameState.pauseBis ? { pauseBis: gameState.pauseBis } : {}),
                     letztesUpdate: new Date().toISOString()
                 });
                 basisGespeichert = true;
@@ -3163,8 +3190,13 @@
         // (der Browser kann eine bereits geschlossene Seite nicht mehr "warten lassen").
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') {
+                unsichtbarSeit = Date.now();
                 try { saveGameState(); } catch (e) {}
-            }
+            } else if (zuLangeWeg()) {
+                // Über einen Tag im Hintergrund: frisch laden, dabei wird die Pause herausgerechnet.
+                basisGeladen = false;
+                window.location.reload();
+            } else unsichtbarSeit = 0;
         });
 
         if (typeof renderAgentPanel === 'function') renderAgentPanel();
