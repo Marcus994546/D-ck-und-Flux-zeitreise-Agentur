@@ -112,10 +112,12 @@ window.kehrseiteBau = function (K) {
     }
     // Helfer oder Roboter, der schon in diesem Raum ist: Er lässt sich auch ohne den Starter-Agent anweisen.
     const schonDa = (a, raum) => a === 'robot' ? roboOrt() === raum : !a.isStarter && platzVon(a.id) === raum;
+    const inRaum0 = a => !K.helferFahrt(a.id) && (a.isStarter ? bauStand().platz : platzVon(a.id)) === 'r0';
     function starte(art, raum, wer, bm) {
         const s = bauStand(), robot = wer === 'robot', id = robot ? 'robot' : wer.id;
         if ((art !== 'truemmer' && !K.agentHier(raum) && !schonDa(wer, raum)) || beschaeftigt(id) || (art !== 'truemmer' && !robot && K.helferFahrt(id))) return;
         if (art === 'truemmer' && wer.isStarter && K.reist()) return melde(nameVon(wer) + ' ist noch unterwegs.');
+        if (art === 'truemmer' && !robot && !inRaum0(wer)) return melde(nameVon(wer) + ' ist nicht in Raum 0.');
         if (art !== 'truemmer' && jobsIn(raum, art).length) return;
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
         const zellen = LIFT[art];
@@ -225,7 +227,10 @@ window.kehrseiteBau = function (K) {
     // ---------- Der Reparaturroboter aus der Kybernetik-Station ----------
     // Er zählt nicht zur Mannschaft, braucht kein Bett, keinen Aufzug und keinen Strom: Er teleportiert sich.
     const roboOrt = () => { const s = bauStand(), j = s.jobs.find(x => x.a === 'robot'); return (s.roboter && s.roboter.ort) || (j && j.r) || 'ky'; };
-    const irgendEinRaum = () => { const r = raeume().filter(x => x.id !== roboOrt()); return r[Math.floor(Math.random() * r.length)].id; };
+    const irgendEinRaum = () => { // wie die Agenten: nur dort, wo gerade keiner ist
+        const belegt = K.belegt('robot'), r = raeume().filter(x => x.id !== roboOrt() && !belegt.has(x.id));
+        return r.length ? r[Math.floor(Math.random() * r.length)].id : roboOrt();
+    };
     let gebeamt = 0;
     const roboBild = () => '<span class="ks-robo' + (Date.now() - gebeamt < 700 ? ' ks-an' : '') + '" role="button" aria-label="Reparaturroboter">'
         + '<svg viewBox="0 0 18 24"><path d="M9 5V1.5" stroke="#8a9a92" stroke-width="1"/><circle class="ks-blink" cx="9" cy="1.5" r="1.3" fill="#ffb03a"/>'
@@ -816,6 +821,7 @@ window.kehrseiteBau = function (K) {
         if (art !== 'truemmer') leute.sort((a, b) => schonDa(b, raum) - schonDa(a, raum));
         leute.forEach(a => {
             if (art !== 'truemmer' && a !== 'robot' && K.helferFahrt(a.id)) return k.appendChild(sperrKnopf(nameVon(a) + ' ist noch unterwegs'));
+            if (art === 'truemmer' && a !== 'robot' && !inRaum0(a)) return k.appendChild(sperrKnopf(nameVon(a) + (K.helferFahrt(a.id) ? ' ist noch unterwegs' : ' ist nicht in Raum 0')));
             const fahrt = a !== 'robot' && !a.isStarter && raum !== 'r0' && !schonDa(a, raum);
             k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (fahrt ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
         });
@@ -987,7 +993,7 @@ window.kehrseiteBau = function (K) {
         passives();
         box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus dem, was in den kaputten Räumen herumliegt, macht sie Baumaterial.'));
         box.appendChild(lager());
-        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach ist der Agent wieder in Raum 0 und du holst das Gefundene hier ab. Geht so oft du willst, auch mit mehreren zugleich.'));
+        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach ist der Agent wieder in Raum 0 und du holst das Gefundene hier ab. Losschicken kannst du nur, wer gerade in Raum 0 ist. Geht so oft du willst, auch mit mehreren zugleich.'));
         auftrag(k, 'truemmer', 'r0', 'losschicken', 0);
         box.appendChild(k);
         naechstesAuffrischen();

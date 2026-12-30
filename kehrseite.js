@@ -762,7 +762,7 @@
             if (ziel !== etage) {
                 drin.forEach(f => { if (f.ab === null) f.ab = t; });
                 punkte.push([t, etage, true]);
-                t += (drin.length ? 900 + 600 * Math.abs(ziel - etage) : 600 + 200 * Math.abs(ziel - etage)); // leer fährt er flotter
+                t += 900 + 600 * Math.abs(ziel - etage); // leer so schnell wie besetzt
                 etage = ziel;
                 punkte.push([t, etage, false]);
             }
@@ -968,12 +968,24 @@
     // Wo jemand gerade stöbert, ist nur Anzeige und wird nicht gespeichert.
     const wanderOrt = {};
     let wanderNr = 0, ruesteFigur = () => {};
-    const irgendwo = () => { const r = raeume(); return r[Math.floor(Math.random() * r.length)].id; };
-    const ortVon = id => wanderOrt[id] || (wanderOrt[id] = irgendwo());
-    function nachbar(von) { // ein Raum in der Nähe, damit die Fahrten kurz bleiben
-        const r = raeume(), i = stockwerk(von), nah = r.map((x, j) => j).filter(j => j !== i && Math.abs(j - i) <= 3);
-        return r[nah.length ? nah[Math.floor(Math.random() * nah.length)] : r.length - 1].id;
+    // Räume, in denen gerade ein Agent ist oder zu denen einer unterwegs ist. Dort wird nicht gestöbert.
+    function belegteRaeume(ohne) {
+        const s = stand();
+        return new Set(bau.mannschaft().filter(a => a.id !== ohne).map(a => {
+            const f = fahrten.filter(x => x.id === a.id).pop();
+            if (f) return f.nach;
+            const j = bau.auftragVon(a.id);
+            if (j && j.t === 'truemmer' && !(a.isStarter && s.gerufen)) return wanderOrt[a.id];
+            if (a.isStarter) return s.platz;
+            return j ? j.r : bau.platzVon(a.id);
+        }));
     }
+    // Irgendein Raum aus der ganzen Station, in dem sonst niemand ist, und nicht der, in dem er schon steht.
+    function freierRaum(id, jetzt) {
+        const belegt = belegteRaeume(id), r = raeume().filter(x => x.id !== jetzt && !belegt.has(x.id));
+        return r.length ? r[Math.floor(Math.random() * r.length)].id : jetzt || 'r0';
+    }
+    const ortVon = id => wanderOrt[id] || (wanderOrt[id] = freierRaum(id));
     // Sucht der Starter-Agent gerade (oder ist er noch auf dem Heimweg)? Wer ihn ruft, beendet das Herumlaufen.
     function wandert() {
         const a = starter();
@@ -987,7 +999,7 @@
         return !reise() && !f && ortVon(id) === ort;
     }
     function schickeSuchen(a) {
-        const s = stand(), liste = raeume(), erstes = liste[liste.length - 1 - Math.floor(Math.random() * 3)].id;
+        const s = stand();
         let von = bau.platzVon(a.id);
         if (a.isStarter) {
             von = s.platz === 'tor' ? 'r0' : s.platz;
@@ -995,7 +1007,7 @@
             sichern();
         }
         wanderOrt[a.id] = von;
-        helferFahren(a.id, von, erstes);
+        helferFahren(a.id, von, freierRaum(a.id, von));
     }
     // Abgeholt: Wer noch oben ist, kommt herunter.
     function sucheVorbei(a) {
@@ -1028,8 +1040,9 @@
         });
         if (!leute.length) return;
         const heim = leute.find(fertigDamit), a = heim || leute[wanderNr++ % leute.length];
-        const von = ortVon(a.id);
-        neueFahrt(a.id, von, heim ? 'r0' : nachbar(von), { leise: true });
+        const von = ortVon(a.id), nach = heim ? 'r0' : freierRaum(a.id, von);
+        if (nach === von) return;
+        neueFahrt(a.id, von, nach, { leise: true });
         bunker.querySelectorAll('[data-wer="' + a.id + '"]').forEach(n => n.remove());
         const kabine = bunker.querySelector('.ks-aufzug');
         zeigeFahrten(bunker, kabine);
@@ -1284,6 +1297,7 @@
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
+        belegt: belegteRaeume,
         reist: () => !!reise(),
         neuZeichnenIst: f => { neuZeichnen = f; },
         roboterVormerken: () => { roboVorgemerkt = true; },
