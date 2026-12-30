@@ -1305,7 +1305,7 @@
             'Die Tür in Raum 0 führt zum Aufzug. Auch er lässt sich reparieren.'],
         ['EINEN RAUM AUFBAUEN', '1. Schutt räumen: Agent hinschicken und im Raum den Auftrag starten.',
             '2. Strom legen: Am Sicherungskasten die Leitungen drehen. Das macht nur dein Starter-Agent.',
-            '3. Reparieren: Kaputtes flicken oder neu kaufen.',
+            '3. Reparieren: Kaputtes flicken oder neu aufbauen.',
             'Jeder fertige Raum bringt dir einen Vorteil.'],
         ['VORRÄTE', 'Baumaterial: Werkbank und Schutt.', 'Energiezellen: Schutt und Flux-Reaktor.',
             'Flux-Zellen: selten im Schutt, sicher aus der Temporal Time Forge und dem Renaissance-Generator.'],

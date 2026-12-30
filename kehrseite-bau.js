@@ -1,5 +1,5 @@
 // DIE KEHRSEITE, WIEDERAUFBAU: Jeder Raum wird in drei Schritten wieder heil: Schutt räumen (ein Agent arbeitet),
-// Strom legen (Leitungen drehen), reparieren (flicken oder neu kaufen). Fertige Räume bringen drüben einen Vorteil und
+// Strom legen (Leitungen drehen), reparieren (flicken oder neu aufbauen). Fertige Räume bringen drüben einen Vorteil und
 // sind die Voraussetzung dafür, dass der Starter-Agent sie erforschen und die Akte weiterschreiben kann. Wird von kehrseite.js eingebunden (window.kehrseiteBau).
 window.kehrseiteBau = function (K) {
     const { el, knopf, stand, sichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
@@ -925,10 +925,10 @@ window.kehrseiteBau = function (K) {
         if (!offen.length) return;
         if (offen.some(i => neuPreis(raum, p, i).fz > s.fz)) k.appendChild(absatz('Flux-Zellen sind selten im Schutt. Sicher gibt es sie aus der Temporal Time Forge und dem Renaissance-Generator.'));
         if (offen.some(i => neuPreis(raum, p, i).ez > s.ez)) k.appendChild(absatz('Energiezellen findet man im Schutt, regelmäßig liefert sie der Flux-Reaktor.'));
-        k.appendChild(absatz('Zerstört, muss neu gekauft werden:'));
+        k.appendChild(absatz('Zerstört, muss neu aufgebaut werden:'));
         inventur(raum.typ, dinge => offen.forEach(i => {
             const preis = neuPreis(raum, p, i), zeile = el('div', 'ks-neuzeile'), reicht = s.bm >= preis.bm && s.ez >= preis.ez && s.fz >= preis.fz;
-            const kauf = K.agentHier(raum.id) && reicht ? knopf('NEU KAUFEN', 'warm', () => kaufeNeu(raum, i))
+            const kauf = K.agentHier(raum.id) && reicht ? knopf('NEU AUFBAUEN', 'warm', () => kaufeNeu(raum, i))
                 : sperrKnopf(reicht ? 'Agent muss hier sein' : 'Reicht noch nicht');
             const rechts = el('span', 'ks-neutext');
             rechts.append(el('span', '', preisText(preis)), kauf);
