@@ -574,7 +574,7 @@
         };
         liste.forEach(raum => {
             const k = bau.kachel(raum), z = fertig ? bau.zustand(raum) : null;
-            const bild = el('div', 'ks-klein bunker-room-preview-wrap'), vor = el('div', 'bunker-room-preview ks-raum' + (z && z.strom ? ' ks-hell' : ''));
+            const bild = el('div', 'ks-klein bunker-room-preview-wrap'), vor = el('div', 'bunker-room-preview ks-raum' + (z && z.strom ? ' ks-hell' : '') + (z && z.fertig ? ' ks-ganz' : '')); // heile Räume bewegen sich auch hier
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
