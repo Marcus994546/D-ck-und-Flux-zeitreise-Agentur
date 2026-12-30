@@ -1,10 +1,11 @@
 // DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor (tor.js); ganz unten führt es zurück. Alle Räume sind da, mit den
-// eigenen Möbeln, nur vermodert. Sie öffnen sich strikt von oben nach unten, in der Reihenfolge der Geschichte. Handeln
+// eigenen Möbeln, nur vermodert, in derselben Anordnung wie dort. Sie öffnen sich strikt von oben nach unten. Handeln
 // kann nur der Starter-Agent: Er fährt mit dem Aufzug von Raum zu Raum, ohne ihn kann man sich nur umsehen.
 // Texte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
     const STROM_MAX = 20, TAKT_TAG = 4 * 60000, TAKT_NACHT = 8 * 60000, ENDE_STROM = 10;
     const HOCH = 128; // Höhe eines Stockwerks
+    const MS_PRO_PIXEL = 35; // Gehtempo wie in der Basis (base-app.js)
     const istNacht = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
     const daten = () => window.KEHRSEITE;
 
@@ -71,14 +72,25 @@
         const liste = raeume(), i = stand().ende ? -1 : liste.findIndex(r => !fertig(r));
         return i < 0 ? liste.length - 1 : i;
     };
-    const raumOffen = raum => raeume().indexOf(raum) <= grenze();
-    const agentHier = ort => mitBegleiter() && stand().platz === ort;
+    const raumOffen = raum => raeume().indexOf(raum) <= grenze() || fertig(raum);
+    let reise = null; // die laufende Aufzugfahrt; bis zur Ankunft ist der Agent in keinem Raum
+    const agentHier = ort => !reise && mitBegleiter() && stand().platz === ort;
     // Die Aufgabe wartet, bis alles gefunden ist, was nicht an die Nacht gebunden ist.
     const aufgabeBereit = raum => raum.aufgabe && !offeneFunde(raum).some(f => f.art !== 'nacht');
     const erhellt = () => !!stand().ende;
 
-    // Die Stockwerke von oben nach unten.
-    const raeume = () => daten().raeume;
+    // Die Stockwerke wie in der eigenen Basis: Zentrale oben, darunter in der Reihenfolge, in der gebaut wurde.
+    function raeume() {
+        const gebaut = (gameState.baseData || []).map(r => r.type === 'VAKUUM-SCHMIEDE' ? 'TEMPORAL TIME FORGE' : r.type);
+        const platz = r => { const i = gebaut.indexOf(r.typ); return r.typ === 'ZENTRALE' ? -1 : i < 0 ? 999 : i; };
+        return daten().raeume.slice().sort((a, b) => platz(a) - platz(b));
+    }
+    // Verbindungen verlangt ein Rätsel nur so viele, wie bis zu seinem Stockwerk überhaupt möglich sind.
+    function noetigeVerbindungen(raum) {
+        const liste = raeume();
+        const erreichbar = new Set(liste.slice(0, liste.indexOf(raum) + 1).flatMap(r => r.funde.filter(f => f.art !== 'nacht').map(f => f.id)));
+        return Math.min(raum.aufgabe.ziel, daten().erkenntnisse.filter(e => e.paar.every(p => erreichbar.has(p))).length);
+    }
 
     // ---------- Gegenstände ---------- (gezeichnet auf 40 x 40)
     const papier = (strich) => '<path d="M9 6l20-2 4 27-21 4z" fill="#cbbd92" stroke="#6b5c38"/><path d="' + strich + '" stroke="#5a4a2a" stroke-width="1.4" fill="none"/>';
@@ -303,7 +315,7 @@
     document.head.appendChild(stil);
 
     // ---------- Fenster ----------
-    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0, inUebersicht = true;
+    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0, inUebersicht = true, neuZeichnen = null, reiseUhr = 0;
     let uhren = [];
     const stoppeUhren = () => { uhren.forEach(u => { clearInterval(u); clearTimeout(u); }); uhren = []; };
 
@@ -328,6 +340,8 @@
         mitte.appendChild(spalte);
         fenster.classList.toggle('hell', erhellt());
         inUebersicht = false;
+        neuZeichnen = null;
+        if (reise) reise.unberuehrt = false;
         neu(spalte);
         kopfStrom();
         mitte.scrollTop = 0;
@@ -353,8 +367,7 @@
     // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------
     const stockwerk = ort => ort === 'tor' ? raeume().length : Math.max(0, raeume().findIndex(r => r.id === ort));
     let vorgewaehlt = false; // in einem Raum angetippt: in der Übersicht gleich ausgewählt
-    // fahrt: { von, nach, bleiben } - dann steigt der Agent ein, fährt und geht am Ziel in den Raum.
-    function uebersicht(box, fahrt) {
+    function uebersicht(box) {
         inUebersicht = true;
         let gewaehlt = false;
         const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen · 1 Strom');
@@ -362,6 +375,8 @@
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
             : !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
             : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Der Aufzug läuft wieder. Hier war sehr lange niemand.'));
+        if (!erhellt() && alle.every(gefunden) && s.erkenntnisse.length === daten().erkenntnisse.length)
+            box.appendChild(el('p', 'ks-satz', 'Alles ist gefunden. Der Schluss wartet in der Offiziers-Suite.'));
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
 
@@ -377,13 +392,12 @@
             kabine.classList.toggle('an', !s.lampeAus);
             ton(s.lampeAus ? 300 : 800, 0.05);
         };
-        kabine.style.top = (stockwerk(fahrt ? fahrt.von : s.platz) * HOCH + 8) + 'px';
+        kabine.style.top = (stockwerk(reise ? reise.von : s.platz) * HOCH + 8) + 'px';
         schacht.append(el('div', 'ks-gleis'), kabine);
         bunker.append(schacht, stockwerke);
 
         const vorschauen = [];
         let ziel = null;
-        const figurHier = ort => !fahrt && agentHier(ort);
         liste.forEach((raum, i) => {
             const offen = i <= bis, weiter = offen && !erhellt() && i === bis, neu = weiter && i > 0 && !s.besucht.includes(raum.id);
             const raetsel = weiter && raum.aufgabe && !s.aufgaben.includes(raum.id);
@@ -394,7 +408,7 @@
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
-            if (figurHier(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
+            if (agentHier(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
             const info = el('div', 'ks-info'), rest = offeneFunde(raum).length;
             info.append(el('b', '', offen ? anzeigeName(raum.typ) : '▒▒▒▒▒▒'), el('span', '', !offen ? 'Verschüttet' : erhellt() ? 'Erhellt'
                 : rest ? (raum.funde.length - rest) + ' / ' + raum.funde.length + ' Funde' : 'Durchsucht'));
@@ -413,7 +427,7 @@
             if ((dabei ? s.platz : s.ort) === raum.id) ziel = etage;
         });
         const tor = el('div', 'ks-etage ks-tor'), bild = el('div', 'ks-klein'), info = el('div', 'ks-info');
-        bild.innerHTML = torBild(erhellt()) + (figurHier('tor') ? vorschauFigur() : '');
+        bild.innerHTML = torBild(erhellt()) + (agentHier('tor') ? vorschauFigur() : '');
         info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
         tor.append(bild, info);
         tor.onclick = () => {
@@ -438,7 +452,7 @@
         const gleichWaehlen = vorgewaehlt && !!figur;
         vorgewaehlt = false;
         if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
-        if (fahrt) spieleFahrt(bunker, kabine, fahrt);
+        if (reise) spieleFahrt(bunker, kabine, zurueckZurEtage || !reise.bleiben);
         else if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         zurueckZurEtage = false;
     }
@@ -451,43 +465,48 @@
         const k = kabine.getBoundingClientRect(), m = mitte.getBoundingClientRect();
         mitte.scrollTop += (k.top + k.height / 2) - (m.top + m.height / 2);
     }
-    function spieleFahrt(bunker, kabine, fahrt) {
-        const von = stockwerk(fahrt.von), nach = stockwerk(fahrt.nach);
-        const imRaum = i => ({ left: '138px', top: (i * HOCH + 116) + 'px' });
-        const imKorb = i => ({ left: '27px', top: (i * HOCH + 104) + 'px' });
+    // Wegstrecken in Pixeln: Raummitte - Tür - Aufzug.
+    const RAUM_X = 138, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
+    const GANG_MS = Math.round((RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y)) * MS_PRO_PIXEL);
+    function spieleFahrt(bunker, kabine, mittig) {
+        const r = reise, lief = Date.now() - r.start, von = stockwerk(r.von), nach = stockwerk(r.nach);
         const figur = el('div', 'bunker-laeufer');
         figur.innerHTML = '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>';
-        const gehe = (a, b) => { Object.assign(figur.style, b); figur.animate([a, b], { duration: 550, easing: 'linear' }); };
-        const dauer = Math.min(4500, 900 + 300 * Math.abs(nach - von));
         bunker.appendChild(figur);
-        Object.assign(figur.style, imRaum(von));
-        spaeter(0, () => mitteAuf(kabine));
-        spaeter(250, () => gehe(imRaum(von), imKorb(von)));
-        spaeter(850, () => { // losfahren, die Figur fährt im Korb mit
-            kabine.appendChild(figur);
-            Object.assign(figur.style, { left: '23px', top: '96px' });
-            kabine.style.transition = 'top ' + dauer + 'ms ease-in-out';
-            kabine.style.top = (nach * HOCH + 8) + 'px';
-            ton(90, 0.35);
-            surren(60);
-            const folge = () => {
-                if (!kabine.isConnected) return;
-                if (!stand().lampeAus) mitteAuf(kabine);
-                if (kabine.contains(figur)) requestAnimationFrame(folge);
-            };
+        const punkt = (x, i, y, ms, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, ms / r.ende), easing: easing || 'linear' });
+        const anteil = (RAUM_X - TUER_X) / (RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y));
+        const sanft = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
+        const lauf = figur.animate([
+            punkt(RAUM_X, von, FUSS_Y, 0), punkt(TUER_X, von, FUSS_Y, GANG_MS * anteil), punkt(KORB_X, von, KORB_Y, GANG_MS),
+            punkt(KORB_X, von, KORB_Y, r.ab, sanft), punkt(KORB_X, nach, KORB_Y, r.an), punkt(KORB_X, nach, KORB_Y, r.an + 200),
+            punkt(TUER_X, nach, FUSS_Y, r.an + 200 + GANG_MS * (1 - anteil)), punkt(RAUM_X, nach, FUSS_Y, r.ende)
+        ], { duration: r.ende, fill: 'both' });
+        const oben = i => (i * HOCH + 8) + 'px';
+        const korb = kabine.animate([
+            { top: oben(von), offset: 0 }, { top: oben(von), offset: r.ab / r.ende, easing: sanft },
+            { top: oben(nach), offset: r.an / r.ende }, { top: oben(nach), offset: 1 }
+        ], { duration: r.ende, fill: 'both' });
+        lauf.currentTime = korb.currentTime = lief;
+        if (mittig) spaeter(0, () => mitteAuf(kabine));
+        if (lief < r.ab) spaeter(r.ab - lief, () => { ton(90, 0.35); surren(60); });
+        if (lief < r.an) spaeter(r.an - lief, () => ton(880, 0.12));
+        const folge = () => { // wie in der Basis: bei brennender Lampe wandert die Ansicht mit
+            const t = Date.now() - r.start;
+            if (!kabine.isConnected || reise !== r || t > r.an + 200) return;
+            if (t >= r.ab && !stand().lampeAus) mitteAuf(kabine);
             requestAnimationFrame(folge);
-        });
-        spaeter(1000 + dauer, () => {
-            bunker.appendChild(figur);
-            gehe(imKorb(nach), imRaum(nach));
-            ton(880, 0.12);
-        });
-        spaeter(1700 + dauer, () => {
-            if (!fahrt.bleiben) return ankunft(fahrt.nach);
-            const hoehe = mitte.scrollTop;
-            zeige(uebersicht);
-            mitte.scrollTop = hoehe;
-        });
+        };
+        requestAnimationFrame(folge);
+    }
+    function ankommen() {
+        const r = reise;
+        reise = null;
+        if (!r || !fenster || fenster.style.display === 'none') return;
+        if (!inUebersicht) { if (neuZeichnen) neuZeichnen(); return; }
+        if (!r.bleiben && r.unberuehrt) return ankunft(r.nach);
+        const hoehe = mitte.scrollTop;
+        zeige(uebersicht);
+        mitte.scrollTop = hoehe;
     }
     function ankunft(ort) {
         const raum = raeume().find(r => r.id === ort);
@@ -497,14 +516,23 @@
     function fahre(ziel, bleiben) {
         const s = stand(), von = s.platz;
         if (!mitBegleiter()) return;
+        if (reise) return melde(agentName() + ' ist noch unterwegs.');
         if (von === ziel) return ankunft(ziel);
         if (!verbrauche(1)) return;
-        s.platz = ziel; // gilt sofort, auch wenn man die Fahrt nicht zu Ende ansieht
+        s.platz = ziel; // gespeichert wird gleich das Ziel, da ist er aber erst nach der Fahrt
         if (ziel !== 'tor') s.ort = ziel;
         sichern();
+        const ab = GANG_MS + 330, an = ab + 900 + 600 * Math.abs(stockwerk(ziel) - stockwerk(von));
+        reise = { von, nach: ziel, bleiben, start: Date.now(), ab, an, ende: an + 200 + GANG_MS };
+        clearTimeout(reiseUhr);
+        reiseUhr = setTimeout(ankommen, reise.ende);
         zurueckZurEtage = false;
-        zeige(b => uebersicht(b, { von, nach: ziel, bleiben }));
+        const hoehe = mitte.scrollTop;
+        zeige(uebersicht);
+        if (bleiben) mitte.scrollTop = hoehe;
+        reise.unberuehrt = true;
     }
+    const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
     const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + ' (1 Strom)', 'warm', () => fahre(ziel));
     // Auch in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
     const antippbar = szene => {
@@ -535,6 +563,7 @@
 
     // Die große Ansicht des Tores: ein Antippen führt zurück in die eigene Basis.
     function torAnsicht(box) {
+        neuZeichnen = () => zeige(torAnsicht);
         box.appendChild(el('p', 'ks-satz', 'Dasselbe Tor, von der anderen Seite. Dahinter brennt deine Basis.'));
         const szene = el('div', 'ks-szene ks-torszene');
         szene.innerHTML = torBild(erhellt()) + (agentHier('tor') ? begleiterFigur() : '') + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
@@ -543,13 +572,14 @@
         box.appendChild(szene);
         antippbar(szene);
         if (agentHier('tor')) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
-        else if (mitBegleiter()) box.appendChild(fahrKnopf('tor'));
+        else if (mitBegleiter()) box.appendChild(reise ? unterwegs() : fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
 
     // ---------- Raum ----------
     function raumAnsicht(box, raum) {
+        neuZeichnen = () => zeige(b => raumAnsicht(b, raum));
         const s = stand(), hell = erhellt() || s.licht.includes(raum.id), nacht = istNacht(), da = agentHier(raum.id);
         box.appendChild(el('p', 'ks-satz', anzeigeName(raum.typ) + ' — ' + raum.satz));
         const szene = el('div', 'ks-szene' + (hell ? ' hell' : '') + (nacht && !erhellt() ? ' nacht' : ''));
@@ -576,7 +606,7 @@
         moebliere(innen, raum.typ);
 
         if (!da) {
-            box.appendChild(mitBegleiter() ? fahrKnopf(raum.id)
+            box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf(raum.id))
                 : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
         }
         if (!erhellt()) {
@@ -698,7 +728,7 @@
             surren([60, 80, 160]);
             wegFrei(raum);
         };
-        AUFGABEN[a.art](box, a, geschafft);
+        AUFGABEN[a.art](box, a.art === 'erkenntnisse' ? Object.assign({}, a, { ziel: noetigeVerbindungen(raum) }) : a, geschafft);
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(b => raumAnsicht(b, raum))));
     }
 
