@@ -6,6 +6,7 @@ window.kehrseiteBau = function (K) {
     const STD = 3600000;
     const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD };
     const TAUSCH_BM = 60;
+    const NACHSCHUB_BM = 100, NACHSCHUB_CREDITS = 2000; // Funk-Relais: eine Kiste am Tag aus der Basis
     const tempo = () => window.zeitFaktor ? window.zeitFaktor() : 1; // Admin-Testzeiten
     const zufall = n => Math.floor(Math.random() * n);
     const heute = () => new Date().toLocaleDateString('sv-SE');
@@ -14,7 +15,7 @@ window.kehrseiteBau = function (K) {
         z: 'Alle fertigen Aufträge auf einmal abholen.', f: 'Erzeugt alle zwei Stunden eine Energiezelle.', tr: 'Der Strombalken fasst 30 statt 20.',
         h: 'Alle 20 Minuten ein Strom statt alle 30.', a: 'Stellt alle Fundstücke in den Regalen aus.', p: 'Macht geschwärzte Stellen in der Chronik lesbar.',
         u: 'Mehr XP für die Arbeit hier drüben.', q: 'Ein Agent mehr darf herüber.', d: 'Schutt räumen geht 25 % schneller.', k: 'Zwei Agenten mehr dürfen herüber.',
-        r: 'Manchmal doppelte Ausbeute.', s: 'Jeden Tag eine Nachricht.', w: 'Abholen, auch wenn dein Starter-Agent woanders steht.',
+        r: 'Manchmal doppelte Ausbeute.', s: 'Jeden Tag eine Nachricht.', w: 'Funkt einmal am Tag Nachschub aus deiner Basis herüber.',
         sc: 'Deine Agenten finden öfter etwas.', an: 'Die Funde sind größer.', t: 'Reparaturen sind 20 % billiger.', ki: 'Flicken geht 25 % schneller.',
         m: 'Aus Schutt wird die Hälfte mehr Baumaterial.', g: 'Tauscht Baumaterial gegen Flux-Zellen.', th: 'Liefert alle zwei Stunden etwas Baumaterial.',
         i: 'Einmal am Tag den Strombalken voll laden.', fg: 'Lange Einsätze, die Flux-Zellen bringen.', ky: 'Ein Reparaturroboter arbeitet ohne Agent.',
@@ -215,7 +216,7 @@ window.kehrseiteBau = function (K) {
     const kapitelHinweis = neue => bauStand().aufgebaut.length - neue < (((window.KEHRSEITE && window.KEHRSEITE.chronik) || []).length - 1)
         ? '\n\nIm Holo-Projektor wartet ein neues Kapitel.' : '';
     const vonHelfer = j => { const wer = agentMit(j.a); return !!wer && !wer.isStarter; };
-    const darfAbholen = j => j.t === 'truemmer' || vonHelfer(j) || K.agentHier(j.r) || fertig('w');
+    const darfAbholen = j => j.t === 'truemmer' || vonHelfer(j) || K.agentHier(j.r);
     // Helfer bringen ihren fertigen Auftrag selbst mit: verbucht wird er, sobald jemand hinsieht.
     function heimkehr() {
         const da = reifeJobs().filter(vonHelfer);
@@ -673,6 +674,24 @@ window.kehrseiteBau = function (K) {
             ton(1200, 0.3);
             K.auffrischen();
         }) : sperrKnopf('Dein Starter-Agent muss hier sein'));
+        if (raum.id === 'w') {
+            const fehlt = NACHSCHUB_CREDITS - (gameState.credits || 0);
+            const k = karte('NACHSCHUB AUS DER BASIS', absatz('Eine Kiste mit ' + NACHSCHUB_BM + ' Baumaterial für ' + K.zahlText(NACHSCHUB_CREDITS) + ' Credits. Einmal am Tag.'));
+            k.appendChild(s.funkTag === heute() ? sperrKnopf('Heute schon geliefert') : fehlt > 0 ? sperrKnopf('Dafür fehlen ' + K.zahlText(fehlt) + ' Credits')
+                : knopf('NACHSCHUB ANFUNKEN', 'warm', () => {
+                    if (s.funkTag === heute() || (gameState.credits || 0) < NACHSCHUB_CREDITS) return;
+                    gameState.credits -= NACHSCHUB_CREDITS;
+                    s.funkTag = heute();
+                    s.bm += NACHSCHUB_BM;
+                    sichern();
+                    if (typeof updateUI === 'function') updateUI();
+                    [700, 700, 1050].forEach((f, n) => setTimeout(() => ton(f, 0.08), n * 130));
+                    surren([30, 40, 60]);
+                    K.auffrischen();
+                    melde('Die Kiste ist da: +' + NACHSCHUB_BM + ' Baumaterial.');
+                }));
+            box.appendChild(k);
+        }
         if (raum.id === 'g') box.appendChild(K.agentHier('g') && s.bm >= TAUSCH_BM ? knopf(TAUSCH_BM + ' BAUMATERIAL → 1 FLUX-ZELLE', 'warm', () => {
             if (s.bm < TAUSCH_BM) return;
             s.bm -= TAUSCH_BM;
@@ -811,7 +830,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '' });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '' });
             sichern();
         }
     };
