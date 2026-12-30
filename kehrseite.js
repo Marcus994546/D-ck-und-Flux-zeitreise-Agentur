@@ -534,6 +534,7 @@
     const stockwerk = ort => ort === 'tor' ? raeume().length + 1 : ort === 'r0' ? raeume().length : Math.max(0, raeume().findIndex(r => r.id === ort));
     const stromfrei = ort => ort === 'r0' || ort === 'tor'; // der unterste Teil ist zu Fuß erreichbar, so bleibt niemand stecken
     let vorgewaehlt = false; // vor dem Tor angetippt: in der Übersicht gleich ausgewählt
+    let roboVorgemerkt = false, roboTakt = 0; // ebenso für den Roboter
     function uebersicht(box) {
         inUebersicht = true;
         fahrten = fahrten.filter(f => (gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
@@ -558,6 +559,10 @@
             s.lampeAus = !s.lampeAus;
             kabine.classList.toggle('an', !s.lampeAus);
             ton(s.lampeAus ? 300 : 800, 0.05);
+            if (s.lampeAus) return;
+            beruehrt = 0;
+            abwaehlen();
+            if (fahrten.length) { mitteAuf(kabine); folgeStarten(kabine); }
         };
         schacht.append(el('div', 'ks-gleis'), kabine);
         bunker.append(schacht, stockwerke);
@@ -571,6 +576,7 @@
             if (merke) info.appendChild(el('em', '', merke));
             e.append(bild, info);
             e.onclick = () => {
+                if (helferWahl === 'robot') { helferWahl = null; abwaehlen(); hinweis.remove(); return bau.roboterSchicken(ort); }
                 if (helferWahl) { ton(1200, 0.05); return schickeHelfer(helferWahl, ort); }
                 if (gewaehlt && (wandert() || s.platz !== ort)) { ton(1200, 0.05); return fahre(ort); }
                 tat();
@@ -627,7 +633,17 @@
             hinweis.textContent = (a.name || 'Helfer') + ' ausgewählt (Lvl ' + (a.level || 1) + '). Ziel-Stockwerk antippen' + (bau.suchtNoch(id) ? ' (die Suche wird abgebrochen)' : '');
             box.appendChild(hinweis);
         };
+        const waehleRobo = () => {
+            gewaehlt = false;
+            helferWahl = 'robot';
+            abwaehlen();
+            const ding = bunker.querySelector('.ks-robo');
+            if (ding) ding.classList.add('bunker-agent-figure-selected');
+            hinweis.textContent = 'Reparaturroboter ausgewählt. Ziel-Stockwerk antippen';
+            box.appendChild(hinweis);
+        };
         bunker.addEventListener('click', e => { // gilt auch für Figuren, die erst später dazukommen
+            if (e.target.closest('.ks-robo')) { e.stopPropagation(); return bau.roboterMenue(waehleRobo); }
             const ding = e.target.closest('.ks-helfer, .bunker-laeufer[data-fahrt]');
             if (!ding) return;
             e.stopPropagation();
@@ -636,6 +652,7 @@
             else helferMenue(id, waehleHelfer);
         }, true);
         spaeter(2500, wanderSchritt);
+        if (roboVorgemerkt) { roboVorgemerkt = false; setTimeout(() => { if (bunker.isConnected) waehleRobo(); }, 60); }
         const gleichWaehlen = vorgewaehlt && !!figur;
         vorgewaehlt = false;
         if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
@@ -877,6 +894,7 @@
         const bunker = mitte.querySelector('.ks-bunker');
         if (!bunker || fahrten.length || mitte.querySelector('.bunker-agent-figure-selected')) return;
         if (bau.heimkehr()) return; // fertige Helfer: Auftrag verbuchen, sie fahren zurück zu Raum 0
+        if (++roboTakt % 4 === 0 && bau.roboterStreift()) return;
         const fertigDamit = a => Date.now() >= bau.auftragVon(a.id).e;
         const unterwegsHeim = a => wanderOrt[a.id] && wanderOrt[a.id] !== 'r0';
         const leute = bau.mannschaft().filter(a => {
@@ -986,6 +1004,7 @@
         antippen('.ks-pult', 'Akte lesen', () => zeige(bau.akteAnsicht));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
+        bau.roboterIn(szene, 'r0');
         if (!da) box.appendChild(mitBegleiter() ? (reise() ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
         if (eingerichtet()) {
@@ -1096,6 +1115,7 @@
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
         reist: () => !!reise(),
         neuZeichnenIst: f => { neuZeichnen = f; },
+        roboterVormerken: () => { roboVorgemerkt = true; },
         stromVoll: () => { const s = stand(); s.strom = bau.maxStrom(); s.stromTs = Date.now(); }
     });
 
