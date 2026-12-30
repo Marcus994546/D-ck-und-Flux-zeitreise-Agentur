@@ -220,11 +220,11 @@ window.kehrseiteBau = function (K) {
     function heimkehr() {
         const da = reifeJobs().filter(vonHelfer);
         da.forEach(j => { if (j.t !== 'truemmer') K.merkeOrt(j.a, j.r); });
-        if (da.length) hole(da);
+        if (da.length) hole(da, true);
         return da.length > 0;
     }
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
-    function hole(jobs) {
+    function hole(jobs, leise) { // leise: von selbst verbucht, dann öffnet sich kein Blatt
         const s = bauStand(), summe = { bm: 0, ez: 0, fz: 0 }, funde = [], raeumeGeflickt = [];
         let geholt = 0, punkte = 0;
         jobs.filter(reif).forEach(j => {
@@ -250,9 +250,11 @@ window.kehrseiteBau = function (K) {
         [520, 780].forEach((f, n) => setTimeout(() => ton(f, 0.12), n * 120));
         surren(60);
         K.auffrischen();
-        if (fertige.length) K.blatt('Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + kapitelHinweis(fertige.length)
+        const zeigen = (kurz, titel, inhalt, bild) => leise ? K.notiz(kurz, titel, inhalt, bild) : K.blatt(titel, inhalt, bild);
+        if (fertige.length) zeigen(fertige.map(r => anzeigeName(r.typ)).join(', ') + (fertige.length === 1 ? ' steht wieder' : ' stehen wieder'),
+            'Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + kapitelHinweis(fertige.length)
             + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + K.text(f.text)).join(''));
-        else if (funde.length) K.blatt('Gefunden: ' + funde[0].titel, K.text(funde[0].text) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + K.text(f.text)).join('')
+        else if (funde.length) zeigen('Neuer Fund: ' + funde[0].titel, 'Gefunden: ' + funde[0].titel, K.text(funde[0].text) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + K.text(f.text)).join('')
             + (beuteText(summe) ? '\n\nDazu: ' + beuteText(summe) : ''), fundBild(funde[0].id));
         else melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
     }

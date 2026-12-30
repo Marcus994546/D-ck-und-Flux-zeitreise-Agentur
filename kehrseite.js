@@ -295,6 +295,10 @@
         #kehrseite { position:fixed; inset:0; z-index:60000; display:none; flex-direction:column; background:#060705; color:#b9c2a8; font-family:monospace; overflow:hidden; }
         #kehrseite .ks-menue-knopf { width:28px; height:34px; flex-shrink:0; margin:0; padding:4px; border:0; background:none; box-shadow:none; color:#c7d6ae; cursor:pointer; }
         #kehrseite .ks-menue-knopf svg { display:block; width:20px; height:20px; }
+        #kehrseite .ks-zettel { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); width:min(92%, 420px); display:flex; align-items:stretch; border:1px solid #56613f; border-radius:6px; background:#10130c; box-shadow:0 2px 12px rgba(0,0,0,0.7); z-index:45; }
+        #kehrseite .ks-zettel button { margin:0; padding:10px 12px; border:0; background:none; box-shadow:none; color:#ffe9a8; font:inherit; font-size:12px; line-height:1.5; cursor:pointer; }
+        #kehrseite .ks-zettel button:first-child { flex:1; min-width:0; text-align:left; }
+        #kehrseite .ks-zettel button:last-child { flex-shrink:0; color:#8a9472; border-left:1px solid #2c331f; }
         #kehrseite .ks-menue { position:absolute; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(2,3,1,0.85); }
         #kehrseite .ks-menue .ks-karte { width:min(86%, 340px); max-height:84%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
         #kehrseite .ks-menue .ks-karte > * { flex-shrink:0; }
@@ -1043,9 +1047,33 @@
         menue.appendChild(karte);
         fenster.appendChild(menue);
     }
+    // Was Helfer von selbst mitbringen, unterbricht nichts: Unten liegt nur ein Zettel, gelesen wird auf Wunsch.
+    const zettel = [];
+    let zettelFeld = null;
+    function notiz(kurz, titel, inhalt, bild) {
+        zettel.push({ kurz, titel, inhalt, bild });
+        zeigeZettel();
+    }
+    function zeigeZettel() {
+        if (!zettelFeld) {
+            zettelFeld = el('div', 'ks-zettel');
+            fenster.appendChild(zettelFeld);
+        }
+        zettelFeld.textContent = '';
+        zettelFeld.style.display = zettel.length ? 'flex' : 'none';
+        const z = zettel[0];
+        if (!z) return;
+        const lesen = el('button', '', z.kurz + ' · antippen' + (zettel.length > 1 ? ' (+' + (zettel.length - 1) + ')' : ''));
+        const weg = el('button', '', '✕');
+        lesen.type = weg.type = 'button';
+        weg.setAttribute('aria-label', 'Meldung schließen');
+        lesen.onclick = () => { zettel.shift(); zeigeZettel(); blatt(z.titel, z.inhalt, z.bild); };
+        weg.onclick = () => { zettel.shift(); zeigeZettel(); };
+        zettelFeld.append(lesen, weg);
+    }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
+        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
