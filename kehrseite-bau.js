@@ -108,7 +108,8 @@ window.kehrseiteBau = function (K) {
     }
     function starte(art, raum, wer, bm) {
         const s = bauStand(), robot = wer === 'robot', id = robot ? 'robot' : wer.id;
-        if (!K.agentHier(raum) || beschaeftigt(id)) return;
+        if ((art !== 'truemmer' && !K.agentHier(raum)) || beschaeftigt(id)) return;
+        if (art === 'truemmer' && wer.isStarter && K.reist()) return melde(nameVon(wer) + ' ist noch unterwegs.');
         if (art !== 'truemmer' && jobsIn(raum, art).length) return;
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
         // Ein Helfer muss erst hingehen, das kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
@@ -119,10 +120,9 @@ window.kehrseiteBau = function (K) {
         s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
         sichern();
         ton(520, 0.12);
-        if (art === 'truemmer') { // gesucht wird draußen: sichtbar mit dem Aufzug hinunter vor das Tor
-            if (wer.isStarter) K.fahre('tor');
-            else K.helferFahren(id, 'r0', 'tor', 'werkbank');
-            melde(nameVon(wer) + ' geht vor das Tor suchen.');
+        if (art === 'truemmer') { // zum Suchen geht es durch die Räume
+            K.schickeSuchen(wer);
+            melde(nameVon(wer) + ' durchsucht die Räume.');
         } else if (!robot && !wer.isStarter && raum !== 'r0') { // der Helfer fährt sichtbar mit dem Aufzug hin
             K.helferFahren(id, 'r0', raum, raum);
             melde(nameVon(wer) + ' fährt los.');
@@ -161,7 +161,7 @@ window.kehrseiteBau = function (K) {
     }
     const kapitelHinweis = neue => bauStand().aufgebaut.length - neue < (((window.KEHRSEITE && window.KEHRSEITE.chronik) || []).length - 1)
         ? '\n\nIm Holo-Projektor wartet ein neues Kapitel.' : '';
-    const darfAbholen = j => K.agentHier(j.r) || fertig('w');
+    const darfAbholen = j => j.t === 'truemmer' || K.agentHier(j.r) || fertig('w');
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs) {
         const s = bauStand(), summe = { bm: 0, ez: 0, fz: 0 }, funde = [], raeumeGeflickt = [];
@@ -170,7 +170,8 @@ window.kehrseiteBau = function (K) {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
             const wer = agentMit(j.a);
-            if (wer && !wer.isStarter && (j.r !== 'r0' || j.t === 'truemmer')) K.helferFahren(j.a, j.t === 'truemmer' ? 'tor' : j.r, 'r0'); // und zurück zu Raum 0
+            if (wer && j.t === 'truemmer') K.sucheVorbei(wer);
+            else if (wer && !wer.isStarter && j.r !== 'r0') K.helferFahren(j.a, j.r, 'r0'); // und zurück zu Raum 0
             const b = ausbeute(j.t);
             ['bm', 'ez', 'fz'].forEach(k => { s[k] += b[k] || 0; summe[k] += b[k] || 0; });
             const f = findet(j.t);
@@ -523,13 +524,13 @@ window.kehrseiteBau = function (K) {
         laufend.forEach(j => {
             const wer = j.a === 'robot' ? 'robot' : agentMit(j.a);
             const name = wer ? nameVon(wer) : 'Ein Agent';
-            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + (art === 'ruhe' ? ' ruht sich aus' : art === 'truemmer' ? ' sucht draußen' : ' arbeitet') + '. Noch ' + restText(j.e - Date.now()))); return; }
+            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + (art === 'ruhe' ? ' ruht sich aus' : art === 'truemmer' ? ' streift durch die Räume' : ' arbeitet') + '. Noch ' + restText(j.e - Date.now()))); return; }
             k.appendChild(absatz('✓ ' + name + (art === 'ruhe' ? ' ist ausgeruht.' : art === 'truemmer' ? ' hat etwas gefunden.' : ' ist fertig.')));
             const h = darfAbholen(j) ? knopf('ABHOLEN', 'warm', () => hole([j])) : sperrKnopf('Zum Abholen muss dein Starter-Agent hier sein');
             k.appendChild(h);
         });
         if (laufend.length && art !== 'truemmer') return;
-        if (!K.agentHier(raum)) { k.appendChild(sperrKnopf('Dein Starter-Agent muss hier sein')); return; }
+        if (art !== 'truemmer' && !K.agentHier(raum)) { k.appendChild(sperrKnopf('Dein Starter-Agent muss hier sein')); return; }
         if (preis && s.bm < preis) { k.appendChild(sperrKnopf('Dafür reicht das Baumaterial nicht')); return; }
         const leute = frei().filter(a => art !== 'ruhe' || !s.ausgeruht.includes(a.id)).concat(mitRoboter && fertig('ky') && !beschaeftigt('robot') ? ['robot'] : []);
         if (!leute.length) { k.appendChild(absatz(art === 'ruhe' ? 'Gerade muss sich niemand ausruhen.' : 'Alle sind beschäftigt.')); return; }
@@ -658,10 +659,9 @@ window.kehrseiteBau = function (K) {
     }
     function werkbankAnsicht(box) {
         passives();
-        box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus dem, was draußen vor dem Tor herumliegt, macht sie Baumaterial.'));
+        box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus dem, was in den kaputten Räumen herumliegt, macht sie Baumaterial.'));
         box.appendChild(lager());
-        if (!K.agentHier('r0')) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf('r0')) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
-        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach holst du hier das Gefundene ab. Geht so oft du willst, auch mit mehreren zugleich.'));
+        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach ist der Agent wieder in Raum 0 und du holst das Gefundene hier ab. Geht so oft du willst, auch mit mehreren zugleich.'));
         auftrag(k, 'truemmer', 'r0', 'losschicken', 0, false);
         box.appendChild(k);
         naechstesAuffrischen();
@@ -677,7 +677,7 @@ window.kehrseiteBau = function (K) {
             const j = bauStand().jobs.find(x => x.a === a.id);
             const raum = j && raeume().find(r => r.id === j.r);
             const zeile = el('div', 'ks-leute');
-            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : (j.t === 'ruhe' ? ' · ruht' : ' · arbeitet') + (raum ? ' in ' + anzeigeName(raum.typ) : ' draußen')) : bauStand().ausgeruht.includes(a.id) ? ' · ausgeruht' : ' · frei')));
+            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : (j.t === 'ruhe' ? ' · ruht' : j.t === 'truemmer' ? ' · sucht Material' : ' · arbeitet') + (raum ? ' in ' + anzeigeName(raum.typ) : '')) : bauStand().ausgeruht.includes(a.id) ? ' · ausgeruht' : ' · frei')));
             if (!j) zeile.appendChild(K.agentHier('r0') ? knopf('zurück', 'leise', () => zurueck(a)) : sperrKnopf('zurück'));
             m.appendChild(zeile);
         });
@@ -710,11 +710,14 @@ window.kehrseiteBau = function (K) {
             const f = K.helferFahrt(a.id);
             if (f) return f.start ? '' : f.von;
             const j = bauStand().jobs.find(x => x.a === a.id);
-            return !j ? 'r0' : j.t === 'truemmer' ? '' : j.r; // wer Material sucht, ist draußen
+            if (!j) return 'r0';
+            return j.t === 'truemmer' ? K.wanderOrt(a.id, reif(j)) : j.r; // wer Material sucht, stöbert irgendwo
         };
         const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
-        return leute.map((a, i) => '<span class="ks-helfer" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>').join('');
+        return leute.map((a, i) => helferFigur(a.id, i)).join('');
     }
+    const helferFigur = (id, i) => '<span class="ks-helfer" data-wer="' + id + '" style="right:' + (8 + i * 18) + 'px"><span class="bunker-figure"></span></span>';
+    const suche = id => bauStand().jobs.find(j => j.a === id && j.t === 'truemmer');
     function uebersichtKopf(box) {
         if (!eingerichtet()) return;
         passives();
@@ -789,7 +792,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
