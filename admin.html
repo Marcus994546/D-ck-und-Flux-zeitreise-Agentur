@@ -167,7 +167,7 @@
       </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         <label for="limit-input" style="font-size:0.85em;">Registrierungs-Limit (max. Spieler):</label>
-        <input type="number" id="limit-input" min="0" max="100000" step="1" style="width:110px;">
+        <input type="number" id="limit-input" min="0" max="100000" step="1" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;">
         <button class="btn" onclick="saveLimit()">SPEICHERN</button>
         <span id="limit-status" style="font-size:0.8em;"></span>
       </div>
@@ -198,6 +198,20 @@
         <button class="btn" id="wh-ansehen">STAND ANSEHEN</button>
         <div id="wh-ergebnis" style="font-size:0.8em; line-height:1.7; margin-top:10px;"></div>
       </div>
+    </div>
+
+    <div class="panel">
+      <div class="table-actions"><h2 style="border:none;margin:0;">KEHRSEITE: WÄHRUNG</h2></div>
+      <div style="font-size:0.75em; color:#aaa; margin-bottom:10px; line-height:1.5;">Menge eintragen, dann gutschreiben oder abziehen. Kommt sofort an, wenn der Spieler in der Basis ist, sonst beim nächsten Besuch.</div>
+      <select id="kw-spieler" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px; max-width:100%;"></select>
+      <div id="kw-stand" style="font-size:0.85em; line-height:1.7; margin-bottom:8px;"></div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:0.8em;">
+        <label>Baumaterial<br><input type="number" id="kw-bm" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
+        <label>Energiezellen<br><input type="number" id="kw-ez" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
+        <label>Flux-Zellen<br><input type="number" id="kw-fz" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
+      </div>
+      <button class="btn" id="kw-plus">+ GUTSCHREIBEN</button>
+      <button class="btn btn-crit" id="kw-minus">− ABZIEHEN</button>
     </div>
 
     <div class="panel">
@@ -282,7 +296,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
   import {
-    getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs
+    getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, increment
   } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import {
     getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
@@ -310,7 +324,7 @@
   window.fbSignOut = signOut;
   window.fbOnAuthStateChanged = onAuthStateChanged;
   window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc;
-  window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc;
+  window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc; window.increment = increment;
 
   // Gleiche Ableitung wie im Haupt-Terminal: Agentenname -> synthetische E-Mail.
   window.agentSlug = (name) => (name || '').trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '_');
@@ -494,6 +508,7 @@
       agentSnap.forEach(d => agentsCache.push({ id: d.id, ...d.data() }));
       agentsCache.sort((a, b) => a.id.localeCompare(b.id));
       fuelleSpielerwahl();
+      fuelleKehrwahl();
 
       renderTable();
       plotMap();
@@ -847,12 +862,73 @@
     fuelle('wh-minute', Array.from({ length: 12 }, (_, i) => [String(i * 5), zwei(i * 5) + ' Min']));
   }
 
+  // --- Kehrseite: Baumaterial und Zellen ---
+  const KW = [['bm', 'Baumaterial'], ['ez', 'Energiezellen'], ['fz', 'Flux-Zellen']];
+  function fuelleKehrwahl() {
+    const sel = document.getElementById('kw-spieler');
+    const bisher = sel.value;
+    sel.textContent = '';
+    agentsCache.map(a => a.id).sort().forEach(id => { const o = element('option', id); o.value = id; sel.appendChild(o); });
+    if (agentsCache.some(a => a.id === bisher)) sel.value = bisher;
+    zeigeKehrStand();
+  }
+  // Stand beim Spieler plus das, was noch nicht verbucht ist.
+  async function leseKehrStand(slug) {
+    const [basis, profil] = await Promise.all([window.getDoc(window.doc(window.db, 'Agent - Base', slug)), window.getDoc(window.doc(window.db, 'agenten', slug))]);
+    const k = (basis.exists() && basis.data().kehrseite) || {}, gabe = (profil.exists() && profil.data().kehrGabe) || {};
+    const stand = { warDort: !!k.warDrueben, offen: false };
+    KW.forEach(([w]) => {
+      const wartet = (Number(gabe[w]) || 0) - ((k.gabe && k.gabe[w]) || 0);
+      if (wartet) stand.offen = true;
+      stand[w] = Math.max(0, (Number(k[w]) || 0) + wartet);
+    });
+    return stand;
+  }
+  async function zeigeKehrStand() {
+    const slug = document.getElementById('kw-spieler').value, box = document.getElementById('kw-stand');
+    if (!slug) { box.textContent = ''; return; }
+    box.textContent = 'Lese Stand...';
+    try {
+      const s = await leseKehrStand(slug);
+      if (document.getElementById('kw-spieler').value !== slug) return; // inzwischen jemand anderes gewählt
+      box.textContent = '';
+      box.appendChild(element('div', KW.map(([w, name]) => name + ': ' + s[w]).join(' · '), 'color:var(--neon);'));
+      if (s.offen) box.appendChild(element('div', 'Noch nicht verbucht. Das passiert, sobald der Spieler in der Basis ist.', 'color:#aaa;'));
+      if (!s.warDort) box.appendChild(element('div', 'War noch nicht auf der Kehrseite.', 'color:#aaa;'));
+    } catch (e) {
+      console.error(e);
+      box.textContent = e.message;
+    }
+  }
+  document.getElementById('kw-spieler').addEventListener('change', zeigeKehrStand);
+  async function aendereKehrWaehrung(richtung) {
+    const slug = document.getElementById('kw-spieler').value;
+    const mengen = KW.map(([w, name]) => ({ w, name, n: Math.max(0, Math.floor(Number(document.getElementById('kw-' + w).value) || 0)) }));
+    if (!slug || !mengen.some(m => m.n)) { zeigeMeldung('fehler', '✗ NICHTS EINGETRAGEN', 'Trag bei mindestens einer Währung eine Menge ein.'); return; }
+    await fuehreAus(async () => {
+      const stand = await leseKehrStand(slug), aenderung = {}, texte = [];
+      mengen.forEach(m => {
+        const n = richtung > 0 ? m.n : Math.min(m.n, stand[m.w]); // weg geht nur, was da ist
+        if (!n) return;
+        aenderung[m.w] = window.increment(richtung * n);
+        texte.push((richtung > 0 ? '+' : '−') + n + ' ' + m.name);
+      });
+      if (!texte.length) throw new Error('Davon hat "' + slug + '" nichts.');
+      await window.setDoc(window.doc(window.db, 'agenten', slug), { kehrGabe: aenderung }, { merge: true });
+      KW.forEach(([w]) => { document.getElementById('kw-' + w).value = ''; });
+      zeigeMeldung('erfolg', '✓ ERLEDIGT', slug + ': ' + texte.join(', '));
+    });
+    zeigeKehrStand();
+  }
+  document.getElementById('kw-plus').addEventListener('click', () => aendereKehrWaehrung(1));
+  document.getElementById('kw-minus').addEventListener('click', () => aendereKehrWaehrung(-1));
+
   function fuelleSpielerwahl() {
     const sel = document.getElementById('wh-spieler');
     const bisher = sel.value;
     sel.textContent = '';
     agentsCache.map(a => a.id).sort().forEach(id => { const o = element('option', id); o.value = id; sel.appendChild(o); });
-    if (bisher) sel.value = bisher;
+    if (agentsCache.some(a => a.id === bisher)) sel.value = bisher;
   }
 
   document.getElementById('wh-ansehen').addEventListener('click', async () => {

@@ -1106,6 +1106,7 @@
         if (!fenster.querySelector('.ks-stoerung')) fenster.appendChild(el('div', 'ks-stoerung'));
         fenster.classList.toggle('ks-317', an);
     }
+    window.kehrseiteAuffrischen = () => auffrischen(); // wenn sich der Stand von außen ändert
     window.openKehrseite = function () {
         if (!basisGeladen) return;
         if (!fenster) baue();

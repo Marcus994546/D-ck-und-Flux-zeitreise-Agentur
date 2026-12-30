@@ -1615,6 +1615,7 @@
                 if (window.onSnapshot) window.onSnapshot(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), (s) => {
                     if (s.exists()) testTempo = !s.data().testTempoAus;
                     if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { basisGeladen = false; window.location.reload(); }
+                    else if (s.exists()) uebernimmKehrGabe(s.data().kehrGabe);
                 });
                 // Reale, seit dem letzten Speichern vergangene Zeit sofort nachholen (auch wenn
                 // die Seite zwischenzeitlich Stunden geschlossen war). Ein ungewolltes Herumspringen
@@ -1642,6 +1643,26 @@
             console.error("Fehler beim Übernehmen der Basis:", e);
             if (!basisGeladen) { await ladeSperre('fehler'); window.location.reload(); }
         }
+    }
+
+    // Was die Spielleitung für die Kehrseite gutschreibt oder abzieht, steht als Summe im Profil (kehrGabe). Im Spielstand
+    // merkt sich "gabe", wie viel davon schon verbucht ist: So zählt nichts doppelt, auch wenn der Spieler gerade online ist.
+    function uebernimmKehrGabe(summe) {
+        if (!summe || !basisGeladen) return;
+        const k = gameState.kehrseite || {}, schon = k.gabe || {}, jetzt = {};
+        let neu = false;
+        ['bm', 'ez', 'fz'].forEach(w => {
+            jetzt[w] = Number(summe[w]) || 0;
+            const dazu = jetzt[w] - (schon[w] || 0);
+            if (!dazu) return;
+            k[w] = Math.max(0, (k[w] || 0) + dazu);
+            neu = true;
+        });
+        if (!neu) return;
+        k.gabe = jetzt;
+        gameState.kehrseite = k;
+        saveGameState();
+        if (window.kehrseiteAuffrischen) window.kehrseiteAuffrischen();
     }
 
     async function saveGameState() {
