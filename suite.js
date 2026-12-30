@@ -31,7 +31,7 @@
     // Sätze über Dinge, die es noch nicht gibt, bleiben ungesagt.
     const passt = (text) => (!/Katze/.test(text) || eingerichtet()) && (!/Fenster|Draußen|draußen/.test(text) || hat('offiziers_fenster'))
         && (!/Grammophon/.test(text) || hat('offiziers_gramo')) && (!/geschlafen/.test(text) || hat('offiziers_bett'));
-    const starter = () => gameState.agents.find(a => a.isStarter);
+    const starter = () => window.kraftAgent(); // Starter-Agent, sonst der Chef
     const agentName = (a) => (a && a.name) || 'Dein Agent';
     const grosserRaum = () => (window._roomAreaTargetId || 'room-area') === 'room-area' ? document.getElementById('room-area') : null;
     const suite = () => {

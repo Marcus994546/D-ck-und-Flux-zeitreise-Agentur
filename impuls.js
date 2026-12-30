@@ -12,7 +12,7 @@
     const hat = (k) => (parseInt(inventory[k]) || 0) > 0;
     const el = (klasse, text) => { const d = document.createElement('div'); d.className = klasse; if (text !== undefined) d.textContent = text; return d; };
     const name = (a) => (a && a.name) || (a && a.isStarter ? 'Starter-Agent' : 'Agent');
-    const starter = () => (gameState.agents || []).find(a => a.isStarter);
+    const starter = () => window.kraftAgent(); // Starter-Agent, sonst der Chef
     const drin = () => (gameState.agents || []).filter(a => a.state === 'working' && a.location === RAUM)
         .sort((a, b) => rest(a) - rest(b));
     const rest = (a) => a.taskStartTs + a.taskDurationMs - Date.now();

@@ -425,6 +425,11 @@
     // rein zum schnelleren Testen des kompletten Agenten-/Zeitreise-Systems.
     function adminTimeFactor() { return isAdminSession && testTempo ? 0.05 : 1; }
     window.zeitFaktor = adminTimeFactor;
+    // Der Chef ist ein nachträglich beförderter Agent mit allen Rechten und Vorteilen des Starter-Agenten.
+    const starterKraft = a => !!a && (!!a.isStarter || !!a.isChef);
+    window.starterKraft = starterKraft;
+    // Wer in der Basis gerade diese Rolle ausfüllt: der Starter, solange er hier ist, sonst der Chef.
+    window.kraftAgent = () => { const l = gameState.agents || []; return l.find(a => a.isStarter && a.state !== 'drueben') || l.find(a => a.isChef) || l.find(a => a.isStarter); };
     // Der Starter-Agent bekommt permanent einen flachen 5%-Bonus ZUSÄTZLICH zur normalen
     // Level-Formel (nicht anstelle davon) - auf Level 1 also schon 5%, auf Level 2 bereits 10%.
     function agentScaledDurationMs(baseHours, level, isStarter) {
@@ -469,8 +474,7 @@
             gameState.overdriveStartTs = null;
             gameState.overdriveEndTs = null;
         }
-        gameState.agents.forEach(a => { if (a.state === 'drueben') { a.state = 'idle'; a.location = 'TOR'; } });
-        const oszStarter = gameState.agents.find(a => a.isStarter && a.location === 'OSZILLATIONS-KAMMER' && a.state === 'working');
+        const oszStarter = gameState.agents.find(a => starterKraft(a) && a.location === 'OSZILLATIONS-KAMMER' && a.state === 'working');
         if (oszStarter) starteOszFenster(oszStarter);
         // Ohne Freischaltung existiert das gesamte Agenten-System nicht - kein automatisches Spawnen.
         if (!gameState.agentSystemUnlocked) return;
@@ -1035,7 +1039,7 @@
         agent.location = 'PARADOXON-FILTER';
         agent.state = 'working';
         agent.taskStartTs = Date.now();
-        agent.taskDurationMs = agentScaledDurationMs(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')), agent.level, agent.isStarter);
+        agent.taskDurationMs = agentScaledDurationMs(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')), agent.level, starterKraft(agent));
         playBeepBase(1200, 0.08);
         saveGameState();
         renderGrid();
@@ -1060,7 +1064,7 @@
         agent.state = 'waiting_in_quartiere';
         agent.location = 'AGENTEN-QUARTIERE';
         agent.taskStartTs = schlafBeginn;
-        agent.taskDurationMs = agentScaledDurationMs(scaledQuartiereHours(roomLevelOf('AGENTEN-QUARTIERE')), agent.level, agent.isStarter);
+        agent.taskDurationMs = agentScaledDurationMs(scaledQuartiereHours(roomLevelOf('AGENTEN-QUARTIERE')), agent.level, starterKraft(agent));
         if (typeof playElevatorAnimation === 'function') playElevatorAnimation(oldLocation, 'AGENTEN-QUARTIERE', agent.isStarter, agent.id);
     }
 
@@ -1112,7 +1116,7 @@
                         else if (agent.location === 'FUNK-RELAIS "HORIZONT"') baseHours = scaledHorizonMinutes(roomLevelOf('FUNK-RELAIS "HORIZONT"')) / 60;
                         agent.taskDurationMs = istGefahrRaum(agent.location)
                             ? Math.round(baseHours * 3600000 * adminTimeFactor())
-                            : agentScaledDurationMs(baseHours, agent.level, agent.isStarter);
+                            : agentScaledDurationMs(baseHours, agent.level, starterKraft(agent));
                         if (agent.location === 'OSZILLATIONS-KAMMER') starteOszFenster(agent);
                         if (agent.location === 'HOCHSPANNUNGS-VERTEILER') {
                             // Overdrive-Fenster beginnt SOFORT beim Start, nicht erst am Ende.
@@ -1330,6 +1334,11 @@
         const agent = gameState.agents.find(a => a.id === agentId);
         if (!agent) return;
 
+        if (agent.state === 'drueben') {
+            if (typeof showCustomAlert === 'function') showCustomAlert('Dein Starter-Agent ist auf der Kehrseite. Hol ihn durchs Tor zurück.');
+            window.selectedAgentId = null;
+            return;
+        }
         if (agent.state === 'waiting_in_quartiere') {
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich in den Quartieren und kann während der Wartezeit nicht umgeleitet werden.');
             return;
@@ -1346,16 +1355,20 @@
             if (typeof showCustomAlert === 'function') showCustomAlert('Agent ist eingeschlossen und kommt erst am Ende des Zyklus wieder heraus.');
             return;
         }
-        if (agent.isStarter && targetType === 'IMPULS-KONDENSATOR') {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Der Starter-Agent darf den Impuls-Kondensator nicht betreten - so bleibt immer mindestens ein Agent garantiert am Leben.');
+        if (starterKraft(agent) && targetType === 'IMPULS-KONDENSATOR') {
+            if (typeof showCustomAlert === 'function') showCustomAlert((agent.isChef ? 'Der Chef' : 'Der Starter-Agent') + ' darf den Impuls-Kondensator nicht betreten - so bleibt immer mindestens ein Agent garantiert am Leben.');
             return;
         }
-        if (!agent.isStarter && targetType === 'OSZILLATIONS-KAMMER') {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Zugang verweigert. Nur für Agent #1.');
+        if (!starterKraft(agent) && targetType === 'OSZILLATIONS-KAMMER') {
+            if (typeof showCustomAlert === 'function') showCustomAlert('Zugang verweigert. Nur für Agent #1 oder den Chef.');
             return;
         }
-        if (agent.isStarter && targetType === 'HOCHSPANNUNGS-VERTEILER') {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Der Starter-Agent darf den Hochspannungs-Verteiler nicht betreten - Schutz vor Löschung.');
+        if (targetType === 'OSZILLATIONS-KAMMER' && gameState.agents.some(a => a.id !== agent.id && (a.location === targetType && a.state === 'working' || a.targetRoom === targetType))) {
+            if (typeof showCustomAlert === 'function') showCustomAlert('Die Offiziers-Suite ist gerade belegt.');
+            return;
+        }
+        if (starterKraft(agent) && targetType === 'HOCHSPANNUNGS-VERTEILER') {
+            if (typeof showCustomAlert === 'function') showCustomAlert((agent.isChef ? 'Der Chef' : 'Der Starter-Agent') + ' darf den Hochspannungs-Verteiler nicht betreten - Schutz vor Löschung.');
             return;
         }
         if (targetType === 'SCANNER-PHALANX' && gameState.agents.length >= getAgentLimit()) {
@@ -1379,7 +1392,7 @@
         agent.state = 'waiting_in_quartiere';
         agent.location = 'AGENTEN-QUARTIERE';
         agent.taskStartTs = Date.now();
-        agent.taskDurationMs = agentScaledDurationMs(scaledQuartiereHours(roomLevelOf('AGENTEN-QUARTIERE')), agent.level, agent.isStarter);
+        agent.taskDurationMs = agentScaledDurationMs(scaledQuartiereHours(roomLevelOf('AGENTEN-QUARTIERE')), agent.level, starterKraft(agent));
 
         window.selectedAgentId = null;
         saveGameState();
@@ -2292,6 +2305,7 @@
         // Wer wird wo gezeichnet?
         const sichtbare = [];
         gameState.agents.forEach(agent => {
+            if (agent.state === 'drueben') { delete agentPlatz[agent.id]; return; } // auf der Kehrseite
             let ort = agent.location, wartetAufAufzug = false, versteckt = false;
             const gast = fahrgaeste.get(agent.id);
             if (gast) {
@@ -2343,6 +2357,7 @@
             }
             wrap.style.left = 'calc(50% + ' + offsetPx + 'px)';
             if (agent.isStarter) wrap.classList.add('bunker-agent-starter');
+            else if (agent.isChef) wrap.classList.add('bunker-agent-chef');
             if (agent.id === window.selectedAgentId) wrap.classList.add('bunker-agent-figure-selected');
             const countdown = formatAgentCountdown(agent);
             let statusLabel = '';
@@ -2368,7 +2383,7 @@
                 statusLabel = '<div class="bunker-agent-timer">📦 Archivierung · ' + countdown + '</div>';
             }
             const fracht = agent.spurArtefakt && findArtefaktByName(agent.spurArtefakt);
-            wrap.innerHTML = (fracht ? '<div class="bunker-agent-fracht">' + fracht.icon + '</div>' : '') + '<div class="bunker-agent-level">' + (agent.isStarter ? '★ ' : '') + 'Lvl ' + agent.level + '</div><div class="bunker-figure"></div>' + statusLabel;
+            wrap.innerHTML = (fracht ? '<div class="bunker-agent-fracht">' + fracht.icon + '</div>' : '') + '<div class="bunker-agent-level">' + (starterKraft(agent) ? '★ ' : '') + 'Lvl ' + agent.level + '</div><div class="bunker-figure"></div>' + statusLabel;
             wrap.onclick = (ev) => {
                 ev.stopPropagation();
                 if (agent.state === 'journey_mission' || agent.state === 'journey_forge_return' || agent.state === 'journey_dekontam' || agent.state === 'journey_archiv') {
@@ -2394,10 +2409,10 @@
         const name = document.createElement('span');
         name.id = 'agent-name-knopf';
         name.style.cssText = 'cursor:pointer; border-bottom:1px dashed rgba(0,255,255,0.6); overflow-wrap:anywhere;';
-        name.textContent = agent.name || (agent.isStarter ? 'STARTER-AGENT' : 'AGENT');
+        name.textContent = agent.name || (agent.isStarter ? 'STARTER-AGENT' : agent.isChef ? 'CHEF' : 'AGENT');
         name.onclick = () => bearbeiteAgentName(agent, titel);
         titel.textContent = '';
-        titel.append(agent.isStarter ? '★ ' : '', name, ' · LVL ' + agent.level);
+        titel.append(starterKraft(agent) ? '★ ' : '', name, ' · LVL ' + agent.level);
     }
 
     function bearbeiteAgentName(agent, titel) {
@@ -2440,16 +2455,16 @@
 
         // Gleiche Formel wie agentScaledDurationMs(): Level-Bonus + ggf. Starter-Extra-Bonus.
         const levelBonusPct = Math.min(90, (agent.level - 1) * 5);
-        const starterBonusPct = agent.isStarter ? 5 : 0;
+        const starterBonusPct = starterKraft(agent) ? 5 : 0;
         const totalBonusPct = levelBonusPct + starterBonusPct;
 
         zeigeAgentTitel(agent, titleEl);
         bodyEl.innerHTML =
             '<div>Level: <b style="color:#0ff;">' + agent.level + '</b></div>' +
             '<div>Zeit-Boost durch Level: <b style="color:#0f8;">' + levelBonusPct + '%</b> schneller</div>' +
-            (agent.isStarter ? '<div>Starter-Extra-Bonus: <b style="color:#ffd700;">+' + starterBonusPct + '%</b></div>' : '') +
+            (starterKraft(agent) ? '<div>' + (agent.isChef ? 'Chef' : 'Starter') + '-Extra-Bonus: <b style="color:' + (agent.isChef ? '#eeff66' : '#ffd700') + ';">+' + starterBonusPct + '%</b></div>' : '') +
             '<div style="margin-top:6px; border-top:1px solid rgba(0,255,255,0.2); padding-top:6px;">Gesamt: <b style="color:#0ff;">' + totalBonusPct + '%</b> schneller bei allen Zyklen (Aufgaben, Quartiere-Wartezeit, Zeitreise-Mission)</div>' +
-            (agent.isStarter ? '<div style="margin-top:6px; font-size:0.85em; color:#aaa;">Kann außerdem den Impuls-Kondensator nicht betreten - so bleibt immer mindestens ein Agent garantiert am Leben.</div>' : '');
+            (starterKraft(agent) ? '<div style="margin-top:6px; font-size:0.85em; color:#aaa;">Kann außerdem den Impuls-Kondensator nicht betreten - so bleibt immer mindestens ein Agent garantiert am Leben.</div>' : '');
 
         assignBtn.onclick = () => {
             window.selectedAgentId = agentId;
@@ -2478,8 +2493,53 @@
             assignBtn.innerText = 'AGENT ZUWEISEN';
         }
 
+        zeigeChefKnopf(agent, assignBtn);
         overlay.style.display = 'flex';
     };
+
+    // Sobald der Starter-Agent einmal auf der Kehrseite war, darf ein anderer Agent zum Chef werden - genau einmal.
+    function chefMoeglich(agent) {
+        const k = gameState.kehrseite;
+        return !!k && !!k.warDrueben && !agent.isStarter && !gameState.agents.some(a => a.isChef);
+    }
+    function zeigeChefKnopf(agent, davor) {
+        let knopf = document.getElementById('agent-info-chef-btn');
+        if (!knopf) {
+            knopf = document.createElement('button');
+            knopf.type = 'button';
+            knopf.id = 'agent-info-chef-btn';
+            knopf.className = 'btn-upgrade-exec';
+            knopf.style.cssText = 'width:100%; background:#eeff66; color:#000; border:1px solid #eeff66; margin-top:14px;';
+            davor.before(knopf);
+        }
+        knopf.style.display = chefMoeglich(agent) ? 'block' : 'none';
+        knopf.textContent = '★ ZUM CHEF BEFÖRDERN';
+        knopf.onclick = () => frageChef(agent);
+    }
+    function frageChef(agent) {
+        const huelle = document.createElement('div');
+        huelle.id = 'chef-frage';
+        huelle.style.cssText = 'position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,0.88); display:flex; align-items:center; justify-content:center;';
+        huelle.innerHTML = '<div style="background:#0a0f14; border:1px solid #eeff66; box-shadow:0 0 30px rgba(238,255,102,0.35); border-radius:6px; padding:20px; width:min(340px, 90vw); box-sizing:border-box; font-family:Orbitron, monospace; text-align:center;">'
+            + '<h3 style="color:#eeff66; margin-top:0;">NEUER CHEF</h3><p style="font-family:sans-serif; font-size:0.85em; line-height:1.6; color:#ddd;"></p>'
+            + '<button type="button" class="btn-upgrade-exec" style="width:100%; background:#eeff66; color:#000; border:1px solid #eeff66;">BEFÖRDERN</button>'
+            + '<button type="button" class="btn-back" style="width:100%; margin-top:8px;">ABBRECHEN</button></div>';
+        huelle.querySelector('p').textContent = (agent.name || 'Dieser Agent') + ' (Lvl ' + agent.level + ') bekommt alle Rechte und Vorteile deines Starter-Agenten. Das geht nur ein einziges Mal und lässt sich nicht ändern.';
+        const [ja, nein] = huelle.querySelectorAll('button');
+        nein.onclick = () => huelle.remove();
+        ja.onclick = () => {
+            huelle.remove();
+            const a = gameState.agents.find(x => x.id === agent.id);
+            if (!a || !chefMoeglich(a)) return;
+            a.isChef = true;
+            saveGameState();
+            window.closeAgentInfoPopup();
+            renderBunkerView();
+            if (typeof showInfoToast === 'function') showInfoToast((a.name || 'Dein Agent') + ' ist jetzt Chef.');
+            if (typeof window.logEreignis === 'function') window.logEreignis((a.name || 'Ein Agent') + ' wurde zum Chef befördert.');
+        };
+        document.body.appendChild(huelle);
+    }
     window.closeAgentInfoPopup = function() {
         const overlay = document.getElementById('agent-info-popup');
         if (overlay) overlay.style.display = 'none';
@@ -2638,9 +2698,9 @@
             const formula = (roomType === 'MATERIE-DEKOMPRESSOR') ? scaledMaterieDekompressor : scaledMaterieAmount;
             productionHtml = roomLevelCompareHtml(level, nextLevel, formula(level), formula(nextLevel), 'Materiezellen pro Zyklus');
             if (roomType === 'OSZILLATIONS-KAMMER') {
-                const starter = gameState.agents.find(a => a.isStarter);
+                const starter = window.kraftAgent();
                 const curBoost = 5 + ((starter ? starter.level : 1) - 1) * 0.5;
-                productionHtml += '<div style="margin-top:8px; font-size:0.85em; color:#c060ff;">Solange der Starter-Agent hier aktiv arbeitet: +' + curBoost.toFixed(1).replace('.0', '') + '% Zeit-Boost für ALLE Agenten in der Basis (5% auf Level 1, +0,5% pro weiterem Starter-Level). Unabhängig vom Hochspannungs-Verteiler-Overdrive, beide stapeln sich.</div>';
+                productionHtml += '<div style="margin-top:8px; font-size:0.85em; color:#c060ff;">Solange Starter-Agent oder Chef hier aktiv arbeitet: +' + curBoost.toFixed(1).replace('.0', '') + '% Zeit-Boost für ALLE Agenten in der Basis (5% auf Level 1, +0,5% pro weiterem Starter-Level). Unabhängig vom Hochspannungs-Verteiler-Overdrive, beide stapeln sich.</div>';
             }
         } else if (task && task.effect === 'player_xp') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledKinetikXP(level), scaledKinetikXP(nextLevel), 'Spieler-XP pro Zyklus');
@@ -2904,9 +2964,9 @@
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Abschluss des Zeitreise-Kreislaufs · 30min · 1-5 Chronos-Zellen, Artefakt nur bei korrektem Horizont-Zieljahr';
         }
         if (roomType === 'OSZILLATIONS-KAMMER') {
-            const starter = gameState.agents.find(a => a.isStarter);
+            const starter = window.kraftAgent();
             const boostPreview = starter ? (5 + (starter.level - 1) * 0.5) : 5;
-            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Nur Agent #1 (Starter) · 15h · Belohnung: 1 Materiezelle · <b style="color:#c060ff;">Während aktiv: +' + boostPreview.toFixed(1).replace('.0', '') + '% Zeit-Boost für alle Agenten</b>';
+            return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · Nur Agent #1 (Starter) oder Chef · 15h · Belohnung: 1 Materiezelle · <b style="color:#c060ff;">Während aktiv: +' + boostPreview.toFixed(1).replace('.0', '') + '% Zeit-Boost für alle Agenten</b>';
         }
         if (roomType === 'SUBRAUM-NEXUS') {
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · VIP-Raum · immer 100 Credits/h passiv · mit Agent zusätzlich alle 3h 1 Materiezelle · Detailansicht mit mehreren Interaktionen';
@@ -5387,7 +5447,7 @@ window.startForgeJourney = function() {
             agent.state = 'journey_mission';
             agent.taskStartTs = Date.now();
             const forgeBaseMinutes = Math.max(30, FORGE_MISSION_HOURS * 60 - scaledForgeMissionMinutesReduction(roomLevelOf('TEMPORAL TIME FORGE')));
-            agent.taskDurationMs = agentScaledDurationMs(forgeBaseMinutes / 60, agent.level, agent.isStarter);
+            agent.taskDurationMs = agentScaledDurationMs(forgeBaseMinutes / 60, agent.level, starterKraft(agent));
             saveGameState();
             renderBunkerAgentVisuals();
             renderForgeStatus();
@@ -6816,8 +6876,8 @@ function sammleBoosts() {
     if (isAdminSession && testTempo) passiv.push(['Admin-Testmodus', 'Agenten-Zeiten dauern nur 5%']);
 
     if (gameState.agentSystemUnlocked) gameState.agents.forEach(a => {
-        const pct = Math.min(90, (a.level - 1) * 5 + (a.isStarter ? 5 : 0));
-        if (pct > 0) agenten.push([(a.isStarter ? '★ Agent' : 'Agent') + ' · LVL ' + a.level, pct + '% schneller']);
+        const pct = Math.min(90, (a.level - 1) * 5 + (starterKraft(a) ? 5 : 0));
+        if (pct > 0) agenten.push([(starterKraft(a) ? '★ Agent' : 'Agent') + ' · LVL ' + a.level, pct + '% schneller']);
     });
     return { aktiv, passiv, agenten };
 }

@@ -83,7 +83,7 @@ function sichtbaresStockwerk() {
 
 function baueGestalt(agent) {
     const el = document.createElement('div');
-    el.className = 'echo-gestalt' + (agent.isStarter ? ' bunker-agent-starter' : '');
+    el.className = 'echo-gestalt' + (agent.isStarter ? ' bunker-agent-starter' : agent.isChef ? ' bunker-agent-chef' : '');
     el.innerHTML = '<div class="echo-bild"><div class="echo-lvl">Lvl ' + (parseInt(agent.level, 10) || 1) + '</div><div class="bunker-figure"></div></div>';
     el.onclick = (ev) => { ev.stopPropagation(); fange(el); };
     return el;

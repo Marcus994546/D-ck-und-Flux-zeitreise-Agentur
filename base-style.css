@@ -1482,6 +1482,10 @@
    zusätzlich als zusammengesetzter Selektor ohne Leerzeichen. */
 .bunker-figure.bunker-agent-starter::before { background: #ffd700; box-shadow: 0 0 12px #ffd700; }
 .bunker-figure.bunker-agent-starter::after { background: #c9a600; }
+/* Der Chef: ebenfalls gelblich, aber ein helles Zitronengelb statt Gold. */
+.bunker-agent-chef .bunker-agent-level { color: #eeff66; border-color: #eeff66; box-shadow: 0 0 8px rgba(238,255,102,0.6); }
+.bunker-agent-chef .bunker-figure::before, .bunker-figure.bunker-agent-chef::before { background: #eeff66; box-shadow: 0 0 12px #eeff66; }
+.bunker-agent-chef .bunker-figure::after, .bunker-figure.bunker-agent-chef::after { background: #b8cc33; }
 .bunker-agent-wait {
     font-size: 0.5em; color: #ffaa00; background: rgba(30,15,0,0.85); border: 1px solid #ffaa00;
     border-radius: 3px; padding: 1px 4px; margin-top: 2px; white-space: nowrap;

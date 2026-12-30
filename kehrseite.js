@@ -1,8 +1,10 @@
-// DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor (tor.js); ganz unten führt es zurück. Raum für Raum erforschen (Licht an oder aus,
-// manches nur nachts), Funde auf der Ermittlungstafel verbinden, Aufgaben lösen, am Ende den Schluss ziehen.
+// DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor (tor.js); ganz unten führt es zurück. Alle Räume sind da, mit den
+// eigenen Möbeln, nur vermodert. Raum für Raum erforschen (Licht an oder aus, manches nur nachts), Funde auf der
+// Ermittlungstafel verbinden, Aufgaben lösen, am Ende den Schluss ziehen. Ist der Starter-Agent drüben, läuft er mit.
 // Texte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
-    const STROM_MAX = 15, TAKT_TAG = 5 * 60000, TAKT_NACHT = 10 * 60000, ENDE_STROM = 10;
+    const STROM_MAX = 20, TAKT_TAG = 4 * 60000, TAKT_NACHT = 8 * 60000, ENDE_STROM = 10;
+    const SCHLUESSEL = ['z', 'a', 'q', 's', 't', 'i', 'n']; // ihre Aufgaben öffnen nacheinander die Teile 1 bis 7
     const istNacht = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
     const daten = () => window.KEHRSEITE;
 
@@ -10,8 +12,10 @@
     function stand() {
         if (!gameState.kehrseite || typeof gameState.kehrseite !== 'object') gameState.kehrseite = {};
         const s = gameState.kehrseite;
-        ['funde', 'aufgaben', 'erkenntnisse', 'licht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+        ['funde', 'aufgaben', 'erkenntnisse', 'licht', 'besucht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
         if (typeof s.strom !== 'number') { s.strom = STROM_MAX; s.stromTs = Date.now(); }
+        // Die größere Geschichte: ein früher gezogener Schluss gilt neu, die Belohnung gibt es nicht zweimal.
+        if (s.fassung !== 2) { s.fassung = 2; if (s.ende) { s.belohnt = true; delete s.ende; } }
         return s;
     }
     const sichern = () => { saveGameState(); };
@@ -38,6 +42,8 @@
     const starter = () => (gameState.agents || []).find(a => a.isStarter);
     const agentName = () => { const a = starter(); return (a && a.name) || 'Nummer Eins'; };
     const text = t => t.replace(/\{AGENT\}/g, agentName()).replace(/\{NAME\}/g, currentAgentName);
+    const mitBegleiter = () => { const a = starter(); return !!a && a.state === 'drueben'; };
+    const anzeigeName = typ => typ === 'OSZILLATIONS-KAMMER' ? 'OFFIZIERS-SUITE' : typ;
 
     // ---------- Hilfen ----------
     const el = (tag, klasse, inhalt) => {
@@ -55,40 +61,116 @@
     const ton = (freq, dauer) => playBeepBase(freq, dauer);
     const surren = m => { if (window.vibriere) window.vibriere(m); };
 
-    const raumOffen = i => i === 0 || !!stand().ende || stand().aufgaben.includes(daten().raeume[i - 1].id);
     const gefunden = f => stand().funde.includes(f.id);
     const offeneFunde = raum => raum.funde.filter(f => !gefunden(f));
+    const raumOffen = raum => !!stand().ende || raum.teil === 0 || stand().aufgaben.includes(SCHLUESSEL[raum.teil - 1]);
     // Die Aufgabe wartet, bis alles gefunden ist, was nicht an die Nacht gebunden ist.
     const aufgabeBereit = raum => raum.aufgabe && !offeneFunde(raum).some(f => f.art !== 'nacht');
     const erhellt = () => !!stand().ende;
 
-    // ---------- Bilder ----------
-    const bett = (x, y, heil) => '<g transform="translate(' + x + ' ' + y + ')' + (heil ? '' : ' rotate(4)') + '" fill="#2a241d" stroke="#4a4033"><rect width="44" height="7"/><rect y="-6" width="10" height="6" fill="#57534a"/><path d="M2 7v12M42 7v' + (heil ? 12 : 5) + '" stroke-width="3"/></g>';
-    const schrank = (x, winkel) => '<g transform="translate(' + x + ' 92) rotate(' + winkel + ')"><rect x="-13" y="-62" width="26" height="62" fill="#161a1a" stroke="#3a4444"/><path d="M-9-52H9M-9-40H9M-9-28H9M-9-16H9" stroke="#2c3636" stroke-width="3"/></g>';
-    const MOEBEL = {
-        z: '<g stroke="#4a4033" fill="#2a241d"><path d="M70 92l52-8v7l-52 8z"/><path d="M74 98v18M118 91v14" stroke-width="4"/></g><g fill="#0b0d0d" stroke="#3a4444" transform="rotate(-14 100 74)"><rect x="86" y="62" width="28" height="19"/></g><circle cx="100" cy="28" r="12" fill="#1c1d18" stroke="#7a7460" stroke-width="2"/><path d="M100 28h8M100 28l1 10" stroke="#b9b29a" stroke-width="1.5"/>' + schrank(168, -9),
-        a: '<g stroke="#4a4033" stroke-width="3" fill="none"><path d="M18 24l6 86M62 20l4 88M20 46l43-5M22 74l43-2M128 30l-8 80M170 34l-6 78M126 54l43 4M122 84l43 2"/></g><g fill="#3b3527"><rect x="30" y="34" width="10" height="9"/><rect x="48" y="66" width="8" height="7" transform="rotate(20 52 70)"/><rect x="138" y="44" width="11" height="10"/><path d="M78 106l14-3 3 6-15 2zM96 112l12-2 1 5-13 1z"/></g>',
-        q: bett(16, 56) + bett(16, 92) + bett(100, 50) + bett(100, 94) + bett(152, 78, true),
-        s: schrank(44, -16) + schrank(92, 4) + schrank(146, 24) + '<g fill="none" stroke="#31402f" stroke-width="2"><path d="M0 100q40-20 70 6t80-2t50 10M20 0q10 40 44 50t30 44M180 0q-20 30-6 56t-24 46"/></g><circle cx="94" cy="62" r="2" fill="#3f6"/>',
-        t: '<g fill="#2a241d" stroke="#4a4033"><rect x="44" y="80" width="112" height="9"/><path d="M52 89v26M148 89v26" stroke-width="5"/></g><g fill="#463c2c"><rect x="86" y="68" width="22" height="12" transform="rotate(-8 97 74)"/><circle cx="66" cy="75" r="5"/><path d="M122 80l18-12 3 4-16 11z"/></g><g stroke="#6b5a34" stroke-width="4" fill="none"><path d="M140 0v22l-20 14"/></g><circle cx="140" cy="22" r="5" fill="#2a241d" stroke="#8a6a20"/>',
-        i: '<path d="M70 108V34q30-22 60 0v74z" fill="#0c0e10" stroke="#3a4348" stroke-width="3"/><path d="M84 30l8 22-9 12 12 22-6 14M116 34l-9 18 8 16-10 24" stroke="#2b3338" fill="none" stroke-width="1.5"/><rect x="142" y="20" width="30" height="24" fill="#2b2410" stroke="#8a6f25" stroke-width="2"/><path d="M147 28h20M147 33h20M147 38h14" stroke="#6b5720"/>',
-        n: '<circle cx="100" cy="62" r="34" fill="#0d0f18" stroke="#3a3f66" stroke-width="3"/><circle cx="100" cy="62" r="21" fill="none" stroke="#2c3052" stroke-width="2" stroke-dasharray="9 6"/><circle cx="100" cy="62" r="7" fill="#1b1e33"/><path d="M0 20q50 8 66 34M200 18q-50 12-66 38M24 120q20-30 50-40M180 120q-24-26-52-38" stroke="#2c3052" fill="none" stroke-width="3"/>',
-        // Dasselbe Tor von hinten: schief, gesprungen, kalt.
-        tor: '<path d="M58 108V46q42-48 84 0v62z" fill="#07090a" stroke="#3a4040" stroke-width="4"/><path d="M63 108V49q37-40 74 0v59z" fill="#151310"/>'
-            + '<g stroke="#07070a" stroke-width="2" fill="none"><path d="M76 35v73M89 27v81M112 27v81M125 36v72"/></g><path d="M100 22L98 54l4 24-3 30" stroke="#000" stroke-width="3" fill="none"/><path d="M100 46L99 68l2 20" stroke="#9fd6ff" stroke-width="1.2" fill="none" opacity="0.7"/>'
-            + '<g fill="#23262a"><path d="M63 56l33 2v6l-33-2z"/><path d="M106 62l31-6v6l-31 7z"/><path d="M63 90h74v6H63z"/></g><g fill="none" stroke="#585048" stroke-width="2"><circle cx="92" cy="76" r="4"/><circle cx="109" cy="79" r="4" transform="rotate(20 109 79)"/></g>'
-            + '<path d="M128 108l3-15 4 6 2-12v21z" fill="#030302"/>',
-        o: '<circle cx="48" cy="54" r="34" fill="#ffb347" opacity="0.13"/><circle cx="48" cy="54" r="17" fill="#ffb347" opacity="0.2"/><g stroke="#8a6a30" fill="#ffd27a"><path d="M48 0v44" fill="none"/><path d="M42 44h12l3 14h-18z"/></g><g fill="#2a241d" stroke="#4a4033"><path d="M112 66h4v32h-4zM112 92h26v5h-26zM116 97v18M134 97v18"/></g><g fill="#1a1c22" stroke="#6a6f80"><circle cx="126" cy="72" r="7"/><path d="M118 80q8-3 16 0l2 20h-20z"/></g>' + bett(146, 96, true)
+    // Die Räume in der Reihenfolge der eigenen Basis (Zentrale oben).
+    function raeume() {
+        const gebaut = (gameState.baseData || []).map(r => r.type === 'VAKUUM-SCHMIEDE' ? 'TEMPORAL TIME FORGE' : r.type);
+        const platz = r => { const i = gebaut.indexOf(r.typ); return r.typ === 'ZENTRALE' ? -1 : i < 0 ? 999 : i; };
+        return daten().raeume.slice().sort((a, b) => platz(a) - platz(b));
+    }
+
+    // ---------- Gegenstände ---------- (gezeichnet auf 40 x 40)
+    const papier = (strich) => '<path d="M9 6l20-2 4 27-21 4z" fill="#cbbd92" stroke="#6b5c38"/><path d="' + strich + '" stroke="#5a4a2a" stroke-width="1.4" fill="none"/>';
+    const DINGE = {
+        uhr: '<circle cx="20" cy="20" r="15" fill="#d8d0b4" stroke="#6a5a34" stroke-width="3"/><path d="M20 20l8 1M20 20l1 11" stroke="#222" stroke-width="2"/><path d="M11 9l6 12-3 9" stroke="#555" fill="none"/>',
+        zettel: papier('M13 13l14-1M14 18l12-1M14 23l13-1M15 28l8-1'),
+        karte: '<path d="M5 13l29-4 3 19-29 4z" fill="#b9a878" stroke="#5f5030"/><path d="M10 17l20-3M11 22l17-2M12 27l12-2" stroke="#4a3c20" stroke-width="1.3"/><circle cx="31" cy="14" r="2" fill="#7a2a20"/>',
+        striche: '<g stroke="#e8f4e8" stroke-width="2" fill="none"><path d="M5 10v18M10 9v19M15 11v17M20 10v18M3 24L23 13M28 10v18M33 11v16"/></g>',
+        decke: '<path d="M2 30q8-12 20-8t16 6v7H2z" fill="#5c3a34" stroke="#2c1a18"/><path d="M5 25q6-9 13-3-4 7-13 3z" fill="#b9b2a0" stroke="#6a6458"/><path d="M12 33l22-3" stroke="#8a5a50"/>',
+        schirm: '<rect x="4" y="7" width="32" height="24" rx="2" fill="#0a140c" stroke="#5a6a5a" stroke-width="2"/><path d="M8 13h18M8 18h24M8 23h12" stroke="#5be07a" stroke-width="1.8"/><path d="M14 31h12l2 5H12z" fill="#333a33"/>',
+        spule: '<path d="M10 34h20M14 34V8M26 34V8" stroke="#555" stroke-width="3" fill="none"/><path d="M11 11h18M11 16h18M11 21h18M11 26h18M11 31h18" stroke="#c87a30" stroke-width="3"/><circle cx="20" cy="6" r="4" fill="#8a9aa0"/>',
+        hebel: '<rect x="6" y="14" width="28" height="22" rx="2" fill="#3a3f36" stroke="#181a16"/><path d="M20 26L30 7" stroke="#9aa" stroke-width="4"/><circle cx="31" cy="6" r="4" fill="#a23a2a"/><path d="M8 20l20 6" stroke="#c9ced0" stroke-width="3"/><circle cx="29" cy="26" r="3.5" fill="none" stroke="#c9ced0" stroke-width="2"/>',
+        vitrine: '<path d="M7 28V10q13-8 26 0v18z" fill="rgba(160,210,220,0.18)" stroke="#8ab" stroke-width="1.5"/><path d="M14 28q6-14 12 0z" fill="#b59a4a"/><rect x="4" y="28" width="32" height="8" fill="#4a3a28" stroke="#22180e"/><path d="M12 9l7 11-4 7" stroke="#cde" fill="none"/>',
+        spuren: '<g fill="#d8cfa8" opacity="0.9"><ellipse cx="11" cy="28" rx="4" ry="7" transform="rotate(20 11 28)"/><circle cx="14" cy="18" r="2.5"/><ellipse cx="28" cy="18" rx="4" ry="7" transform="rotate(25 28 18)"/><circle cx="32" cy="8" r="2.5"/></g>',
+        liste: '<rect x="8" y="5" width="24" height="31" rx="2" fill="#6a5230" stroke="#2c2010"/><rect x="11" y="9" width="18" height="24" fill="#d8cfae"/><path d="M13 13l2 2 3-4M13 19l2 2 3-4M13 25l2 2 3-4M20 14h7M20 20h7M20 26h7" stroke="#3a4a2a" stroke-width="1.3" fill="none"/><rect x="15" y="3" width="10" height="5" fill="#999"/>',
+        kreide: '<rect x="2" y="7" width="36" height="26" fill="#142018" stroke="#6a5230" stroke-width="3"/><path d="M7 14h10M20 14h5M7 20h7M17 19l4 4M21 19l-4 4M26 20h7" stroke="#e6ecdc" stroke-width="1.4" fill="none"/><ellipse cx="20" cy="27" rx="12" ry="4" fill="none" stroke="#e6ecdc"/>',
+        schild: '<path d="M14 8l6-5 6 5" stroke="#888" fill="none"/><rect x="4" y="9" width="32" height="15" rx="2" fill="#8a7a4a" stroke="#3a3018"/><path d="M9 15h22M12 20h16" stroke="#241c08" stroke-width="2"/>',
+        kissen: '<path d="M5 24q2-13 15-10t15 10q-3 10-15 8T5 24z" fill="#d6cfbc" stroke="#7a7260"/><ellipse cx="20" cy="23" rx="8" ry="4" fill="#b4ab94"/><path d="M8 34h26" stroke="#e8b860" stroke-width="2" opacity="0.6"/>',
+        kalender: '<rect x="7" y="8" width="26" height="28" fill="#ded6ba" stroke="#5a4a30"/><rect x="7" y="8" width="26" height="7" fill="#7a3428"/><path d="M11 19l4 4M15 19l-4 4M18 19l4 4M22 19l-4 4M25 19l4 4M29 19l-4 4M11 27l4 4M15 27l-4 4M18 27l4 4M22 27l-4 4" stroke="#2a2a2a" stroke-width="1.3"/>',
+        stiefel: '<g fill="#4a3a26" stroke="#1c1408"><path d="M7 8h9v19h5q3 1 3 7H7z"/><path d="M22 10h9v19h5q2 1 2 5H22z"/></g><path d="M7 31h17M22 31h16" stroke="#7fe8d8" stroke-width="1.2" opacity="0.7"/>',
+        kuchen: '<path d="M7 22h26v12H7z" fill="#8a5a40" stroke="#3a2014"/><path d="M7 22q3 5 6.5 0t6.5 0 6.5 0 6.5 0v-3H7z" fill="#e8dcc4"/><rect x="18" y="9" width="4" height="11" fill="#c8d8e8"/><path d="M20 9V5" stroke="#444"/><path d="M5 36h30" stroke="#9cc" stroke-width="2"/>',
+        glas: '<path d="M11 13h18v22q-9 4-18 0z" fill="rgba(170,210,200,0.22)" stroke="#9ab"/><rect x="12" y="7" width="16" height="6" fill="#8a6a30"/><g fill="#c8a850"><circle cx="16" cy="30" r="2.5"/><circle cx="23" cy="32" r="2.5"/><circle cx="21" cy="26" r="2.5"/><circle cx="26" cy="27" r="2"/></g><rect x="14" y="17" width="12" height="7" fill="#d8cfae"/>',
+        band: '<rect x="3" y="10" width="34" height="23" rx="2" fill="#3a332a" stroke="#14100a"/><g fill="#1a1712" stroke="#a89a78" stroke-width="1.5"><circle cx="13" cy="21" r="7"/><circle cx="28" cy="21" r="7"/></g><g fill="#a89a78"><circle cx="13" cy="21" r="2"/><circle cx="28" cy="21" r="2"/></g><circle cx="33" cy="30" r="1.6" fill="#f55"/>',
+        protokoll: '<path d="M8 4h20v26q-4 6-12 4t-8 4z" fill="#d8d2bc" stroke="#6a6450"/><path d="M11 10h14M11 15h11M11 20h14M11 25h8" stroke="#2a3a2a" stroke-width="1.3"/><circle cx="31" cy="30" r="5" fill="#555"/>',
+        plan: '<path d="M4 9l31-3 2 26-31 3z" fill="#1c3350" stroke="#8ab"/><path d="M9 14h12v9H9zM21 18h9v11M13 23v6h12" stroke="#bfe0ff" stroke-width="1.2" fill="none"/>',
+        led: '<rect x="8" y="12" width="24" height="24" rx="2" fill="#20251f" stroke="#4a554a"/><path d="M12 28h16M12 32h16" stroke="#333d33" stroke-width="2"/><circle cx="20" cy="20" r="7" fill="#39ff88" opacity="0.3"/><circle cx="20" cy="20" r="3.5" fill="#aaffc8"/>',
+        funk: '<rect x="6" y="17" width="28" height="19" rx="2" fill="#3a4236" stroke="#14180f"/><path d="M28 17L34 3" stroke="#999" stroke-width="2"/><circle cx="14" cy="26" r="5" fill="#14180f" stroke="#778"/><path d="M22 23h9M22 27h9M22 31h9" stroke="#8a9a80"/>',
+        riss: '<path d="M21 2l-5 11 6 7-7 9 4 9" stroke="#cfa0ff" stroke-width="5" fill="none" opacity="0.35"/><path d="M21 2l-5 11 6 7-7 9 4 9" stroke="#f4eaff" stroke-width="1.5" fill="none"/>',
+        streifen: '<path d="M2 16h30q6 0 6 6t-6 6H2z" fill="#d8d2bc" stroke="#6a6450"/><path d="M5 22h7l2-6 3 12 2-6h12" stroke="#a02a20" stroke-width="1.4" fill="none"/>',
+        buch: '<path d="M6 8q8-4 14 1 6-5 14-1v25q-8-4-14 1-6-5-14-1z" fill="#d8cfae" stroke="#4a3a20" stroke-width="1.5"/><path d="M20 9v25M9 14l8 1M9 19l8 1M23 15l8-1M23 20l8-1M23 25l5-1" stroke="#5a4a2a"/>',
+        hand: '<path d="M13 34q-6-8-6-14 3-2 5 4V9q3-2 4 1v10V6q3-2 4 0v14V8q3-2 4 1v12l1-7q3-1 4 1l-2 12q-2 8-7 7z" fill="#0a0706" stroke="#c86a30" stroke-width="1.5"/>',
+        arm: '<path d="M8 36h14M15 36V24l12-12 7 5" stroke="#8a8f94" stroke-width="4" fill="none"/><circle cx="15" cy="24" r="3" fill="#c8a040"/><circle cx="27" cy="12" r="3" fill="#c8a040"/><path d="M33 16l4 1M33 18l1 5" stroke="#ccc" stroke-width="2"/>',
+        kurbel: '<path d="M4 9l31-3 2 26-31 3z" fill="#cbbd92" stroke="#6b5c38"/><g stroke="#4a3a20" fill="none"><circle cx="16" cy="20" r="7"/><circle cx="16" cy="20" r="2"/><circle cx="28" cy="24" r="4"/><path d="M16 20l10-10h5M16 13v14M9 20h14"/></g>',
+        orden: '<path d="M10 6l8 14M24 6l-8 14" stroke="#7a3428" stroke-width="5"/><circle cx="17" cy="26" r="8" fill="#a8883a" stroke="#4a3810" stroke-width="2"/><circle cx="17" cy="26" r="3" fill="none" stroke="#4a3810"/><rect x="23" y="29" width="15" height="7" fill="#8a7a4a" stroke="#3a3018"/><path d="M26 33h9" stroke="#241c08"/>',
+        generator: '<rect x="5" y="18" width="30" height="18" rx="2" fill="#5a4a36" stroke="#22180c"/><circle cx="13" cy="27" r="6" fill="#20242a" stroke="#99a"/><path d="M13 22v10M8 27h10" stroke="#99a"/><path d="M22 18q2-12 6 0t6-8" stroke="#aaa" stroke-width="2" fill="none"/><circle cx="29" cy="27" r="3.5" fill="#ffb347"/>',
+        asche: '<path d="M5 24h30l-4 9H9z" fill="#6a6e72" stroke="#2a2c2e"/><ellipse cx="20" cy="24" rx="15" ry="5" fill="#3a3632"/><path d="M13 24l12-3M16 21l11 4" stroke="#1a1410" stroke-width="3"/><circle cx="19" cy="23" r="2" fill="#ff7a30"/><g fill="#8a8a7a"><circle cx="4" cy="35" r="3"/><circle cx="36" cy="35" r="3"/><circle cx="20" cy="37" r="3"/></g>',
+        tafel: '<rect x="7" y="4" width="26" height="32" rx="2" fill="#3a2f12" stroke="#8a6a20" stroke-width="2"/><path d="M12 11h16M12 17h16M12 23h16M12 29h11" stroke="#b8963a" stroke-width="1.6"/><path d="M7 4l12 16-12 8z" fill="#000" opacity="0.45"/>',
+        logbuch: '<path d="M7 7h26v28H7z" fill="#4a2a22" stroke="#1c0c08"/><path d="M11 7v28" stroke="#1c0c08" stroke-width="2"/><rect x="15" y="12" width="14" height="8" fill="#cbbd92"/><path d="M17 16h10" stroke="#3a2a10"/><path d="M26 7l7 0v9z" fill="#111"/>',
+        schatten: '<g fill="#000" opacity="0.92"><circle cx="20" cy="9" r="6"/><path d="M11 17h18l4 14-5 1-2-8v14h-12V24l-2 8-5-1z"/></g><path d="M4 6l8 8-3 2 7 7M36 8l-8 7 3 3-6 6" stroke="#9fd6ff" stroke-width="1.2" fill="none" opacity="0.8"/>',
+        projektor: '<path d="M11 36h18l-3-9H14z" fill="#2a3038" stroke="#667"/><path d="M14 27L5 6h30l-9 21z" fill="rgba(160,120,255,0.22)"/><path d="M12 14h5M19 14h5M26 14h5" stroke="#cfb0ff" stroke-width="2.5"/><rect x="24" y="24" width="12" height="10" fill="#e8d860" transform="rotate(8 30 29)"/>',
+        prothese: '<g stroke="#2a2e32" fill="#a8b0b6"><path d="M4 26h12v9H4z"/><path d="M16 25l9-3 3 4-7 5h-5z"/><path d="M25 21l8-5 2 3-7 6zM27 27l10-2v4l-9 2zM23 32l8 4-3 3-8-6z"/></g><g fill="#444"><circle cx="17" cy="29" r="2"/><circle cx="26" cy="24" r="1.6"/></g>',
+        maschine: '<circle cx="20" cy="20" r="15" fill="#0d0f18" stroke="#6a70a8" stroke-width="3"/><circle cx="20" cy="20" r="9" fill="none" stroke="#4a5080" stroke-width="2" stroke-dasharray="6 4"/><g fill="#b09050"><circle cx="18" cy="21" r="2"/><circle cx="22" cy="18" r="1.6"/><circle cx="22" cy="23" r="1.4"/></g>',
+        holo: '<ellipse cx="20" cy="35" rx="13" ry="3" fill="#2a3038"/><path d="M9 33L4 5h32l-5 28z" fill="rgba(110,230,255,0.14)"/><g stroke="#9feaff" fill="none" stroke-width="1.5"><circle cx="20" cy="14" r="7"/><path d="M10 30q10-14 20 0M8 10h24M8 18h24M8 26h24" opacity="0.6"/></g>',
+        ritz: '<g stroke="#d8d0b0" stroke-width="1.3" fill="none"><path d="M5 12h30M7 19h28M4 26h31M8 33h26" stroke-dasharray="5 2 9 2 3 2"/></g><path d="M30 4l8 8-4 4-8-8z" fill="#888"/>',
+        lampe: '<circle cx="20" cy="17" r="15" fill="#ffb347" opacity="0.28"/><path d="M13 10h14l4 14H9z" fill="#ffd27a" stroke="#8a6a30"/><path d="M20 24v10M12 35h16" stroke="#8a6a30" stroke-width="3"/><path d="M27 34l8-4v-5" stroke="#aaa" stroke-width="2" fill="none"/>',
+        person: '<g fill="#4a3a20"><path d="M7 20h4v18H7zM7 29h24v4H7zM27 33h4v5h-4z"/></g><circle cx="21" cy="8" r="6" fill="#c9b36a"/><path d="M14 15h13l2 14H16l-3-8z" fill="#8a7430"/><path d="M19 29h13v8h-5v-4h-8z" fill="#6a5a26"/><path d="M17 5q4-5 9 0" stroke="#eee" stroke-width="2" fill="none"/>',
+        tagebuch: '<path d="M8 9h22v27H8z" fill="#5a4426" stroke="#241808"/><path d="M30 11l3 2v25l-3-2z" fill="#cbbd92"/><path d="M13 17h12M13 22h9" stroke="#e8c860" stroke-width="1.6"/><path d="M22 9v15l3-3 3 3V9z" fill="#8a2a20"/>'
     };
-    function raumBild(raum, heil) {
-        const verfall = '<g stroke="#07080a" stroke-width="1.2" fill="none"><path d="M40 16l8 20-6 12 10 18M150 16l-4 14 10 16-6 22M110 96l4-14-8-10"/></g>'
-            + '<g fill="#33502a" opacity="0.45"><path d="M24 96V78q8 2 8 9q10 0 9 9zM176 16v20q-9 0-7-8q-10-2-6-12zM96 96q6-8 14 0z"/></g>'
-            + '<path d="M0 0l70 26 4-6L16 0zM200 4l-58 30-3-5 48-29h13z" fill="#221c12"/>';
-        return '<svg viewBox="0 0 200 120" preserveAspectRatio="none">'
-            + '<rect width="200" height="120" fill="#14150f"/><path d="M0 0L24 16V96L0 120Z" fill="#0d0e0a"/><path d="M200 0L176 16V96L200 120Z" fill="#0d0e0a"/><path d="M0 120L24 96H176L200 120Z" fill="#1a1812"/>'
-            + '<path d="M24 16H176V96H24Z" fill="#191b13"/>'
-            + (heil ? '<circle cx="100" cy="0" r="46" fill="#ffd27a" opacity="0.14"/><path d="M92 0h16l-3 8h-10z" fill="#ffe9a8"/>' : verfall)
-            + (heil ? MOEBEL[raum.id].replace(/ ?rotate\([^)]*\)/g, '') : MOEBEL[raum.id]) + '</svg>';
+    const dingBild = name => '<svg viewBox="0 0 40 40">' + (DINGE[name] || DINGE.zettel) + '</svg>';
+
+    // ---------- Räume mit den eigenen Möbeln, vermodert ----------
+    const WAENDE = '<div class="r-ceiling"></div><div class="r-left"></div><div class="r-right"></div><div class="r-back"></div><div class="r-floor"><div class="r-floor-grid"></div></div>';
+    const zahl = (name, i) => { let h = i * 31; for (let n = 0; n < name.length; n++) h = (h * 33 + name.charCodeAt(n)) % 100003; return h; };
+    function verfallBild(typ) {
+        const risse = '<path d="M64 28l14 34-9 20 17 30-6 22M268 24l-10 30 18 26-8 40M180 178l8-30-14-22M44 120l26 12 6 20" stroke="#04050a" stroke-width="1.6" fill="none"/>';
+        const moos = '<g fill="#3c5a2c" opacity="0.55"><path d="M0 250v-48q16 4 14 22q24-2 20 26zM340 250v-62q-18 4-14 24q-22 4-12 38zM286 30v30q-14 0-10-14q-18-4-8-16zM96 30q8 22 22 4v-4zM120 250q14-18 34 0z"/></g>';
+        const netze = '<g stroke="#c8ccc0" stroke-width="0.7" fill="none" opacity="0.35"><path d="M0 0l52 52M0 0l18 66M0 0l68 16M10 37q12 2 27-9M16 57q20 0 41-30M340 0l-48 44M340 0l-14 62M340 0l-66 12M328 33q-12 4-28-9M322 54q-22-4-42-28"/></g>';
+        const schutt = '<g fill="#1d1a12" stroke="#0a0906"><path d="M14 246l20-18 16 8 12-6 8 16zM256 248l12-20 22 6 10-10 24 24z"/><path d="M150 244l52-10 4 7-52 11z" fill="#2a2114"/></g>';
+        const kabel = '<path d="M150 0q6 40 28 46t26 34" stroke="#0d0d0d" stroke-width="3" fill="none"/>';
+        const gespiegelt = zahl(typ, 1) % 2 ? ' transform="translate(340 0) scale(-1 1)"' : '';
+        return '<svg viewBox="0 0 340 250" preserveAspectRatio="none"><g' + gespiegelt + '>' + risse + moos + netze + schutt + (zahl(typ, 2) % 3 ? kabel : '') + '</g></svg>';
+    }
+    // box muss schon im Dokument hängen und eine eigene id haben.
+    function moebliere(box, typ) {
+        const alt = window._roomAreaTargetId;
+        window._roomAreaTargetId = box.id;
+        try {
+            window.reloadFurniture(typ);
+            if (typ === 'ARTEFAKT-ARCHIV' && typeof placeArtifactsInShelves === 'function') placeArtifactsInShelves();
+        } catch (e) { console.error('Kehrseite: Möbel für ' + typ, e); }
+        window._roomAreaTargetId = alt || 'room-area';
+        if (erhellt()) return;
+        // Alles steht ein wenig schief.
+        box.querySelectorAll(':scope > .fixed-item').forEach((ding, i) => {
+            const z = zahl(typ, i) % 11 - 5;
+            ding.style.rotate = (ding.offsetWidth > 150 ? z / 4 : z) + 'deg';
+            ding.style.translate = '0 ' + Math.abs(z) % 4 + 'px';
+        });
+        const deko = el('div', 'ks-deko');
+        deko.innerHTML = verfallBild(typ);
+        box.appendChild(deko);
+    }
+
+    // Der eigene Starter-Agent, wenn er mit drüben ist.
+    const begleiterFigur = () => mitBegleiter() ? '<div class="ks-begleiter bunker-agent-starter"><div class="bunker-figure"></div></div>' : '';
+
+    function torBild(heil) {
+        return '<svg viewBox="0 0 340 250" preserveAspectRatio="xMidYMid slice"><rect width="340" height="250" fill="' + (heil ? '#2a2618' : '#101109') + '"/>'
+            + '<path d="M0 214h340v36H0z" fill="#1a1812"/>'
+            + '<path d="M98 214V92q72-96 144 0v122z" fill="#07090a" stroke="#454b44" stroke-width="7"/>'
+            + '<path d="M108 214V97q62-80 124 0v117z" fill="#17130e"/>'
+            + '<g stroke="#08070a" stroke-width="3" fill="none"><path d="M128 74v140M150 52v162M190 52v162M212 74v140"/></g>'
+            + '<path d="M170 42l-4 62 8 48-6 62" stroke="#000" stroke-width="5" fill="none"/><path d="M170 84l-2 44 4 40" stroke="#39ff88" stroke-width="1.6" fill="none" opacity="0.8"/>'
+            + '<g fill="#2a2e2a"><path d="M108 108l54 3v10l-54-3zM181 118l51-10v10l-51 11zM108 170h124v10H108z"/></g>'
+            + '<g fill="none" stroke="#6a6050" stroke-width="3"><circle cx="156" cy="142" r="7"/><circle cx="186" cy="147" r="7"/></g>'
+            + (heil ? '' : verfallBild('tor').replace(/^<svg[^>]*>|<\/svg>$/g, ''))
+            + '</svg>';
     }
 
     const stil = el('style');
@@ -107,31 +189,58 @@
         #kehrseite .ks-knopf.leise { border-color:#2a3022; color:#707a5e; }
         #kehrseite .ks-knopf.warm { border-color:#e8c860; color:#ffe9a8; box-shadow:0 0 12px rgba(232,200,96,0.35); }
         #kehrseite .ks-knopf:disabled { opacity:0.4; cursor:default; }
-        #kehrseite .ks-etage { display:flex; gap:10px; align-items:stretch; height:96px; padding:4px; border:1px solid #23281b; border-radius:5px; background:#0b0d08; cursor:pointer; }
-        #kehrseite .ks-etage.zu { cursor:default; opacity:0.45; }
-        #kehrseite .ks-klein { position:relative; width:140px; flex-shrink:0; border-radius:4px; overflow:hidden; filter:saturate(0.5) brightness(0.7); }
-        #kehrseite .ks-etage.zu .ks-klein { filter:brightness(0.18); }
-        #kehrseite svg { display:block; width:100%; height:100%; }
+        #kehrseite .ks-etage { display:flex; gap:10px; align-items:stretch; height:128px; padding:4px; box-sizing:border-box; border:1px solid #23281b; border-radius:5px; background:#0b0d08; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 128px; flex-shrink:0; }
+        #kehrseite .ks-etage.zu { cursor:default; opacity:0.55; }
+        #kehrseite .ks-etage.neu { border-color:#e8c860; box-shadow:0 0 10px rgba(232,200,96,0.4); }
+        #kehrseite .ks-etage.raetsel .ks-info em { color:#e8c860; }
+        #kehrseite .ks-klein { position:relative; width:160px; flex-shrink:0; border-radius:4px; overflow:hidden; background:#090a07; pointer-events:none; }
+        #kehrseite .ks-etage.zu .ks-klein { filter:brightness(0.2); }
+        #kehrseite .ks-tor .ks-klein > svg { display:block; width:100%; height:100%; }
         #kehrseite .ks-info { display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; font-size:11px; color:#7a8468; }
-        #kehrseite .ks-info b { font-family:Orbitron, monospace; font-size:11px; letter-spacing:1px; color:#c7d6ae; overflow-wrap:break-word; }
+        #kehrseite .ks-info b { font-family:Orbitron, monospace; font-size:11px; letter-spacing:1px; color:#c7d6ae; overflow-wrap:anywhere; }
+        #kehrseite .ks-info em { font-style:normal; }
         #kehrseite .ks-satz { margin:0; text-align:center; font-size:12px; line-height:1.6; color:#8c9678; }
-        #kehrseite .ks-szene { position:relative; width:100%; aspect-ratio:5/3.4; border:1px solid #2a3022; border-radius:6px; overflow:hidden; }
-        #kehrseite .ks-szene .ks-dunkel { position:absolute; inset:0; background:radial-gradient(circle at 50% 30%, rgba(0,4,10,0.72), rgba(0,0,4,0.93)); transition:opacity 0.6s; pointer-events:none; }
+        #kehrseite .ks-szene { position:relative; width:100%; max-width:420px; height:250px; flex-shrink:0; margin:0 auto; border:1px solid #2a3022; border-radius:6px; overflow:hidden; background:#090a07; }
+        #kehrseite .ks-raum { border:0; border-radius:0; }
+        #kehrseite .ks-szene > .ks-raum { position:absolute; inset:0; height:100%; margin:0; }
+        #kehrseite .ks-raum > * { pointer-events:none; }
+        #kehrseite .ks-raum:not(.heil) .r-back { background:#10120c; border-color:#242a1c; }
+        #kehrseite .ks-raum:not(.heil) .r-floor { background:#19170f; }
+        #kehrseite .ks-raum:not(.heil) .r-left, #kehrseite .ks-raum:not(.heil) .r-right { background:#0c0d08; }
+        #kehrseite .ks-raum:not(.heil) .r-floor-grid { opacity:0.18; filter:sepia(1); }
+        #kehrseite .ks-szene .ks-raum:not(.heil) > .fixed-item { filter:sepia(0.75) saturate(0.55) brightness(0.68) contrast(1.05) !important; }
+        #kehrseite .ks-klein .ks-raum:not(.heil) { filter:sepia(0.7) saturate(0.6) brightness(0.85); }
+        #kehrseite .ks-klein .ks-raum:not(.heil) > .fixed-item { filter:none !important; box-shadow:none !important; }
+        #kehrseite .ks-raum:not(.heil) .fixed-item, #kehrseite .ks-raum:not(.heil) .fixed-item *, #kehrseite .ks-raum:not(.heil) .fixed-item::before, #kehrseite .ks-raum:not(.heil) .fixed-item::after, #kehrseite .ks-raum:not(.heil) .fixed-item *::before, #kehrseite .ks-raum:not(.heil) .fixed-item *::after { animation:none !important; }
+        #kehrseite .ks-deko { position:absolute; inset:0; z-index:15; pointer-events:none; }
+        #kehrseite .ks-deko svg { display:block; width:100%; height:100%; }
+        #kehrseite .ks-dunkel { position:absolute; inset:0; z-index:20; background:radial-gradient(circle at 50% 30%, rgba(0,4,10,0.6), rgba(0,0,4,0.88)); transition:opacity 0.6s; pointer-events:none; }
         #kehrseite .ks-szene.hell .ks-dunkel { opacity:0; }
+        #kehrseite .ks-szene.nacht:not(.hell) .ks-dunkel { background:radial-gradient(circle at 50% 30%, rgba(30,10,60,0.55), rgba(8,0,24,0.88)); }
+        #kehrseite .ks-begleiter { position:absolute; left:3%; bottom:10px; z-index:25; width:30px; height:66px; pointer-events:none; }
+        #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
+        #kehrseite .ks-klein .ks-begleiter { left:30px; bottom:8px; transform:scale(0.55); transform-origin:bottom left; }
+        #kehrseite .ks-ding { position:absolute; z-index:30; width:42px; height:42px; margin:-21px 0 0 -21px; padding:0; border:0; background:none; box-shadow:none; cursor:pointer; }
+        #kehrseite .ks-ding svg { display:block; width:100%; height:100%; animation:ks-glanz 3.2s ease-in-out infinite; }
+        #kehrseite .ks-ding.dunkel svg { animation-name:ks-glanz-kalt; animation-duration:4.2s; }
+        #kehrseite .ks-ding.nacht svg { animation-name:ks-glanz-nacht; animation-duration:5.4s; }
+        #kehrseite .ks-ding.alt svg { animation:none; filter:saturate(0.5) brightness(0.7); }
+        @keyframes ks-glanz { 0%, 100% { filter:drop-shadow(0 0 1px rgba(255,230,160,0.4)); } 50% { filter:drop-shadow(0 0 7px rgba(255,230,160,0.95)) brightness(1.2); } }
+        @keyframes ks-glanz-kalt { 0%, 100% { filter:drop-shadow(0 0 2px rgba(150,220,255,0.5)) brightness(0.85); } 50% { filter:drop-shadow(0 0 8px rgba(150,220,255,1)) brightness(1.15); } }
+        @keyframes ks-glanz-nacht { 0%, 100% { filter:drop-shadow(0 0 2px rgba(200,150,255,0.6)); } 50% { filter:drop-shadow(0 0 9px rgba(200,150,255,1)) brightness(1.2); } }
         #kehrseite .ks-torszene { cursor:pointer; }
+        #kehrseite .ks-torszene > svg { display:block; width:100%; height:100%; }
         #kehrseite .ks-torszene span { position:absolute; left:0; right:0; bottom:6px; text-align:center; font-size:11px; letter-spacing:2px; color:#c7d6ae; text-shadow:0 0 4px #000, 0 0 4px #000; }
-        #kehrseite .ks-szene.nacht svg { filter:hue-rotate(150deg) saturate(0.6); }
-        #kehrseite .ks-punkt { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; padding:0; border:0; border-radius:50%; background:radial-gradient(circle, rgba(232,200,96,0.95) 0 4px, rgba(232,200,96,0.28) 5px 12px, transparent 14px); box-shadow:none; animation:ks-puls 2.4s ease-in-out infinite; cursor:pointer; }
-        #kehrseite .ks-punkt.dunkel { background:radial-gradient(circle, rgba(150,220,255,0.9) 0 3px, rgba(150,220,255,0.2) 4px 10px, transparent 12px); animation-duration:4s; }
-        #kehrseite .ks-punkt.nacht { background:radial-gradient(circle, rgba(200,150,255,0.95) 0 3px, rgba(200,150,255,0.25) 4px 11px, transparent 13px); animation-duration:5.5s; }
-        #kehrseite .ks-punkt.alt { opacity:0.4; animation:none; filter:grayscale(1); }
-        @keyframes ks-puls { 0%, 100% { transform:scale(0.8); opacity:0.55; } 50% { transform:scale(1.15); opacity:1; } }
+        #kehrseite .ks-fundbild { width:96px; height:96px; margin:0 auto 10px; }
+        #kehrseite .ks-fundbild svg { display:block; width:100%; height:100%; }
+        #kehrseite .ks-karte p.ks-begleitsatz { border-left:2px solid #ffd700; padding-left:8px; color:#ffe9a8; }
         #kehrseite .ks-karte { border:1px solid #56613f; border-radius:6px; background:#0e100a; padding:14px; }
         #kehrseite .ks-karte h4 { margin:0 0 8px; font-family:Orbitron, monospace; font-size:12px; letter-spacing:1px; color:#e8c860; }
         #kehrseite .ks-karte p { margin:0 0 8px; font-size:13px; line-height:1.7; color:#d5dcc4; white-space:pre-line; }
         #kehrseite .ks-notiz { margin:0 0 10px; padding:8px; border-left:2px solid #2a3022; color:#5d6650; font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:hidden; }
         #kehrseite .ks-gitter { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
         #kehrseite .ks-gitter .ks-knopf { padding:9px 6px; font-size:11px; }
+        #kehrseite .ks-gitter small { display:block; margin-top:3px; font-size:8px; letter-spacing:1px; color:#5d6650; }
         #kehrseite .ks-gitter .ks-knopf.gewaehlt { border-color:#e8c860; background:#2a2410; }
         #kehrseite .ks-gitter .ks-knopf.tipp { border-color:#9cf; box-shadow:0 0 10px rgba(150,200,255,0.6); }
         #kehrseite .ks-vorschau { position:sticky; bottom:-24px; }
@@ -149,7 +258,8 @@
         #kehrseite .ks-klopf-licht { width:60px; height:60px; margin:0 auto; border-radius:50%; background:#15180f; border:1px solid #56613f; }
         #kehrseite .ks-klopf-licht.an { background:#e8c860; box-shadow:0 0 30px #e8c860; }
         #kehrseite.hell { background:#14130c; }
-        #kehrseite.hell .ks-klein, #kehrseite.hell .ks-szene svg { filter:sepia(0.45) brightness(1.7); }
+        #kehrseite.hell .ks-szene .ks-raum > .fixed-item { filter:sepia(0.2) brightness(1.15) !important; }
+        #kehrseite .ks-klein .fixed-item, #kehrseite .ks-klein .fixed-item *, #kehrseite .ks-klein .fixed-item::before, #kehrseite .ks-klein .fixed-item::after, #kehrseite .ks-klein .fixed-item *::before, #kehrseite .ks-klein .fixed-item *::after { animation:none !important; } /* Vorschauen stehen still, das schont das Handy */
         #kehrseite .ks-meldung { position:absolute; left:50%; top:60px; transform:translateX(-50%); width:min(90%, 420px); box-sizing:border-box; padding:12px 14px; border:1px solid #56613f; border-radius:6px; background:#10130c; text-align:center; font-size:13px; line-height:1.6; color:#ffe9a8; z-index:5; }`;
     document.head.appendChild(stil);
 
@@ -200,63 +310,109 @@
         document.body.appendChild(fenster);
     }
 
-    // ---------- Übersicht ----------
+    // ---------- Übersicht: die eigene Basis, Etage für Etage ----------
     function uebersicht(box) {
-        const s = stand();
+        const s = stand(), liste = raeume(), alle = liste.flatMap(r => r.funde);
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
             : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Deine Basis. Der Aufzug ist tot. Hier war sehr lange niemand.'));
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
-        daten().raeume.forEach((raum, i) => {
-            const offen = raumOffen(i), etage = el('div', 'ks-etage' + (offen ? '' : ' zu'));
-            const bild = el('div', 'ks-klein');
-            bild.innerHTML = raumBild(raum, erhellt());
-            const info = el('div', 'ks-info');
-            const rest = offeneFunde(raum).length;
-            info.append(el('b', '', offen ? raum.name : '▒▒▒▒▒▒'), el('span', '', !offen ? 'Verschüttet' : erhellt() ? 'Erhellt'
-                : rest ? (raum.funde.length - rest) + ' / ' + raum.funde.length + ' Funde'
-                : raum.aufgabe && !s.aufgaben.includes(raum.id) ? 'Durchsucht · Weg versperrt' : 'Durchsucht'));
+        box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
+        const vorschauen = [];
+        let ziel = null;
+        liste.forEach(raum => {
+            const offen = raumOffen(raum), neu = offen && !erhellt() && raum.teil > 0 && !s.besucht.includes(raum.id);
+            const raetsel = offen && !erhellt() && raum.aufgabe && !s.aufgaben.includes(raum.id);
+            const etage = el('div', 'ks-etage' + (offen ? '' : ' zu') + (neu ? ' neu' : '') + (raetsel ? ' raetsel' : ''));
+            etage.dataset.raum = raum.id;
+            const bild = el('div', 'ks-klein bunker-room-preview-wrap');
+            const vor = el('div', 'bunker-room-preview ks-raum' + (erhellt() ? ' heil' : ''));
+            vor.id = 'ks-vor-' + raum.id;
+            vor.innerHTML = WAENDE;
+            bild.appendChild(vor);
+            if (mitBegleiter() && (s.ort || 'z') === raum.id) bild.insertAdjacentHTML('beforeend', begleiterFigur());
+            const info = el('div', 'ks-info'), rest = offeneFunde(raum).length;
+            info.append(el('b', '', offen ? anzeigeName(raum.typ) : '▒▒▒▒▒▒'), el('span', '', !offen ? 'Verschüttet' : erhellt() ? 'Erhellt'
+                : rest ? (raum.funde.length - rest) + ' / ' + raum.funde.length + ' Funde' : 'Durchsucht'));
+            if (raetsel) info.appendChild(el('em', '', 'Etwas versperrt den Weg'));
+            else if (neu) info.appendChild(el('em', '', 'Neu zugänglich'));
             etage.append(bild, info);
-            if (offen) etage.onclick = () => { ton(700, 0.05); zeige(b => raumAnsicht(b, i)); };
+            if (offen) etage.onclick = () => { ton(700, 0.05); betrete(raum); };
             box.appendChild(etage);
+            vorschauen.push([vor, raum.typ]);
+            if (s.ort === raum.id) ziel = etage;
         });
         const tor = el('div', 'ks-etage ks-tor'), bild = el('div', 'ks-klein'), info = el('div', 'ks-info');
-        bild.innerHTML = raumBild({ id: 'tor' }, erhellt());
+        bild.innerHTML = torBild(erhellt());
         info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
         tor.append(bild, info);
         tor.onclick = () => { ton(400, 0.08); zeige(torAnsicht); };
         box.appendChild(tor);
+        vorschauen.forEach(([vor, typ]) => moebliere(vor, typ));
+        if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
+        zurueckZurEtage = false;
+    }
+    let zurueckZurEtage = false;
+    const hoch = () => { zurueckZurEtage = true; zeige(uebersicht); };
+    function betrete(raum) {
+        const s = stand();
+        s.ort = raum.id;
+        if (!s.besucht.includes(raum.id)) { s.besucht.push(raum.id); sichern(); }
+        zeige(b => raumAnsicht(b, raum));
+    }
+    // Eine gelöste Aufgabe räumt den Schutt vor den nächsten Räumen weg.
+    function oeffneTeil(schluessel) {
+        const nummer = SCHLUESSEL.indexOf(schluessel.id) + 1;
+        const neue = raeume().filter(r => r.teil === nummer);
+        zurueckZurEtage = false;
+        zeige(box => {
+            const karte = el('div', 'ks-karte');
+            karte.append(el('h4', '', 'DER WEG IST FREI'), el('p', '', 'Irgendwo gibt Schutt nach. Zugänglich sind jetzt:\n' + neue.map(r => '· ' + anzeigeName(r.typ)).join('\n')));
+            box.appendChild(karte);
+            box.appendChild(knopf('WEITER', 'warm', () => {
+                stand().ort = neue.length ? neue[0].id : schluessel.id;
+                hoch();
+            }));
+        });
     }
 
     // Die große Ansicht des Tores: ein Antippen führt zurück in die eigene Basis.
     function torAnsicht(box) {
         box.appendChild(el('p', 'ks-satz', 'Dasselbe Tor, von der anderen Seite. Dahinter brennt deine Basis.'));
-        const szene = el('div', 'ks-szene hell ks-torszene' + (istNacht() && !erhellt() ? ' nacht' : ''));
-        szene.innerHTML = raumBild({ id: 'tor' }, erhellt()) + '<span>ANTIPPEN: ZURÜCK</span>';
+        const szene = el('div', 'ks-szene ks-torszene');
+        szene.innerHTML = torBild(erhellt()) + begleiterFigur() + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
         szene.setAttribute('role', 'button');
-        szene.onclick = () => { ton(240, 0.15); surren(60); window.closeKehrseite(); };
+        szene.onclick = () => window.torDurchgang({ zurueck: true }, () => window.closeKehrseite());
         box.appendChild(szene);
-        box.appendChild(knopf('◂ HOCH', 'leise', () => zeige(uebersicht)));
+        if (mitBegleiter()) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
+        else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
+        box.appendChild(knopf('◂ HOCH', 'leise', hoch));
     }
 
     // ---------- Raum ----------
-    function raumAnsicht(box, i) {
-        const raum = daten().raeume[i], s = stand(), hell = erhellt() || s.licht.includes(raum.id), nacht = istNacht();
-        box.appendChild(el('p', 'ks-satz', raum.name + ' — ' + raum.satz));
+    function raumAnsicht(box, raum) {
+        const s = stand(), hell = erhellt() || s.licht.includes(raum.id), nacht = istNacht();
+        box.appendChild(el('p', 'ks-satz', anzeigeName(raum.typ) + ' — ' + raum.satz));
         const szene = el('div', 'ks-szene' + (hell ? ' hell' : '') + (nacht && !erhellt() ? ' nacht' : ''));
-        szene.innerHTML = raumBild(raum, erhellt()) + '<div class="ks-dunkel"></div>';
+        const innen = el('div', 'room-box ks-raum' + (erhellt() ? ' heil' : ''));
+        innen.id = 'ks-gross';
+        innen.innerHTML = WAENDE;
+        szene.appendChild(innen);
+        szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>' + begleiterFigur());
         raum.funde.forEach(f => {
             const sichtbar = erhellt() || (f.art === 'licht' ? hell : !hell && (f.art === 'dunkel' || nacht || gefunden(f)));
             if (!sichtbar) return;
-            const p = el('button', 'ks-punkt ' + f.art + (gefunden(f) ? ' alt' : ''));
+            const p = el('button', 'ks-ding ' + f.art + (gefunden(f) ? ' alt' : ''));
             p.type = 'button';
             p.style.left = f.x + '%';
             p.style.top = f.y + '%';
             p.dataset.fund = f.id;
+            p.innerHTML = dingBild(f.ding);
             p.setAttribute('aria-label', gefunden(f) ? text(f.titel) : 'Etwas');
-            p.onclick = () => untersuche(f, i);
+            p.onclick = () => untersuche(f, raum);
             szene.appendChild(p);
         });
         box.appendChild(szene);
+        moebliere(innen, raum.typ);
 
         if (!erhellt()) {
             box.appendChild(knopf(hell ? 'LICHT AUS' : 'LICHT AN (1 Strom)', hell ? 'leise' : 'warm', () => {
@@ -264,7 +420,7 @@
                 if (hell) s.licht = s.licht.filter(x => x !== raum.id); else s.licht.push(raum.id);
                 ton(hell ? 200 : 900, 0.06);
                 sichern();
-                zeige(b => raumAnsicht(b, i));
+                zeige(b => raumAnsicht(b, raum));
             }));
             const rest = offeneFunde(raum);
             if (rest.length) {
@@ -275,14 +431,14 @@
         }
         if (raum.aufgabe && !s.aufgaben.includes(raum.id)) {
             box.appendChild(aufgabeBereit(raum)
-                ? knopf('▼ ' + raum.aufgabe.titel.toUpperCase(), 'warm', () => zeige(b => aufgabe(b, i)))
-                : el('p', 'ks-satz', 'Der Weg nach unten ist versperrt. Erst alles ansehen.'));
+                ? knopf('▼ ' + raum.aufgabe.titel.toUpperCase(), 'warm', () => zeige(b => aufgabe(b, raum)))
+                : el('p', 'ks-satz', 'Etwas versperrt den Weg weiter. Erst alles ansehen.'));
         }
-        if (!raum.aufgabe && !erhellt()) schlussKnopf(box);
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(uebersicht)));
+        if (raum.id === 'o' && !erhellt()) schlussKnopf(box);
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', hoch));
     }
 
-    function untersuche(f, i) {
+    function untersuche(f, raum) {
         const neu = !gefunden(f);
         if (neu) {
             if (!verbrauche(1)) return;
@@ -293,25 +449,29 @@
         }
         zeige(box => {
             box.appendChild(fundKarte(f));
-            box.appendChild(knopf('WEITER', '', () => zeige(b => raumAnsicht(b, i))));
+            box.appendChild(knopf('WEITER', '', () => zeige(b => raumAnsicht(b, raum))));
         });
     }
     function fundKarte(f) {
         const karte = el('div', 'ks-karte');
-        karte.appendChild(el('h4', '', text(f.titel)));
+        const bild = el('div', 'ks-fundbild');
+        bild.innerHTML = dingBild(f.ding);
+        karte.append(bild, el('h4', '', text(f.titel)));
         if (f.notiz) { // die eigenen Notizen, verblasst (liegen nur auf diesem Gerät)
             const eigene = localStorage.getItem('flux_notizbuch_' + window.agentSlug(currentAgentName));
             karte.appendChild(el('div', 'ks-notiz', eigene && eigene.trim() ? eigene.slice(0, 400) : 'Leere Seiten. Bis auf die letzte.'));
         }
         karte.appendChild(el('p', '', text(f.text)));
         if (f.namen) karte.appendChild(el('div', 'ks-notiz', (gameState.agents || []).map(a => a.name || (a.isStarter ? 'Starter-Agent' : 'Agent · Stufe ' + a.level)).join('\n')));
+        if (f.begleiter && mitBegleiter()) karte.appendChild(el('p', 'ks-begleitsatz', text(f.begleiter)));
         return karte;
     }
 
     // ---------- Ermittlungstafel ----------
     function tafel(box) {
-        const s = stand(), alle = daten().raeume.flatMap(r => r.funde).filter(gefunden);
-        const paare = daten().erkenntnisse;
+        const s = stand(), paare = daten().erkenntnisse;
+        const passend = new Set(paare.flatMap(e => e.paar)); // nur was irgendwo dazugehört, landet auf der Tafel
+        const alle = daten().raeume.flatMap(r => r.funde.map(f => Object.assign({ raum: anzeigeName(r.typ) }, f))).filter(f => gefunden(f) && passend.has(f.id));
         box.appendChild(el('p', 'ks-satz', alle.length < 2 ? 'Noch zu wenig, um etwas zu verbinden.' : 'Tippe zwei Funde an, die zusammengehören.'));
         const offen = paare.filter(e => !s.erkenntnisse.includes(e.id) && e.paar.every(p => s.funde.includes(p)));
         const verbraucht = new Set(paare.filter(e => s.erkenntnisse.includes(e.id)).flatMap(e => e.paar));
@@ -336,6 +496,7 @@
                 melde('Zusammenhang erkannt.');
             });
             k.dataset.fund = f.id;
+            k.appendChild(el('small', '', f.raum));
             gitter.appendChild(k);
         });
         box.appendChild(gitter);
@@ -350,13 +511,13 @@
             k.appendChild(el('p', '', text(e.text)));
             box.appendChild(k);
         });
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(uebersicht)));
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', hoch));
         box.appendChild(vorschau);
     }
 
     // ---------- Aufgaben ----------
-    function aufgabe(box, i) {
-        const raum = daten().raeume[i], a = raum.aufgabe, s = stand();
+    function aufgabe(box, raum) {
+        const a = raum.aufgabe, s = stand();
         const karte = el('div', 'ks-karte');
         karte.append(el('h4', '', a.titel), el('p', '', a.text));
         box.appendChild(karte);
@@ -364,13 +525,12 @@
             stoppeUhren();
             if (!s.aufgaben.includes(raum.id)) s.aufgaben.push(raum.id);
             sichern();
-            [300, 450, 650].forEach((f, n) => uhren.push(setTimeout(() => ton(f, 0.15), n * 180)));
+            [300, 450, 650].forEach((f, n) => setTimeout(() => ton(f, 0.15), n * 180));
             surren([60, 80, 160]);
-            zeige(uebersicht);
-            melde('Der Weg nach unten ist frei.');
+            oeffneTeil(raum);
         };
         AUFGABEN[a.art](box, a, geschafft);
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(b => raumAnsicht(b, i))));
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(b => raumAnsicht(b, raum))));
     }
 
     const AUFGABEN = {
@@ -544,30 +704,35 @@
             if (!verbrauche(ENDE_STROM)) return;
             abschluss();
         }));
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(uebersicht)));
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', hoch));
     }
     function abschluss() {
-        const s = stand();
+        const s = stand(), belohnung = !s.ende && !s.belohnt;
         if (!s.ende) {
             s.ende = Date.now();
-            ensureAgentsInitialized();
-            gameState.pendingRewards.credits += 5000;
-            gameState.pendingRewards.materiezellen += 20;
-            gameState.pendingRewards.chronoszellen += 10;
+            if (belohnung) {
+                s.belohnt = true;
+                ensureAgentsInitialized();
+                gameState.pendingRewards.credits += 5000;
+                gameState.pendingRewards.materiezellen += 20;
+                gameState.pendingRewards.chronoszellen += 10;
+            }
             sichern();
             if (typeof window.logEreignis === 'function') window.logEreignis('Die Kehrseite: Das Licht brennt wieder.');
         }
+        const zeilen = daten().ende.slice();
+        if (mitBegleiter() && daten().endeBegleiter) zeilen.push(daten().endeBegleiter);
         zeige(box => {
             const karte = el('div', 'ks-karte');
             box.appendChild(karte);
             let n = 0;
             const weiter = knopf('WEITER', 'warm', () => zeile());
             const zeile = () => {
-                if (n >= daten().ende.length) return zeige(uebersicht);
-                karte.appendChild(el('p', '', text(daten().ende[n++])));
-                ton(200 + n * 110, 0.2);
-                if (n >= daten().ende.length) {
-                    karte.appendChild(el('p', '', '+ 5.000 Credits, 20 Materiezellen und 10 Chronos-Zellen liegen im Sammel-System.'));
+                if (n >= zeilen.length) return zeige(uebersicht);
+                karte.appendChild(el('p', '', text(zeilen[n++])));
+                ton(200 + n * 100, 0.2);
+                if (n >= zeilen.length) {
+                    if (belohnung) karte.appendChild(el('p', '', '+ 5.000 Credits, 20 Materiezellen und 10 Chronos-Zellen liegen im Sammel-System.'));
                     weiter.textContent = 'ZUR ERHELLTEN BASIS';
                 }
                 weiter.scrollIntoView({ block: 'nearest' });

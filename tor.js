@@ -1,6 +1,6 @@
 // DAS TOR: ganz unten in der Basis. Ist jeder Raum voll ausgebaut (window.torOffen), fährt der Starter-Agent
 // im Aufzug hin. In der großen Raumansicht wird es einmal gegen Rohstoffe entriegelt; danach führt ein
-// Antippen auf die Kehrseite (kehrseite.js). renderBunkerView (base-app.js) hängt die Etage an.
+// Antippen auf die Kehrseite (kehrseite.js); steht der Starter-Agent davor, geht er mit. renderBunkerView (base-app.js) hängt die Etage an.
 (function () {
     const PREIS = [['credits', 'Credits', 10000], ['materieZellen', 'Materiezellen', 100], ['chronosZellen', 'Chronos-Zellen', 30]];
 
@@ -38,27 +38,30 @@
         #tor-preis button.leise { border-color:#2a3022; background:#0c0e09; color:#707a5e; }
         #tor-preis button:disabled { opacity:0.4; cursor:default; }
 
-        /* Einmalig: das Tor geht auf, der Agent geht hindurch, der Zeitstrudel */
-        #tor-film { position:fixed; inset:0; z-index:70000; background:#030402; overflow:hidden; transition:opacity 0.7s; }
-        #tor-film svg { position:absolute; inset:0; width:100%; height:100%; }
-        #tor-film .tf-blatt { animation:tf-auf 2s 0.8s cubic-bezier(.5,0,.6,1) forwards; }
+        /* Der Durchgang: das Tor geht auf, dahinter der grüne Zeitstrom wie im Fenster der Offiziers-Suite */
+        #tor-film { position:fixed; inset:0; z-index:70000; background:#050604; overflow:hidden; transition:opacity 0.6s; }
+        #tor-film > svg, #tor-film .tf-strom svg { position:absolute; inset:0; width:100%; height:100%; }
+        #tor-film .tf-strich { stroke-width:1.1; fill:none; stroke-linecap:round; transform-origin:0 0; animation:tf-tiefe 1.5s cubic-bezier(0.2,0.6,0.5,1) infinite; }
+        #tor-film.zurueck .tf-strich { animation-direction:reverse; }
+        @keyframes tf-tiefe { 0% { transform:scale(1.6); opacity:0; } 15% { opacity:1; } 75% { opacity:0.85; } 100% { transform:scale(0.04); opacity:0; } }
+        #tor-film .tf-kern { transform-origin:0 0; animation:tf-kern 1.1s ease-in-out infinite; }
+        @keyframes tf-kern { 50% { transform:scale(1.4); } }
+        #tor-film .tf-szene { transform-origin:50% 56%; animation:tf-hinein 1.1s 2.9s cubic-bezier(.6,0,.9,.4) forwards; }
+        @keyframes tf-hinein { to { transform:scale(6); opacity:0; } }
+        #tor-film .tf-blatt { animation:tf-auf 1.5s 0.5s cubic-bezier(.5,0,.5,1) forwards; }
         #tor-film .tf-links { transform-origin:40px 150px; }
         #tor-film .tf-rechts { transform-origin:160px 150px; }
-        @keyframes tf-auf { to { transform:scaleX(0.1); } }
-        #tor-film .tf-schein { opacity:0.15; animation:tf-hell 2.4s 0.8s ease-in forwards; }
-        @keyframes tf-hell { to { opacity:1; } }
-        #tor-film .tf-gaenger { transform-origin:100px 215px; animation:tf-geht 1.6s 2.5s ease-in forwards; }
-        @keyframes tf-geht { 60% { opacity:1; } to { transform:translateY(-52px) scale(0.45); opacity:0; } }
-        #tor-film .tf-wirbel { position:absolute; inset:0; opacity:0; background:radial-gradient(circle, #cfffe8 0, #2a8f8a 7%, #1b1246 34%, #030207 72%); animation:tf-da 0.9s 3.9s ease-in forwards; }
+        @keyframes tf-auf { to { transform:scaleX(0.08); } }
+        #tor-film .tf-gaenger { animation:tf-geht 1.3s 1.8s ease-in both; }
+        @keyframes tf-geht { from { transform:translate(100px, 262px) scale(2); } 75% { opacity:1; } to { transform:translate(100px, 190px) scale(0.7); opacity:0; } }
+        #tor-film .tf-strom { position:absolute; inset:0; opacity:0; background:radial-gradient(circle, #1f9a55 0, #07532b 14%, #022313 40%, #010a05 82%); animation:tf-da 0.8s 3.1s ease-in forwards; }
+        #tor-film.kurz .tf-strom { animation:tf-da 0.35s ease-in forwards; }
         @keyframes tf-da { to { opacity:1; } }
-        #tor-film .tf-ring { transform-origin:0 0; animation:tf-dreh linear infinite; }
-        @keyframes tf-dreh { to { transform:rotate(360deg); } }
-        #tor-film .tf-sog { transform-origin:0 0; animation:tf-sog 1.6s linear infinite; opacity:0; }
-        @keyframes tf-sog { from { transform:scale(1.6) rotate(0deg); opacity:0; } 30% { opacity:1; } to { transform:scale(0.08) rotate(160deg); opacity:0.4; } }
-        #tor-film .tf-faellt { transform-origin:0 0; animation:tf-faellt 3.2s 4s cubic-bezier(.4,0,.9,.6) both; }
-        @keyframes tf-faellt { from { transform:rotate(0deg) scale(1.1); } to { transform:rotate(1080deg) scale(0.05); } }
-        #tor-film .tf-blitz { position:absolute; inset:0; background:#eafff4; opacity:0; animation:tf-blitz 1s 6.8s ease-in forwards; }
-        @keyframes tf-blitz { 60%, 100% { opacity:1; } }`;
+        #tor-film .tf-faellt { animation:tf-faellt 2.4s 3.5s cubic-bezier(.45,0,.85,.55) both; }
+        @keyframes tf-faellt { from { transform:scale(0.55) rotate(0deg) translate(0px, 12px); } 80% { opacity:1; } to { transform:scale(0.05) rotate(620deg) translate(0px, 12px); opacity:0; } }
+        #tor-film .tf-blitz { position:absolute; left:50%; top:50%; width:20vmax; height:20vmax; margin:-10vmax 0 0 -10vmax; border-radius:50%; background:radial-gradient(circle, #fff 0, #c8ffdd 40%, rgba(57,255,136,0) 70%); opacity:0; transform:scale(0); animation:tf-blitz 0.7s 5.7s ease-in forwards; }
+        #tor-film.kurz .tf-blitz { animation:tf-blitz 0.45s 0.4s ease-in forwards; }
+        @keyframes tf-blitz { to { opacity:1; transform:scale(12); } }`;
     document.head.appendChild(stil);
 
     const BILD = '<svg viewBox="0 0 160 122" preserveAspectRatio="xMidYMid slice">'
@@ -135,7 +138,7 @@
             + (offen ? '<div class="bunker-room-preview" id="bunker-room-' + etage + '"></div>' : '') + '</div>'
             + '<div class="bunker-floor-sidebar">'
             + '<div class="bunker-floor-label"><b class="tor-schild">' + (auf ? 'KEHRSEITE' : offen ? 'DAS TOR' : '???') + '</b></div>'
-            + '<div class="bunker-floor-info tor-text">' + (!offen ? 'Versiegelt' : !auf ? 'Verriegelt' : kehr().ende ? 'Das Licht brennt' : 'Entriegelt') + '</div>'
+            + '<div class="bunker-floor-info tor-text">' + (!offen ? 'Versiegelt' : !auf ? 'Verriegelt' : starter() && starter().state === 'drueben' ? 'Dein Starter-Agent ist drüben' : kehr().ende ? 'Das Licht brennt' : 'Entriegelt') + '</div>'
             + '</div></div>';
         tor.onclick = offen ? antippenEtage : antippen;
         stockwerke.appendChild(tor);
@@ -152,13 +155,14 @@
         tor.className = 'fixed-item tor-raum' + (auf ? ' tor-offen' : istNacht() ? ' tor-nacht' : '');
         tor.setAttribute('role', 'button');
         tor.setAttribute('aria-label', 'Das Tor');
-        tor.innerHTML = BILD + (wartetAmTor() ? FIGUR : '') + '<span class="tor-hinweis">' + (auf ? 'ANTIPPEN: HINÜBER' : 'ANTIPPEN') + '</span>';
+        const a = starter(), drueben = !!a && a.state === 'drueben';
+        tor.innerHTML = BILD + (wartetAmTor() ? FIGUR : '') + '<span class="tor-hinweis">' + (!auf ? 'ANTIPPEN' : wartetAmTor() ? 'ANTIPPEN: GEMEINSAM HINÜBER' : drueben ? 'ANTIPPEN: HINTERHER' : 'ANTIPPEN: HINÜBERSEHEN') + '</span>';
         tor.onclick = antippenGross;
         raum.appendChild(tor);
     }
     function antippenGross() {
         playBeepBase(140, 0.12);
-        if (kehr().entriegelt) return window.openKehrseite();
+        if (kehr().entriegelt) return wartetAmTor() ? hinueber() : window.torDurchgang({}, () => window.openKehrseite());
         if (!wartetAmTor()) return showInfoToast('Dein Starter-Agent muss davorstehen. Schick ihn mit dem Aufzug hierher.');
         window.zeigeTorPreis();
     }
@@ -211,55 +215,86 @@
         saveGameState();
         window.closeTorPreis();
         if (typeof window.logEreignis === 'function') window.logEreignis('Das Tor ganz unten wurde entriegelt.');
-        film(() => {
-            zeichneRaum();
-            window.openKehrseite();
-        });
+        hinueber();
     }
 
-    // ---------- Der Durchgang (nur beim ersten Mal) ----------
+    // ---------- Der Durchgang ----------
     const mensch = () => '<circle cx="0" cy="-22" r="7" fill="#ffd700"/><path d="M-6 -13h12l2 17h-5l-1 14h-4l-1-14h-5z" fill="#c9a600"/>';
-    function filmBild() {
+    // Lichtstriche, die in die Tiefe fliegen (Mittelpunkt 0/0).
+    function striche(anzahl) {
+        let s = '';
+        for (let i = 0; i < anzahl; i++) s += '<g transform="rotate(' + Math.round((i * 137.5) % 360) + ')"><path class="tf-strich" d="M' + (26 + (i * 7) % 40) + ' 0h' + (10 + (i * 5) % 22)
+            + '" stroke="' + ['#eafff0', '#39ff88', '#12c96a'][i % 3] + '" style="animation-delay:-' + ((i * 0.113) % 1.5).toFixed(2) + 's"/></g>';
+        return s;
+    }
+    const kern = '<defs><radialGradient id="tf-kernlicht"><stop offset="0" stop-color="#eafff0"/><stop offset="0.3" stop-color="#39ff88"/><stop offset="1" stop-color="#1edc6e" stop-opacity="0"/></radialGradient></defs>'
+        + '<circle class="tf-kern" r="11" fill="url(#tf-kernlicht)"/>';
+    function torSzene(zurueck) {
         const bretter = (x) => '<g stroke="#0b0705" stroke-width="1.6"><path d="M' + x + ' 70V232M' + (x + 20) + ' 66V232"/></g>';
         const band = (x) => '<g fill="#2a2521"><rect x="' + x + '" y="112" width="60" height="9"/><rect x="' + x + '" y="196" width="60" height="9"/></g>';
-        return '<svg viewBox="0 0 200 270" preserveAspectRatio="xMidYMid meet">'
-            + '<defs><radialGradient id="tf-licht"><stop offset="0" stop-color="#eafff4"/><stop offset="0.45" stop-color="#3fb3a6"/><stop offset="1" stop-color="#1b1246"/></radialGradient></defs>'
-            + '<rect x="-200" y="-100" width="600" height="470" fill="#0d0f0b"/>'
+        const holz = zurueck ? '#17130e' : '#1d150e';
+        return '<svg class="tf-szene" viewBox="0 0 200 270" preserveAspectRatio="xMidYMid meet" overflow="visible">'
+            + '<defs><radialGradient id="tf-gruen"><stop offset="0" stop-color="#1f9a55"/><stop offset="0.45" stop-color="#07532b"/><stop offset="1" stop-color="#010a05"/></radialGradient>'
+            + '<clipPath id="tf-oeffnung"><path d="M40 232V110Q100 22 160 110V232Z"/></clipPath></defs>'
+            + '<rect x="-200" y="-200" width="600" height="670" fill="#0d0f0b"/>'
             + '<g stroke="#1b1f17" fill="none"><path d="M-200 30H400M-200 70H400M-200 110H400M-200 150H400M-200 190H400M-200 232H400"/></g>'
-            + '<path d="M32 232V108Q100 8 168 108V232Z" fill="#070806" stroke="#4a5238" stroke-width="5"/>'
-            + '<path class="tf-schein" d="M40 232V110Q100 22 160 110V232Z" fill="url(#tf-licht)"/>'
-            + '<g class="tf-blatt tf-links"><path d="M40 232V110Q68 68 100 66V232Z" fill="#1d150e"/>' + bretter(58) + band(40) + '</g>'
-            + '<g class="tf-blatt tf-rechts"><path d="M160 232V110Q132 68 100 66V232Z" fill="#1d150e"/>' + bretter(122) + band(100) + '</g>'
-            + '<rect x="-200" y="232" width="600" height="140" fill="#15130d"/>'
-            + '<g class="tf-gaenger"><g transform="translate(100 222) scale(1.5)">' + mensch() + '</g></g>'
+            + '<g clip-path="url(#tf-oeffnung)"><rect x="40" y="40" width="120" height="192" fill="url(#tf-gruen)"/><g transform="translate(100 150) scale(1.5)">' + striche(46) + kern + '</g></g>'
+            + '<g class="tf-blatt tf-links"><path d="M40 232V110Q68 68 100 66V232Z" fill="' + holz + '"/>' + bretter(58) + band(40) + '</g>'
+            + '<g class="tf-blatt tf-rechts"><path d="M160 232V110Q132 68 100 66V232Z" fill="' + holz + '"/>' + bretter(122) + band(100) + '</g>'
+            + '<path d="M32 232V108Q100 8 168 108V232" fill="none" stroke="' + (zurueck ? '#454b44' : '#4a5238') + '" stroke-width="7"/>'
+            + '<rect x="-200" y="232" width="600" height="240" fill="#15130d"/>'
+            + '<g class="tf-gaenger">' + mensch() + '</g>'
             + '</svg>';
     }
-    function wirbelBild() {
-        let ringe = '';
-        for (let i = 0; i < 9; i++) ringe += '<g class="tf-ring" style="animation-duration:' + (1.1 + i * 0.35) + 's; animation-direction:' + (i % 2 ? 'reverse' : 'normal') + '">'
-            + '<circle r="' + (14 + i * 13) + '" fill="none" stroke="' + (i % 3 ? '#7fe8d8' : '#b58cff') + '" stroke-width="' + (0.6 + i * 0.22) + '" stroke-dasharray="' + (10 + i * 6) + ' ' + (7 + i * 4) + '" opacity="' + (0.9 - i * 0.07) + '"/></g>';
-        const sog = ['03:17', 'XII', 'III', '1927', 'IX', '2087', 'VI', '79'].map((wort, i) => {
-            const winkel = i * Math.PI / 4, x = Math.round(Math.cos(winkel) * 70), y = Math.round(Math.sin(winkel) * 70);
-            return '<g class="tf-sog" style="animation-delay:' + (3.9 + i * 0.2) + 's"><text x="' + x + '" y="' + y + '" fill="#eafff4" font-family="Orbitron, monospace" font-size="9" text-anchor="middle">' + wort + '</text></g>';
-        }).join('');
-        return '<svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice">' + ringe + sog + '<g class="tf-faellt">' + mensch() + '</g></svg>';
-    }
-    function film(fertig) {
+    const stromBild = (mitFigur) => '<div class="tf-strom"><svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice">' + striche(96) + kern
+        + (mitFigur ? '<g class="tf-faellt">' + mensch() + '</g>' : '') + '</svg></div>';
+
+    // art.mitAgent: der Starter-Agent geht hindurch (mit Tor). Sonst nur ein kurzer Blick durch den Strom.
+    window.torDurchgang = function (art, fertig) {
+        if (document.getElementById('tor-film')) return;
+        const ganz = !!art.mitAgent;
         const buehne = document.createElement('div');
         buehne.id = 'tor-film';
-        buehne.innerHTML = filmBild() + '<div class="tf-wirbel">' + wirbelBild() + '</div><div class="tf-blitz"></div>';
+        buehne.className = (art.zurueck ? 'zurueck' : '') + (ganz ? '' : ' kurz');
+        buehne.innerHTML = (ganz ? torSzene(art.zurueck) : '') + stromBild(ganz) + '<div class="tf-blitz"></div>';
         document.body.appendChild(buehne);
         const ton = (ms, freq, dauer) => setTimeout(() => playBeepBase(freq, dauer), ms);
-        ton(800, 70, 0.5); ton(1500, 58, 0.6); ton(2300, 90, 0.4);
-        for (let i = 0; i < 14; i++) ton(4000 + i * 200, 160 + i * 55, 0.14);
-        ton(6950, 1100, 0.5);
-        if (window.vibriere) window.vibriere([80, 700, 80, 1500, 40, 60, 40, 60, 40, 60, 200]);
+        if (ganz) {
+            ton(500, 70, 0.5); ton(1200, 58, 0.6);
+            for (let i = 0; i < 12; i++) ton(3100 + i * 210, 160 + (art.zurueck ? 11 - i : i) * 55, 0.14);
+            ton(5850, 1100, 0.5);
+        } else { ton(0, 300, 0.12); ton(200, 620, 0.14); }
+        if (window.vibriere) window.vibriere(ganz ? [80, 600, 80, 1800, 40, 60, 40, 60, 40, 60, 200] : [40, 120, 80]);
         setTimeout(() => {
             fertig();
             buehne.style.opacity = '0';
-            setTimeout(() => buehne.remove(), 800);
-        }, 7700);
+            setTimeout(() => buehne.remove(), 650);
+        }, ganz ? 6350 : 800);
+    };
+
+    // Der Starter-Agent geht hinüber bzw. kommt zurück.
+    function schicke(zustand) {
+        const a = starter();
+        Object.assign(a, { state: zustand, location: 'TOR', targetRoom: null, taskStartTs: null, taskDurationMs: null });
+        if (zustand === 'drueben') gameState.kehrseite = Object.assign(gameState.kehrseite || {}, { warDrueben: true });
+        saveGameState();
     }
+    function hinueber() {
+        if (document.getElementById('tor-film') || !wartetAmTor()) return;
+        schicke('drueben');
+        window.torDurchgang({ mitAgent: true }, () => { zeichneRaum(); window.openKehrseite(); });
+    }
+    window.schickeStarterZurueck = function () {
+        const a = starter();
+        if (document.getElementById('tor-film') || !a || a.state !== 'drueben') return;
+        schicke('idle');
+        window.torDurchgang({ mitAgent: true, zurueck: true }, () => {
+            window.closeKehrseite();
+            if (raumOffen()) zeichneRaum();
+            else setTimeout(() => { window.closeAktiveBasis(); window.openRoom('TOR'); }, 150); // erst muss der Zurück-Schritt durch sein
+            showInfoToast((a.name || 'Dein Starter-Agent') + ' ist zurück in der Basis.');
+        });
+    };
 
     window.torBild = BILD;
 })();
