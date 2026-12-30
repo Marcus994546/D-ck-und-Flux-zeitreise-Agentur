@@ -140,9 +140,11 @@
         window._roomAreaTargetId = box.id;
         try {
             window.reloadFurniture(typ);
-            if (typ === 'ARTEFAKT-ARCHIV' && typeof placeArtifactsInShelves === 'function') placeArtifactsInShelves();
         } catch (e) { console.error('Kehrseite: Möbel für ' + typ, e); }
         window._roomAreaTargetId = alt || 'room-area';
+        // Drüben ist das Archiv leer: Die Artefakte liegen in der Basis. Ist es wieder aufgebaut, zeigt es die Fundstücke.
+        box.querySelectorAll('.regal-artifact-icon, #artifact-fallback-display').forEach(n => n.remove());
+        if (typ === 'ARTEFAKT-ARCHIV' && z && z.fertig) bau.stelleFundeAus(box, box.id === 'ks-gross');
         // In der Ruine blitzt nichts (und die Vorschau-Klasse der Basis würde den großen Impuls-Raum schrumpfen).
         box.classList.remove('emp-active', 'emp-active-scaled');
         // Alles steht ein wenig schief.
@@ -772,11 +774,11 @@
         mitte.scrollTop = hoehe;
     }
     // Ein Blatt über allem: Fundstücke, Nachrichten, ein fertiger Raum.
-    function blatt(titel, inhalt) {
+    function blatt(titel, inhalt, bild) {
         menueZu();
         menue = el('div', 'ks-menue');
         const karte = el('div', 'ks-karte ks-holo');
-        karte.append(el('h4', '', titel), el('p', '', inhalt), knopf('WEITER', 'warm', menueZu));
+        karte.append(el('h4', '', titel), ...(bild ? [bild] : []), el('p', '', inhalt), knopf('WEITER', 'warm', menueZu));
         menue.appendChild(karte);
         fenster.appendChild(menue);
     }

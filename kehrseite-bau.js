@@ -4,7 +4,7 @@
 window.kehrseiteBau = function (K) {
     const { el, knopf, stand, sichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
     const STD = 3600000;
-    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD };
+    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD };
     const TAUSCH_BM = 60;
     const tempo = () => window.zeitFaktor ? window.zeitFaktor() : 1; // Admin-Testzeiten
     const zufall = n => Math.floor(Math.random() * n);
@@ -12,13 +12,13 @@ window.kehrseiteBau = function (K) {
 
     const NUTZEN = {
         z: 'Alle fertigen Aufträge auf einmal abholen.', f: 'Erzeugt alle zwei Stunden eine Energiezelle.', tr: 'Der Strombalken fasst 30 statt 20.',
-        h: 'Alle 20 Minuten ein Strom statt alle 30.', a: 'Bewahrt alle Fundstücke zum Nachlesen auf.', p: 'Macht geschwärzte Stellen in der Chronik lesbar.',
+        h: 'Alle 20 Minuten ein Strom statt alle 30.', a: 'Stellt alle Fundstücke in den Regalen aus.', p: 'Macht geschwärzte Stellen in der Chronik lesbar.',
         u: 'Mehr XP für die Arbeit hier drüben.', q: 'Ein Agent mehr darf herüber.', d: 'Schutt räumen geht 25 % schneller.', k: 'Zwei Agenten mehr dürfen herüber.',
         r: 'Manchmal doppelte Ausbeute.', s: 'Jeden Tag eine Nachricht.', w: 'Abholen, auch wenn dein Starter-Agent woanders steht.',
         sc: 'Deine Agenten finden öfter etwas.', an: 'Die Funde sind größer.', t: 'Reparaturen sind 20 % billiger.', ki: 'Flicken geht 25 % schneller.',
         m: 'Aus Schutt wird die Hälfte mehr Baumaterial.', g: 'Tauscht Baumaterial gegen Flux-Zellen.', th: 'Liefert alle zwei Stunden etwas Baumaterial.',
         i: 'Einmal am Tag den Strombalken voll laden.', fg: 'Lange Einsätze, die Flux-Zellen bringen.', ky: 'Ein Reparaturroboter arbeitet ohne Agent.',
-        km: 'Dreht beim Stromlegen ein Stück richtig.', n: 'Liefert jede Stunde Baumaterial.', o: 'Hier gibt es nichts zu holen. Nur Ruhe.'
+        km: 'Dreht beim Stromlegen ein Stück richtig.', n: 'Liefert jede Stunde Baumaterial.', o: 'Wer sich hier ausruht, braucht für den nächsten Auftrag nur halb so lang.'
     };
 
     // ---------- Spielstand (Felder werden nie gelöscht, nur geleert: gespeichert wird mit merge) ----------
@@ -26,7 +26,7 @@ window.kehrseiteBau = function (K) {
         const s = stand();
         if (!s.bau || typeof s.bau !== 'object') s.bau = {};
         if (!s.passiv || typeof s.passiv !== 'object') s.passiv = {};
-        ['aufgebaut', 'jobs', 'mannschaft', 'funde'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+        ['aufgebaut', 'jobs', 'mannschaft', 'funde', 'ausgeruht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
         ['bm', 'ez', 'fz', 'post'].forEach(k => { if (typeof s[k] !== 'number') s[k] = 0; });
         return s;
     }
@@ -114,7 +114,9 @@ window.kehrseiteBau = function (K) {
         // Ein Helfer muss erst hingehen, das kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
         if (!robot && !wer.isStarter && raum !== 'r0' && !K.verbrauche(1)) return;
         s.bm -= bm || 0;
-        s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art)) });
+        const wach = art !== 'ruhe' && s.ausgeruht.includes(id); // ausgeruht: dieser Auftrag geht doppelt so schnell
+        if (wach) s.ausgeruht = s.ausgeruht.filter(x => x !== id);
+        s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
         sichern();
         ton(520, 0.12);
         K.auffrischen();
@@ -123,7 +125,7 @@ window.kehrseiteBau = function (K) {
 
     function ausbeute(art) {
         if (art === 'forge') return { fz: 1 + (Math.random() < 0.35 ? 1 : 0) };
-        if (art === 'flick') return {};
+        if (art === 'flick' || art === 'ruhe') return {};
         let bm = art === 'schutt' ? 36 + zufall(9) : 22 + zufall(7);
         let ez = art === 'schutt' ? 1 + (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.4 ? 1 : 0);
         let fz = art === 'schutt' && Math.random() < 0.08 ? 1 : 0;
@@ -148,6 +150,8 @@ window.kehrseiteBau = function (K) {
         if (typeof window.grantPlayerXP !== 'function') return;
         Promise.resolve(window.grantPlayerXP(Math.round(menge * (fertig('u') ? 1.5 : 1)))).catch(e => console.warn('Kehrseite: XP', e));
     }
+    const kapitelHinweis = neue => bauStand().aufgebaut.length - neue < (((window.KEHRSEITE && window.KEHRSEITE.chronik) || []).length - 1)
+        ? '\n\nIm Holo-Projektor wartet ein neues Kapitel.' : '';
     const darfAbholen = j => K.agentHier(j.r) || fertig('w');
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs) {
@@ -162,20 +166,22 @@ window.kehrseiteBau = function (K) {
             if (f) funde.push(f);
             if (j.t === 'schutt') baustelle(j.r).schutt = 1;
             if (j.t === 'flick') { baustelle(j.r).flick = 1; raeumeGeflickt.push(j.r); }
-            punkte += j.t === 'forge' ? 5 : j.t === 'truemmer' ? 1 : 2;
+            if (j.t === 'ruhe') s.ausgeruht = s.ausgeruht.filter(x => x !== j.a).concat(j.a);
+            punkte += j.t === 'forge' ? 5 : j.t === 'truemmer' ? 1 : j.t === 'ruhe' ? 0 : 2;
             geholt++;
         });
         if (!geholt) return;
         const fertige = raeumeGeflickt.map(id => raeume().find(r => r.id === id)).filter(r => r && pruefeFertig(r));
         sichern();
-        xp(punkte);
+        if (punkte) xp(punkte);
         [520, 780].forEach((f, n) => setTimeout(() => ton(f, 0.12), n * 120));
         surren(60);
         K.auffrischen();
-        if (fertige.length) K.blatt('Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + '\n\nIm Holo-Projektor wartet ein neues Kapitel.'
+        if (fertige.length) K.blatt('Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + kapitelHinweis(fertige.length)
             + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + K.text(f.text)).join(''));
-        else if (funde.length) K.blatt('Gefunden: ' + funde[0].titel, K.text(funde.map(f => f.text).join('\n\n')) + (beuteText(summe) ? '\n\nAußerdem: ' + beuteText(summe) : ''));
-        else melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : 'Erledigt.');
+        else if (funde.length) K.blatt('Gefunden: ' + funde[0].titel, K.text(funde[0].text) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + K.text(f.text)).join('')
+            + (beuteText(summe) ? '\n\nDazu: ' + beuteText(summe) : ''), fundBild(funde[0].id));
+        else melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
     }
 
     // ---------- Räume, die von selbst liefern ----------
@@ -252,7 +258,7 @@ window.kehrseiteBau = function (K) {
     function feiere(raum) {
         [392, 523, 659, 784].forEach((f, n) => setTimeout(() => ton(f, 0.18), n * 130));
         surren([60, 60, 60, 60, 160]);
-        K.blatt('Raum wiederaufgebaut', anzeigeName(raum.typ) + ' steht wieder.\n\n' + NUTZEN[raum.id] + '\n\nIm Holo-Projektor wartet ein neues Kapitel.');
+        K.blatt('Raum wiederaufgebaut', anzeigeName(raum.typ) + ' steht wieder.\n\n' + NUTZEN[raum.id] + kapitelHinweis(1));
     }
     function kaufeNeu(raum, i) {
         const s = bauStand(), b = baustelle(raum.id), p = plan(raum), k = neuPreis(raum, p, i);
@@ -284,6 +290,50 @@ window.kehrseiteBau = function (K) {
         return inventur(raum.typ, dinge => {
             const lampe = dinge.find(d => /lampe|s-gramo/.test(d.className)) || dinge.slice().sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight)[0];
             return lampe ? mini(lampe, 56, 56) : el('span', 'ks-mini ks-ersatz', '●');
+        });
+    }
+
+    const FUND_BILD = {
+        v1: '<path d="M9 2h6v5H9zM9 17h6v5H9z" fill="#5a4a32"/><circle cx="12" cy="12" r="7" fill="#d8d2ba" stroke="#e8c860" stroke-width="1.6"/><path d="M12 12V7.5M12 12h4" stroke="#222" stroke-width="1.2"/><path d="M8 9l5 4-1 4" stroke="#777" stroke-width="0.6" fill="none"/>',
+        v2: '<path d="M3 13h18v7H3z" fill="#4a6a58"/><path d="M3 15.5h18M3 18h18" stroke="#6f957c" stroke-width="0.8"/><rect x="5" y="8" width="11" height="5" rx="2.5" fill="#d8ddd6"/>',
+        v3: '<rect x="2" y="4" width="20" height="16" fill="#454a3c"/><path d="M5 8v8M7.5 8v8M10 8v8M12.5 8v8M4 14l10-4M16 8v8M18.5 8v8" stroke="#e8f4e8" stroke-width="1.1"/>',
+        v4: '<rect x="3" y="5" width="18" height="14" rx="2" fill="#4a5040" stroke="#8a9660"/><rect x="5" y="8" width="14" height="6" fill="#0d100b"/><path d="M6.5 9.5h2v3h-2zM10 9.5h2v3h-2zM13.5 9.5h2v3h-2zM17 9.5h.8v3H17z" fill="#ffc85a"/><circle cx="7" cy="16.5" r="1" fill="#0f8"/>',
+        v5: '<path d="M7 3h10v3H7zM7 18h10v3H7z" fill="#8a9660"/><path d="M9 6h6v12H9z" fill="#2c3128"/><path d="M8 8l8 1.5M8 11l8 1.5M8 14l8 1.5" stroke="#d98a3a" stroke-width="1.6"/>',
+        v6: '<path d="M2 9l2-1 2 1 14-1 2 2-1 2 1 3-16 1-2-1-2 1z" fill="#c9b47a"/><path d="M5 11.5q2-1.5 3 0t3 0 3 0 3 0M6 14q2-1 3 0t4 0" stroke="#333" stroke-width="0.7" fill="none"/>',
+        v7: '<path d="M2 20q4-7 10-7t10 7z" fill="#b8912e"/><path d="M7 13q0-9 5-9t5 9q-5 4-10 0z" fill="#e8c860"/><path d="M9 9h2M13 9h2M10 12.5q2 1.2 4 0" stroke="#5a4310" stroke-width="1" fill="none"/>',
+        v8: '<rect x="2" y="3" width="20" height="18" fill="#6a6048"/><g fill="#2c2a1e"><ellipse cx="8" cy="9" rx="2.3" ry="3.6" transform="rotate(-12 8 9)"/><ellipse cx="8.8" cy="14.5" rx="1.5" ry="1.7"/><ellipse cx="16" cy="13" rx="2.3" ry="3.6" transform="rotate(12 16 13)"/><ellipse cx="15.2" cy="18" rx="1.5" ry="1.6"/></g>',
+        v9: '<path d="M5 3h11l3 3v15H5z" fill="#d8d2ba"/><path d="M7 7h8M7 10h10M7 12.5h6M7 15h9" stroke="#444" stroke-width="0.8"/><ellipse cx="13" cy="18" rx="4.5" ry="2" fill="none" stroke="#a33" stroke-width="0.9"/>',
+        v10: '<path d="M3 9q4-3 9-1t9-1q1 5 0 10q-4 3-9 1t-9 1q-1-5 0-10z" fill="#e4e6de"/><ellipse cx="12" cy="12.5" rx="5" ry="2.5" fill="#c4c8bc"/>',
+        v11: '<path d="M4 3h6v12l3 2v4H4z" fill="#5a4a32"/><path d="M14 3h6v12l2 2v4h-9v-6h1z" fill="#6a5638"/><path d="M4 19.5h9M13 19.5h9" stroke="#2c2418" stroke-width="1.6"/><path d="M5 6h4M15 6h4" stroke="#8fe8dc" stroke-width="0.8"/>',
+        v12: '<path d="M3 11h18v10H3z" fill="#3a5a78"/><path d="M3 11l2-4h14l2 4" fill="#5a86a8"/><rect x="7" y="13" width="10" height="6" rx="1" fill="#d8b890"/><path d="M7 15q2.5 2 5 0t5 0" stroke="#fff" stroke-width="1.2" fill="none"/><path d="M12 13V9" stroke="#e8f4e8" stroke-width="1.4"/>',
+        v13: '<rect x="7" y="2" width="10" height="4" rx="1" fill="#8a7a50"/><path d="M6 6h12v14q0 2-2 2H8q-2 0-2-2z" fill="rgba(160,220,210,0.25)" stroke="#8fe8dc" stroke-width="1"/><g fill="#c9a050"><ellipse cx="9" cy="19" rx="1.6" ry="1.1"/><ellipse cx="13" cy="19.5" rx="1.6" ry="1.1"/><ellipse cx="15" cy="17" rx="1.4" ry="1"/><ellipse cx="11" cy="16.5" rx="1.6" ry="1.1"/></g>',
+        v14: '<rect x="2" y="6" width="20" height="13" rx="2" fill="#2c3128" stroke="#8a9660"/><circle cx="8" cy="12" r="3.6" fill="#141711" stroke="#d8d2ba"/><circle cx="16" cy="12" r="3.6" fill="#141711" stroke="#d8d2ba"/><circle cx="8" cy="12" r="1" fill="#d8d2ba"/><circle cx="16" cy="12" r="1" fill="#d8d2ba"/><path d="M8 15.6h8" stroke="#8a5530" stroke-width="1"/>',
+        v15: '<path d="M6 3h12v16l-2 2-2-2-2 2-2-2-2 2-2-2z" fill="#d8d2ba"/><path d="M8 7h8M8 10h5M8 13h8M8 16h6" stroke="#444" stroke-width="0.8"/>',
+        v16: '<rect x="3" y="7" width="18" height="11" rx="2" fill="#c8ccc0"/><path d="M3 10h18" stroke="#5a7a4a" stroke-width="2"/><path d="M6 13.5h12M8 15.5h8" stroke="#333" stroke-width="1"/><path d="M10 7V4h4v3" stroke="#8a9660" fill="none" stroke-width="1.2"/>',
+        v17: '<path d="M3 14h18q-2 7-9 7t-9-7z" fill="#6a7060"/><path d="M5 14q3-4 7-2t7 2z" fill="#9a9a92"/><circle cx="10" cy="13" r="1.2" fill="#ff8a3a"/><circle cx="14" cy="13.5" r="0.8" fill="#ffc85a"/>',
+        v18: '<path d="M8 22v-5l-4-5 2-1.5 3 3V5h2v7h1V3h2v9h1V4h2v8h1V7h2v9l-3 3v3z" fill="#9aa498" stroke="#4a5040" stroke-width="0.7"/><g fill="#5fd0c0"><circle cx="10" cy="14" r="0.9"/><circle cx="14" cy="14" r="0.9"/></g>',
+        v19: '<path d="M4 4h16v12l-4 4H4z" fill="#e8d86a"/><path d="M16 20v-4h4z" fill="#b8a840"/><path d="M7 9h10M7 12h10M7 15h6" stroke="#333" stroke-width="0.9"/>',
+        v20: '<path d="M2 7l18-2 2 2-1 9-18 2-1-3z" fill="#6a5030"/><path d="M4 10l16-1.5M4 14l15-1.5" stroke="#3a2a18" stroke-width="0.6"/><path d="M6 12v-2.5M7.5 12l1-2.5M10 11.5h2v-2M13.5 11.5V9l2 2.5" stroke="#e8d8b0" stroke-width="0.8" fill="none"/>'
+    };
+    const fundSvg = id => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (FUND_BILD[id] || '<circle cx="12" cy="12" r="6" fill="#e8c860"/>') + '</svg>';
+    const fundBild = id => { const b = el('span', 'ks-fundbild'); b.innerHTML = fundSvg(id); return b; };
+    // Im wiederaufgebauten Archiv liegen die Fundstücke in den Regalen, Ebene für Ebene.
+    function stelleFundeAus(box, klickbar) {
+        const funde = bauStand().funde.map(id => fundListe().find(f => f.id === id)).filter(Boolean);
+        const regale = [...box.querySelectorAll('.item-regal')], faecher = [];
+        for (let ebene = 0; ebene < 5; ebene++) regale.forEach(r => { if (r.children[ebene]) faecher.push(r.children[ebene]); });
+        let ablage = null;
+        funde.forEach((f, i) => {
+            const k = el(klickbar ? 'button' : 'span', 'ks-fund');
+            k.innerHTML = fundSvg(f.id);
+            if (klickbar) {
+                k.type = 'button';
+                k.setAttribute('aria-label', f.titel);
+                k.onclick = e => { e.stopPropagation(); ton(700, 0.06); K.blatt(f.titel, K.text(f.text), fundBild(f.id)); };
+            }
+            if (faecher[i]) return faecher[i].appendChild(k);
+            if (!ablage) box.appendChild(ablage = el('div', 'ks-ablage')); // zu wenige Regale: am Boden
+            ablage.appendChild(k);
         });
     }
 
@@ -462,17 +512,17 @@ window.kehrseiteBau = function (K) {
         laufend.forEach(j => {
             const wer = j.a === 'robot' ? 'robot' : agentMit(j.a);
             const name = wer ? nameVon(wer) : 'Ein Agent';
-            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + ' arbeitet. Noch ' + restText(j.e - Date.now()))); return; }
-            k.appendChild(absatz('✓ ' + name + ' ist fertig.'));
+            if (!reif(j)) { k.appendChild(absatz('⏳ ' + name + (art === 'ruhe' ? ' ruht sich aus' : ' arbeitet') + '. Noch ' + restText(j.e - Date.now()))); return; }
+            k.appendChild(absatz('✓ ' + name + (art === 'ruhe' ? ' ist ausgeruht.' : ' ist fertig.')));
             const h = darfAbholen(j) ? knopf('ABHOLEN', 'warm', () => hole([j])) : sperrKnopf('Zum Abholen muss dein Starter-Agent hier sein');
             k.appendChild(h);
         });
         if (laufend.length && art !== 'truemmer') return;
         if (!K.agentHier(raum)) { k.appendChild(sperrKnopf('Dein Starter-Agent muss hier sein')); return; }
         if (preis && s.bm < preis) { k.appendChild(sperrKnopf('Dafür reicht das Baumaterial nicht')); return; }
-        const leute = frei().concat(mitRoboter && fertig('ky') && !beschaeftigt('robot') ? ['robot'] : []);
-        if (!leute.length) { k.appendChild(absatz('Alle sind beschäftigt.')); return; }
-        leute.forEach(a => k.appendChild(knopf(nameVon(a) + ' ' + beschriftung + (a !== 'robot' && !a.isStarter && raum !== 'r0' ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis))));
+        const leute = frei().filter(a => art !== 'ruhe' || !s.ausgeruht.includes(a.id)).concat(mitRoboter && fertig('ky') && !beschaeftigt('robot') ? ['robot'] : []);
+        if (!leute.length) { k.appendChild(absatz(art === 'ruhe' ? 'Gerade muss sich niemand ausruhen.' : 'Alle sind beschäftigt.')); return; }
+        leute.forEach(a => k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (a !== 'robot' && !a.isStarter && raum !== 'r0' ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis))));
     }
     function naechstesAuffrischen() {
         const offen = bauStand().jobs.filter(j => !reif(j));
@@ -567,6 +617,11 @@ window.kehrseiteBau = function (K) {
             const bereit = reifeJobs();
             box.appendChild(bereit.length ? knopf('ALLE FERTIGEN ABHOLEN (' + bereit.length + ')', 'warm', () => hole(reifeJobs())) : sperrKnopf('Gerade ist nichts abzuholen'));
         }
+        if (raum.id === 'o') {
+            const k = karte('AUSRUHEN', absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
+            auftrag(k, 'ruhe', 'o', 'ausruhen lassen', 0, false);
+            box.appendChild(k);
+        }
         if (raum.id === 'fg') {
             const k = karte('EINSATZ FÜR FLUX-ZELLEN', absatz('Dauert lange und bringt ein bis zwei Flux-Zellen.'));
             auftrag(k, 'forge', 'fg', 'losschicken', 0, false);
@@ -579,7 +634,7 @@ window.kehrseiteBau = function (K) {
         if (!da.length) box.appendChild(el('p', 'ks-satz', 'Noch nichts. Deine Agenten bringen manchmal etwas aus dem Schutt mit.'));
         da.forEach(f => {
             const k = el('div', 'ks-karte');
-            k.append(el('h4', '', f.titel), el('p', '', K.text(f.text)));
+            k.append(fundBild(f.id), el('h4', '', f.titel), el('p', '', K.text(f.text)));
             box.appendChild(k);
         });
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(x => raumAnsicht(x, raum))));
@@ -598,7 +653,7 @@ window.kehrseiteBau = function (K) {
             const j = bauStand().jobs.find(x => x.a === a.id);
             const raum = j && raeume().find(r => r.id === j.r);
             const zeile = el('div', 'ks-leute');
-            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : ' · arbeitet' + (raum ? ' in ' + anzeigeName(raum.typ) : ' draußen')) : ' · frei')));
+            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : (j.t === 'ruhe' ? ' · ruht' : ' · arbeitet') + (raum ? ' in ' + anzeigeName(raum.typ) : ' draußen')) : bauStand().ausgeruht.includes(a.id) ? ' · ausgeruht' : ' · frei')));
             if (!j) zeile.appendChild(K.agentHier('r0') ? knopf('zurück', 'leise', () => zurueck(a)) : sperrKnopf('zurück'));
             m.appendChild(zeile);
         });
@@ -652,7 +707,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '' });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '' });
             sichern();
         }
     };
@@ -669,6 +724,11 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-raum.ks-hell .r-floor-grid { opacity:0.4; }
         #kehrseite .ks-klein .ks-raum.ks-hell { filter:sepia(0.45) saturate(0.85) brightness(1.1); }
         #kehrseite .ks-nutzen { color:#c9bd92; }
+        #kehrseite .ks-fund { display:block; flex-shrink:0; width:20px; height:20px; margin:0; padding:0; border:0; background:none; box-shadow:none; }
+        #kehrseite button.ks-fund { pointer-events:auto; cursor:pointer; }
+        #kehrseite .ks-fund svg, #kehrseite .ks-fundbild svg { display:block; width:100%; height:100%; }
+        #kehrseite .ks-fundbild { display:block; flex-shrink:0; width:56px; height:56px; margin:0 auto 8px; }
+        #kehrseite .ks-ablage { position:absolute; left:40px; right:8px; bottom:8px; z-index:16; display:flex; flex-wrap:wrap; gap:4px; pointer-events:none; }
         #kehrseite .ks-angebot .ks-knopf + .ks-knopf { margin-top:6px; }
         #kehrseite .ks-neuzeile { display:flex; gap:10px; align-items:center; margin-top:8px; }
         #kehrseite .ks-neutext { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; font-size:11px; color:#c9bd92; }
@@ -699,7 +759,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, uebersichtKopf, raumAnsicht, nullZusatz, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
