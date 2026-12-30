@@ -422,7 +422,8 @@
         const zu = el('button', 'ks-zu', '✕');
         zu.type = 'button';
         zu.setAttribute('aria-label', 'Schließen');
-        zu.onclick = () => inUebersicht ? window.closeKehrseite() : hoch();
+        // Aus der Übersicht führt das Kreuz direkt ins Haupt-Terminal, aus einem Raum erst zur Übersicht.
+        zu.onclick = () => inUebersicht ? zumTerminal(zu) : hoch();
         stromAnzeige = el('div', 'ks-strom');
         kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), stromAnzeige, zu);
         mitte = el('div', 'ks-mitte');
@@ -430,6 +431,12 @@
         meldung.style.display = 'none';
         fenster.append(kopf, mitte, meldung);
         document.body.appendChild(fenster);
+    }
+
+    function zumTerminal(taste) {
+        taste.disabled = true;
+        const warten = new Promise(weiter => setTimeout(weiter, 1500)); // ohne Netz nicht hängen bleiben
+        Promise.race([Promise.resolve(saveGameState()).catch(() => {}), warten]).then(() => { window.location.href = 'index.html'; });
     }
 
     // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------

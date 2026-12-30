@@ -46,20 +46,16 @@
         @keyframes tf-tiefe { 0% { transform:scale(1.6); opacity:0; } 15% { opacity:1; } 75% { opacity:0.85; } 100% { transform:scale(0.04); opacity:0; } }
         #tor-film .tf-kern { transform-origin:0 0; animation:tf-kern 1.1s ease-in-out infinite; }
         @keyframes tf-kern { 50% { transform:scale(1.4); } }
-        #tor-film .tf-szene { transform-origin:50% 56%; animation:tf-hinein 1.1s 2.9s cubic-bezier(.6,0,.9,.4) forwards; }
+        #tor-film .tf-szene { transform-origin:50% 56%; animation:tf-hinein 1.1s 1.9s cubic-bezier(.6,0,.9,.4) forwards; }
         @keyframes tf-hinein { to { transform:scale(6); opacity:0; } }
         #tor-film .tf-blatt { animation:tf-auf 1.5s 0.5s cubic-bezier(.5,0,.5,1) forwards; }
         #tor-film .tf-links { transform-origin:40px 150px; }
         #tor-film .tf-rechts { transform-origin:160px 150px; }
         @keyframes tf-auf { to { transform:scaleX(0.08); } }
-        #tor-film .tf-gaenger { animation:tf-geht 1.3s 1.8s ease-in both; }
-        @keyframes tf-geht { from { transform:translate(100px, 262px) scale(2); } 75% { opacity:1; } to { transform:translate(100px, 190px) scale(0.7); opacity:0; } }
-        #tor-film .tf-strom { position:absolute; inset:0; opacity:0; background:radial-gradient(circle, #1f9a55 0, #07532b 14%, #022313 40%, #010a05 82%); animation:tf-da 0.8s 3.1s ease-in forwards; }
+        #tor-film .tf-strom { position:absolute; inset:0; opacity:0; background:radial-gradient(circle, #1f9a55 0, #07532b 14%, #022313 40%, #010a05 82%); animation:tf-da 0.8s 2.1s ease-in forwards; }
         #tor-film.kurz .tf-strom { animation:tf-da 0.35s ease-in forwards; }
         @keyframes tf-da { to { opacity:1; } }
-        #tor-film .tf-faellt { animation:tf-faellt 2.4s 3.5s cubic-bezier(.45,0,.85,.55) both; }
-        @keyframes tf-faellt { from { transform:scale(0.55) rotate(0deg) translate(0px, 12px); } 80% { opacity:1; } to { transform:scale(0.05) rotate(620deg) translate(0px, 12px); opacity:0; } }
-        #tor-film .tf-blitz { position:absolute; left:50%; top:50%; width:20vmax; height:20vmax; margin:-10vmax 0 0 -10vmax; border-radius:50%; background:radial-gradient(circle, #fff 0, #c8ffdd 40%, rgba(57,255,136,0) 70%); opacity:0; transform:scale(0); animation:tf-blitz 0.7s 5.7s ease-in forwards; }
+        #tor-film .tf-blitz { position:absolute; left:50%; top:50%; width:20vmax; height:20vmax; margin:-10vmax 0 0 -10vmax; border-radius:50%; background:radial-gradient(circle, #fff 0, #c8ffdd 40%, rgba(57,255,136,0) 70%); opacity:0; transform:scale(0); animation:tf-blitz 0.7s 4.7s ease-in forwards; }
         #tor-film.kurz .tf-blitz { animation:tf-blitz 0.45s 0.4s ease-in forwards; }
         @keyframes tf-blitz { to { opacity:1; transform:scale(12); } }`;
     document.head.appendChild(stil);
@@ -219,7 +215,6 @@
     }
 
     // ---------- Der Durchgang ----------
-    const mensch = () => '<circle cx="0" cy="-22" r="7" fill="#ffd700"/><path d="M-6 -13h12l2 17h-5l-1 14h-4l-1-14h-5z" fill="#c9a600"/>';
     // Lichtstriche, die in die Tiefe fliegen (Mittelpunkt 0/0).
     function striche(anzahl) {
         let s = '';
@@ -243,33 +238,31 @@
             + '<g class="tf-blatt tf-rechts"><path d="M160 232V110Q132 68 100 66V232Z" fill="' + holz + '"/>' + bretter(122) + band(100) + '</g>'
             + '<path d="M32 232V108Q100 8 168 108V232" fill="none" stroke="' + (zurueck ? '#454b44' : '#4a5238') + '" stroke-width="7"/>'
             + '<rect x="-200" y="232" width="600" height="240" fill="#15130d"/>'
-            + '<g class="tf-gaenger">' + mensch() + '</g>'
             + '</svg>';
     }
-    const stromBild = (mitFigur) => '<div class="tf-strom"><svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice">' + striche(96) + kern
-        + (mitFigur ? '<g class="tf-faellt">' + mensch() + '</g>' : '') + '</svg></div>';
+    const stromBild = () => '<div class="tf-strom"><svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice">' + striche(96) + kern + '</svg></div>';
 
-    // art.mitAgent: der Starter-Agent geht hindurch (mit Tor). Sonst nur ein kurzer Blick durch den Strom.
+    // art.mitAgent: der Starter-Agent wechselt die Seite (Tor geht auf, dann der Zeitstrom). Sonst nur ein kurzer Blick durch den Strom.
     window.torDurchgang = function (art, fertig) {
         if (document.getElementById('tor-film')) return;
         const ganz = !!art.mitAgent;
         const buehne = document.createElement('div');
         buehne.id = 'tor-film';
         buehne.className = (art.zurueck ? 'zurueck' : '') + (ganz ? '' : ' kurz');
-        buehne.innerHTML = (ganz ? torSzene(art.zurueck) : '') + stromBild(ganz) + '<div class="tf-blitz"></div>';
+        buehne.innerHTML = (ganz ? torSzene(art.zurueck) : '') + stromBild() + '<div class="tf-blitz"></div>';
         document.body.appendChild(buehne);
         const ton = (ms, freq, dauer) => setTimeout(() => playBeepBase(freq, dauer), ms);
         if (ganz) {
             ton(500, 70, 0.5); ton(1200, 58, 0.6);
-            for (let i = 0; i < 12; i++) ton(3100 + i * 210, 160 + (art.zurueck ? 11 - i : i) * 55, 0.14);
-            ton(5850, 1100, 0.5);
+            for (let i = 0; i < 12; i++) ton(2100 + i * 210, 160 + (art.zurueck ? 11 - i : i) * 55, 0.14);
+            ton(4850, 1100, 0.5);
         } else { ton(0, 300, 0.12); ton(200, 620, 0.14); }
-        if (window.vibriere) window.vibriere(ganz ? [80, 600, 80, 1800, 40, 60, 40, 60, 40, 60, 200] : [40, 120, 80]);
+        if (window.vibriere) window.vibriere(ganz ? [80, 600, 80, 800, 40, 60, 40, 60, 40, 60, 200] : [40, 120, 80]);
         setTimeout(() => {
             fertig();
             buehne.style.opacity = '0';
             setTimeout(() => buehne.remove(), 650);
-        }, ganz ? 6350 : 800);
+        }, ganz ? 5350 : 800);
     };
 
     // Der Starter-Agent geht hinüber bzw. kommt zurück.
