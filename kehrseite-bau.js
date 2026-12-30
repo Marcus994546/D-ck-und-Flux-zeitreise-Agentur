@@ -1,10 +1,10 @@
 // DIE KEHRSEITE, WIEDERAUFBAU: Jeder Raum wird in drei Schritten wieder heil: Schutt räumen (ein Agent arbeitet),
 // Strom legen (Leitungen drehen), reparieren (flicken oder neu kaufen). Fertige Räume bringen drüben einen Vorteil und
-// schalten das nächste Kapitel der Chronik frei. Wird von kehrseite.js eingebunden (window.kehrseiteBau).
+// sind die Voraussetzung dafür, dass der Starter-Agent sie erforschen und die Akte weiterschreiben kann. Wird von kehrseite.js eingebunden (window.kehrseiteBau).
 window.kehrseiteBau = function (K) {
     const { el, knopf, stand, sichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
     const STD = 3600000;
-    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD };
+    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD, forschen: STD };
     const TAUSCH_BM = 60;
     const NACHSCHUB_BM = 100, NACHSCHUB_CREDITS = 2000; // Funk-Relais: eine Kiste am Tag aus der Basis
     const tempo = () => window.zeitFaktor ? window.zeitFaktor() : 1; // Admin-Testzeiten
@@ -13,9 +13,9 @@ window.kehrseiteBau = function (K) {
 
     const NUTZEN = {
         z: 'Alle fertigen Aufträge auf einmal abholen.', f: 'Erzeugt alle zwei Stunden eine Energiezelle.', tr: 'Der Strombalken fasst 30 statt 20.',
-        h: 'Alle 20 Minuten ein Strom statt alle 30.', a: 'Stellt alle Fundstücke in den Regalen aus.', p: 'Macht geschwärzte Stellen in der Chronik lesbar.',
+        h: 'Alle 20 Minuten ein Strom statt alle 30.', a: 'Stellt alle Beweisstücke in den Regalen aus.', p: 'Macht blasse Nachträge in der Akte lesbar.',
         u: 'Mehr XP für die Arbeit hier drüben.', q: 'Ein Agent mehr darf herüber.', d: 'Schutt räumen geht 25 % schneller.', k: 'Zwei Agenten mehr dürfen herüber.',
-        r: 'Manchmal doppelte Ausbeute.', s: 'Jeden Tag eine Nachricht.', w: 'Funkt einmal am Tag Nachschub aus deiner Basis herüber.',
+        r: 'Manchmal doppelte Ausbeute.', s: 'Untersuchungen dauern nur halb so lang.', w: 'Funkt einmal am Tag Nachschub aus deiner Basis herüber.',
         sc: 'Deine Agenten finden öfter etwas.', an: 'Die Funde sind größer.', t: 'Reparaturen sind 20 % billiger.', ki: 'Flicken geht 25 % schneller.',
         m: 'Aus Schutt wird die Hälfte mehr Baumaterial.', g: 'Tauscht Baumaterial gegen Flux-Zellen.', th: 'Liefert alle zwei Stunden etwas Baumaterial.',
         i: 'Einmal am Tag den Strombalken voll laden.', fg: 'Lange Einsätze, die Flux-Zellen bringen.', ky: 'Ein Reparaturroboter arbeitet ohne Agent.',
@@ -28,7 +28,7 @@ window.kehrseiteBau = function (K) {
         if (!s.bau || typeof s.bau !== 'object') s.bau = {};
         if (!s.passiv || typeof s.passiv !== 'object') s.passiv = {};
         ['aufgebaut', 'jobs', 'mannschaft', 'funde', 'ausgeruht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
-        ['bm', 'ez', 'fz', 'post'].forEach(k => { if (typeof s[k] !== 'number') s[k] = 0; });
+        ['bm', 'ez', 'fz', 'post', 'berichte'].forEach(k => { if (typeof s[k] !== 'number') s[k] = 0; });
         return s;
     }
     const leer = () => ({ schutt: 0, strom: 0, flick: 0, neu: [], brett: null });
@@ -105,7 +105,7 @@ window.kehrseiteBau = function (K) {
     };
     function dauer(art) {
         const schneller = (art === 'schutt' || art === 'truemmer') ? fertig('d') : art === 'flick' && fertig('ki');
-        return DAUER[art] * (schneller ? 0.75 : 1) * tempo();
+        return DAUER[art] * (schneller ? 0.75 : art === 'forschen' && fertig('s') ? 0.5 : 1) * tempo();
     }
     function starte(art, raum, wer, bm) {
         const s = bauStand(), robot = wer === 'robot', id = robot ? 'robot' : wer.id;
@@ -156,7 +156,7 @@ window.kehrseiteBau = function (K) {
         if (ort === 'o') return !laeuft('ruhe') && !bauStand().ausgeruht.includes(id) ? 'ruhe' : '';
         return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
     }
-    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus' };
+    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht' };
     const auftragVon = id => bauStand().jobs.find(x => x.a === id);
     function taetigkeit(id) {
         const j = bauStand().jobs.find(x => x.a === id);
@@ -188,7 +188,7 @@ window.kehrseiteBau = function (K) {
 
     function ausbeute(art) {
         if (art === 'forge') return { fz: 1 + (Math.random() < 0.35 ? 1 : 0) };
-        if (art === 'flick' || art === 'ruhe') return {};
+        if (art === 'flick' || art === 'ruhe' || art === 'forschen') return {};
         let bm = art === 'schutt' ? 36 + zufall(9) : 22 + zufall(7);
         let ez = art === 'schutt' ? 1 + (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.4 ? 1 : 0);
         let fz = art === 'schutt' && Math.random() < 0.08 ? 1 : 0;
@@ -213,21 +213,102 @@ window.kehrseiteBau = function (K) {
         if (typeof window.grantPlayerXP !== 'function') return;
         Promise.resolve(window.grantPlayerXP(Math.round(menge * (fertig('u') ? 1.5 : 1)))).catch(e => console.warn('Kehrseite: XP', e));
     }
-    const kapitelHinweis = neue => bauStand().aufgebaut.length - neue < (((window.KEHRSEITE && window.KEHRSEITE.chronik) || []).length - 1)
-        ? '\n\nIm Holo-Projektor wartet ein neues Kapitel.' : '';
+    const spurHinweis = ids => naechster() && ids.includes(naechster().raum) ? '\n\n' + wer() + ' möchte diesen Raum untersuchen.' : '';
+    // ---------- Die Akte: Berichte und Theorien des Starter-Agenten ----------
+    const geschichte = () => window.KEHRSEITE || {};
+    const berichte = () => geschichte().berichte || [];
+    const theorien = () => geschichte().theorien || [];
+    const naechster = () => berichte()[bauStand().berichte + 1] || null; // Bericht 0 liegt von Anfang an in der Akte
+    const forschung = () => bauStand().jobs.find(j => j.t === 'forschen');
+    const raumName = id => { const r = raeume().find(x => x.id === id); return r ? anzeigeName(r.typ) : 'Raum 0'; };
+    const wer = () => nameVon(starter() || {});
+    function berichtText(i) {
+        const b = berichte()[i], teile = [b.text];
+        if (b.nachtrag) teile.push(fertig('p') ? 'Nachtrag (Paradoxon-Filter): ' + b.nachtrag
+            : 'Nachtrag: Hier steht noch etwas, zu blass zum Lesen. Mit dem Paradoxon-Filter ginge es.');
+        theorien().filter(t => t.bis === i).forEach(t => teile.push('Theorie ' + t.urteil + ': ' + t.satz));
+        theorien().filter(t => t.ab === i).forEach(t => teile.push('Neue Theorie: ' + t.satz));
+        const weiter = berichte()[i + 1];
+        teile.push(weiter ? 'Als Nächstes will ich mir ansehen: ' + raumName(weiter.raum) + '.' : 'Die Akte ist vollständig.');
+        return K.text(teile.join('\n\n'));
+    }
+    const berichtBlatt = i => K.blatt(berichte()[i].titel, berichtText(i));
+    // Passt ein Beweisstück zu einer Theorie, die schon in der Akte steht, wird das dazugeschrieben.
+    function beweisText(f) {
+        const t = theorien().find(x => x.id === f.theorie && x.ab <= bauStand().berichte);
+        return K.text(f.text) + (t ? '\n\n' + (f.dafuer ? 'Spricht für' : 'Spricht gegen') + ' die Theorie: ' + t.satz : '');
+    }
+    function forsche(id) {
+        const a = starter(), n = naechster();
+        if (!a || !n || n.raum !== id || forschung() || beschaeftigt(a.id) || !K.agentHier(id) || (id !== 'r0' && !fertig(id))) return;
+        neuerAuftrag(a.id, id, 'forschen', 0);
+        ton(520, 0.12);
+        sichern();
+        K.auffrischen();
+    }
+    // Die Karte im Raum: untersuchen lassen, was noch fehlt, und lesen, was schon in der Akte steht.
+    function spurKarte(box, raum) {
+        const n = naechster(), hier = n && n.raum === raum.id;
+        const fertige = berichte().map((b, i) => ({ b, i })).filter(x => x.i && x.i <= bauStand().berichte && x.b.raum === raum.id);
+        if (!hier && !fertige.length) return;
+        const k = karte(hier ? 'NÄCHSTE SPUR' : 'UNTERSUCHT ✓');
+        if (hier) {
+            const j = forschung(), a = starter();
+            if (j) k.appendChild(absatz('⏳ ' + wer() + ' forscht. Noch ' + restText(j.e - Date.now())));
+            else {
+                k.appendChild(absatz(wer() + ' will sich hier genauer umsehen. Dauert ' + restText(dauer('forschen'))));
+                k.appendChild(!K.agentHier(raum.id) ? sperrKnopf('Dein Starter-Agent muss hier sein')
+                    : beschaeftigt(a.id) ? sperrKnopf(wer() + ' ist noch beschäftigt')
+                    : knopf('RAUM UNTERSUCHEN', 'warm', () => forsche(raum.id)));
+            }
+        }
+        fertige.forEach(x => k.appendChild(knopf('BERICHT LESEN: ' + x.b.titel, '', () => berichtBlatt(x.i))));
+        box.appendChild(k);
+    }
+    // Der Holo-Projektor: oben die Spur, dann die Theorien, dann alle Berichte (der neueste zuerst).
+    function akteAnsicht(box) {
+        K.neuZeichnenIst(() => zeige(akteAnsicht));
+        if (heimkehr()) return;
+        const s = bauStand(), n = naechster(), j = forschung();
+        const spur = karte('FORSCHUNGSAKTE', absatz('Berichte: ' + Math.min(s.berichte + 1, berichte().length) + ' / ' + berichte().length));
+        spur.appendChild(absatz(!n ? 'Die Akte ist vollständig.' : j ? '⏳ ' + wer() + ' forscht. Noch ' + restText(j.e - Date.now())
+            : 'Nächste Spur: ' + raumName(n.raum) + (fertig(n.raum) ? '. Schick ' + wer() + ' dorthin und lass den Raum untersuchen.' : '. Dafür muss der Raum erst wieder stehen.')));
+        box.appendChild(spur);
+        const offen = theorien().filter(t => t.ab <= s.berichte);
+        if (offen.length) {
+            const k = karte('THEORIEN');
+            offen.slice().sort((a, b) => (a.bis <= s.berichte) - (b.bis <= s.berichte) || b.ab - a.ab).forEach(t => {
+                const klar = t.bis <= s.berichte, zeile = el('div', 'ks-theorie ks-' + (klar ? t.urteil === 'bestätigt' ? 'ja' : 'nein' : 'offen'));
+                zeile.append(el('b', '', klar ? t.urteil.toUpperCase() : 'OFFEN'), el('p', '', K.text(t.satz)));
+                if (klar) zeile.appendChild(el('p', 'ks-grund', K.text(t.grund)));
+                const beweise = fundListe().filter(f => f.theorie === t.id && s.funde.includes(f.id));
+                if (beweise.length) zeile.appendChild(el('p', 'ks-grund', 'Beweisstücke: ' + beweise.map(f => f.titel).join(', ')));
+                k.appendChild(zeile);
+            });
+            box.appendChild(k);
+        }
+        for (let i = Math.min(s.berichte, berichte().length - 1); i >= 0; i--) {
+            const k = el('details', 'ks-karte ks-holo ks-bericht');
+            k.open = i === s.berichte;
+            k.append(el('summary', '', (i ? 'Bericht ' + i + ' · ' : '') + berichte()[i].titel), el('p', '', berichtText(i)));
+            box.appendChild(k);
+        }
+        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(K.raumNull)));
+    }
+
     const vonHelfer = j => { const wer = agentMit(j.a); return !!wer && !wer.isStarter; };
-    const darfAbholen = j => j.t === 'truemmer' || vonHelfer(j) || K.agentHier(j.r);
+    const darfAbholen = j => j.t === 'truemmer' || j.t === 'forschen' || vonHelfer(j) || K.agentHier(j.r);
     // Helfer bringen ihren fertigen Auftrag selbst mit: verbucht wird er, sobald jemand hinsieht.
     function heimkehr() {
-        const da = reifeJobs().filter(vonHelfer);
-        da.forEach(j => { if (j.t !== 'truemmer') K.merkeOrt(j.a, j.r); });
+        const da = reifeJobs().filter(j => vonHelfer(j) || j.t === 'forschen'); // auch Berichte kommen von selbst
+        da.forEach(j => { if (j.t !== 'truemmer' && vonHelfer(j)) K.merkeOrt(j.a, j.r); });
         if (da.length) hole(da, true);
         return da.length > 0;
     }
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs, leise) { // leise: von selbst verbucht, dann öffnet sich kein Blatt
         const s = bauStand(), summe = { bm: 0, ez: 0, fz: 0 }, funde = [], raeumeGeflickt = [];
-        let geholt = 0, punkte = 0;
+        let geholt = 0, punkte = 0, neuerBericht = 0;
         jobs.filter(reif).forEach(j => {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
@@ -241,7 +322,8 @@ window.kehrseiteBau = function (K) {
             if (j.t === 'schutt') baustelle(j.r).schutt = 1;
             if (j.t === 'flick') { baustelle(j.r).flick = 1; raeumeGeflickt.push(j.r); }
             if (j.t === 'ruhe') s.ausgeruht = s.ausgeruht.filter(x => x !== j.a).concat(j.a);
-            punkte += j.t === 'forge' ? 5 : j.t === 'truemmer' ? 1 : j.t === 'ruhe' ? 0 : 2;
+            if (j.t === 'forschen' && naechster() && naechster().raum === j.r) neuerBericht = ++s.berichte;
+            punkte += j.t === 'forge' || j.t === 'forschen' ? 5 : j.t === 'truemmer' ? 1 : j.t === 'ruhe' ? 0 : 2;
             geholt++;
         });
         if (!geholt) return;
@@ -252,12 +334,13 @@ window.kehrseiteBau = function (K) {
         surren(60);
         K.auffrischen();
         const zeigen = (kurz, titel, inhalt, bild) => leise ? K.notiz(kurz, titel, inhalt, bild) : K.blatt(titel, inhalt, bild);
+        if (neuerBericht) zeigen(wer() + ' hat einen neuen Bericht', berichte()[neuerBericht].titel, berichtText(neuerBericht));
         if (fertige.length) zeigen(fertige.map(r => anzeigeName(r.typ)).join(', ') + (fertige.length === 1 ? ' steht wieder' : ' stehen wieder'),
-            'Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + kapitelHinweis(fertige.length)
-            + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + K.text(f.text)).join(''));
-        else if (funde.length) zeigen('Neuer Fund: ' + funde[0].titel, 'Gefunden: ' + funde[0].titel, K.text(funde[0].text) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + K.text(f.text)).join('')
+            'Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + spurHinweis(fertige.map(r => r.id))
+            + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + beweisText(f)).join(''));
+        else if (funde.length) zeigen('Neues Beweisstück: ' + funde[0].titel, 'Gefunden: ' + funde[0].titel, beweisText(funde[0]) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + beweisText(f)).join('')
             + (beuteText(summe) ? '\n\nDazu: ' + beuteText(summe) : ''), fundBild(funde[0].id));
-        else melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
+        else if (!neuerBericht) melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
     }
 
     // ---------- Räume, die von selbst liefern ----------
@@ -334,7 +417,7 @@ window.kehrseiteBau = function (K) {
     function feiere(raum) {
         [392, 523, 659, 784].forEach((f, n) => setTimeout(() => ton(f, 0.18), n * 130));
         surren([60, 60, 60, 60, 160]);
-        K.blatt('Raum wiederaufgebaut', anzeigeName(raum.typ) + ' steht wieder.\n\n' + NUTZEN[raum.id] + kapitelHinweis(1));
+        K.blatt('Raum wiederaufgebaut', anzeigeName(raum.typ) + ' steht wieder.\n\n' + NUTZEN[raum.id] + spurHinweis([raum.id]));
     }
     function kaufeNeu(raum, i) {
         const s = bauStand(), b = baustelle(raum.id), p = plan(raum), k = neuPreis(raum, p, i);
@@ -405,7 +488,7 @@ window.kehrseiteBau = function (K) {
             if (klickbar) {
                 k.type = 'button';
                 k.setAttribute('aria-label', f.titel);
-                k.onclick = e => { e.stopPropagation(); ton(700, 0.06); K.blatt(f.titel, K.text(f.text), fundBild(f.id)); };
+                k.onclick = e => { e.stopPropagation(); ton(700, 0.06); K.blatt(f.titel, beweisText(f), fundBild(f.id)); };
             }
             if (faecher[i]) return faecher[i].appendChild(k);
             if (!ablage) box.appendChild(ablage = el('div', 'ks-ablage')); // zu wenige Regale: am Boden
@@ -608,6 +691,7 @@ window.kehrseiteBau = function (K) {
     // ---------- Ein Raum oben ----------
     function raumAnsicht(box, raum) {
         K.neuZeichnenIst(() => zeige(x => raumAnsicht(x, raum)));
+        if (heimkehr()) return;
         passives();
         const ganz = fertig(raum.id), b = baustelle(raum.id);
         box.appendChild(el('p', 'ks-satz', anzeigeName(raum.typ) + ' — ' + (ganz ? 'Er steht wieder.' : raum.satz)));
@@ -626,8 +710,10 @@ window.kehrseiteBau = function (K) {
         }
         if (!K.agentHier(raum.id)) box.appendChild(K.mitBegleiter() ? (K.reist() ? K.unterwegs() : K.fahrKnopf(raum.id)) : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
         box.appendChild(lager());
-        if (ganz) extras(box, raum);
+        if (ganz) { spurKarte(box, raum); extras(box, raum); }
         else {
+            const n = naechster();
+            if (n && n.raum === raum.id) box.appendChild(el('p', 'ks-satz', 'Nächste Spur: Sobald der Raum wieder steht, will ' + wer() + ' ihn untersuchen.'));
             const k1 = karte('1 · SCHUTT RÄUMEN' + (b.schutt ? ' ✓' : ''));
             if (!b.schutt) auftrag(k1, 'schutt', raum.id, 'räumen lassen', 0, true);
             const k2 = karte('2 · STROM LEGEN' + (b.strom ? ' ✓' : ''));
@@ -700,13 +786,7 @@ window.kehrseiteBau = function (K) {
             ton(990, 0.2);
             K.auffrischen();
         }) : sperrKnopf(K.agentHier('g') ? 'Zum Tauschen fehlen ' + (TAUSCH_BM - s.bm) + ' Baumaterial' : 'Dein Starter-Agent muss hier sein'));
-        if (raum.id === 'a') box.appendChild(knopf('FUNDSTÜCKE ANSEHEN (' + s.funde.length + ' / ' + fundListe().length + ')', 'warm', () => zeige(x => funde(x, raum))));
-        if (raum.id === 's') {
-            const post = (window.KEHRSEITE && window.KEHRSEITE.post) || [];
-            const lies = () => K.blatt('Nachricht ' + s.post, K.text(post[(s.post - 1) % post.length] || ''));
-            if (post.length && s.postTag !== heute()) box.appendChild(knopf('NEUE NACHRICHT ABRUFEN', 'warm', () => { s.postTag = heute(); s.post++; sichern(); K.auffrischen(); lies(); }));
-            else if (post.length && s.post) box.appendChild(knopf('LETZTE NACHRICHT LESEN', '', lies));
-        }
+        if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + s.funde.length + ' / ' + fundListe().length + ')', 'warm', () => zeige(x => funde(x, raum))));
         if (raum.id === 'z') {
             const bereit = reifeJobs();
             box.appendChild(bereit.length ? knopf('ALLE FERTIGEN ABHOLEN (' + bereit.length + ')', 'warm', () => hole(reifeJobs())) : sperrKnopf('Gerade ist nichts abzuholen'));
@@ -728,7 +808,7 @@ window.kehrseiteBau = function (K) {
         if (!da.length) box.appendChild(el('p', 'ks-satz', 'Noch nichts. Deine Agenten bringen manchmal etwas aus dem Schutt mit.'));
         da.forEach(f => {
             const k = el('div', 'ks-karte');
-            k.append(fundBild(f.id), el('h4', '', f.titel), el('p', '', K.text(f.text)));
+            k.append(fundBild(f.id), el('h4', '', f.titel), el('p', '', beweisText(f)));
             box.appendChild(k);
         });
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(x => raumAnsicht(x, raum))));
@@ -751,7 +831,7 @@ window.kehrseiteBau = function (K) {
 
     // ---------- Raum 0: Vorräte und Mannschaft ----------
     function nullZusatz(box) {
-        if (!eingerichtet()) return;
+        if (!eingerichtet() || heimkehr()) return;
         passives();
         box.appendChild(lager());
         const da = helfer(), m = karte('MANNSCHAFT · ' + da.length + ' / ' + plaetze() + ' HELFER');
@@ -777,13 +857,14 @@ window.kehrseiteBau = function (K) {
     // ---------- Übersicht ----------
     function kachel(raum) {
         if (!eingerichtet()) return { stand: 'In Trümmern', merke: '' };
+        const spur = naechster() && naechster().raum === raum.id && !forschung() ? 'Nächste Spur' : '';
         if (fertig(raum.id)) {
             const j = bauStand().jobs.find(x => x.r === raum.id);
-            return { stand: 'Steht wieder ✓', merke: j ? (reif(j) ? 'Abholen!' : '⏳ ' + restText(j.e - Date.now())) : '' };
+            return { stand: 'Steht wieder ✓', merke: j ? (reif(j) ? 'Abholen!' : '⏳ ' + restText(j.e - Date.now())) : spur };
         }
         const b = bauStand().bau[raum.id], j = bauStand().jobs.find(x => x.r === raum.id);
         const stand_ = !b || !b.schutt ? 'In Trümmern' : !b.strom ? 'Schutt geräumt' : 'Strom liegt';
-        return { stand: stand_, merke: j ? (reif(j) ? 'Abholen!' : '⏳ ' + restText(j.e - Date.now())) : '' };
+        return { stand: stand_, merke: j ? (reif(j) ? 'Abholen!' : '⏳ ' + restText(j.e - Date.now())) : spur };
     }
     // Die Helfer als kleine Figuren: wo sie arbeiten, und wer frei ist, wartet in Raum 0.
     function helferBild(ort) {
@@ -819,9 +900,6 @@ window.kehrseiteBau = function (K) {
         naechstesAuffrischen();
     }
 
-    // Geschwärzte Stellen ⟦so⟧ liest man erst mit dem Paradoxon-Filter.
-    const chronikText = satz => satz.replace(/⟦([^⟧]*)⟧/g, (_, x) => fertig('p') ? x : x.replace(/[^\s]/g, '█'));
-
     // ---------- Test-Werkzeuge (Admin-Menü) ----------
     const test = {
         jobsFertig() { const s = bauStand(); s.jobs = s.jobs.map(j => Object.assign({}, j, { e: Date.now() })); sichern(); },
@@ -830,7 +908,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '' });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '' });
             sichern();
         }
     };
@@ -874,6 +952,17 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-leute span { flex:1; min-width:0; }
         #kehrseite .ks-leute .ks-knopf { width:auto; padding:6px 10px; font-size:11px; }
         #kehrseite .ks-helfer { position:absolute; bottom:6px; z-index:20; width:14px; height:34px; }
+        #kehrseite .ks-theorie { margin-top:10px; padding:2px 0 2px 10px; border-left:3px solid #e8c860; }
+        #kehrseite .ks-theorie b { font-size:10px; letter-spacing:2px; color:#e8c860; }
+        #kehrseite .ks-theorie p { margin:3px 0 0; }
+        #kehrseite .ks-theorie.ks-ja { border-color:#8fd070; }
+        #kehrseite .ks-theorie.ks-ja b { color:#8fd070; }
+        #kehrseite .ks-theorie.ks-nein { border-color:#5a5f50; opacity:0.7; }
+        #kehrseite .ks-theorie.ks-nein b { color:#9a9f8c; }
+        #kehrseite .ks-theorie.ks-nein p:first-of-type { text-decoration:line-through; }
+        #kehrseite .ks-theorie .ks-grund { font-size:11px; opacity:0.75; }
+        #kehrseite .ks-bericht summary { cursor:pointer; font-weight:bold; letter-spacing:1px; }
+        #kehrseite .ks-bericht p { white-space:pre-line; }
         #kehrseite .ks-helfer .bunker-figure { position:absolute; left:0; bottom:0; filter:hue-rotate(140deg); }`;
     document.head.appendChild(stil);
 
@@ -882,7 +971,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
+        NUTZEN, akteAnsicht, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length

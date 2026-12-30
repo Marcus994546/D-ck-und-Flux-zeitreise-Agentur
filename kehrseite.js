@@ -12,7 +12,7 @@
         { id: 'lampe', name: 'Werklampe', c: 1000, m: 5, z: 0, max: 1, zweck: 'Licht in Raum 0. Ohne sie lässt sich nichts aufstellen.' },
         { id: 'notstrom', name: 'Notstromgerät', c: 2000, m: 30, z: 5, max: 1, zweck: 'Dein Strom lädt wieder: jede halbe Stunde einer.' },
         { id: 'werkbank', name: 'Werkbank', c: 3000, m: 25, z: 5, max: 1, zweck: 'Macht aus Schutt Baumaterial. Antippen, um Material suchen zu lassen.' },
-        { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Chronik zu lesen. Er zeigt, was du über diesen Ort erfährst.' },
+        { id: 'pult', name: 'Holo-Projektor', c: 1500, m: 10, z: 10, max: 1, zweck: 'Antippen, um die Forschungsakte zu lesen: Berichte und Theorien deines Agenten.' },
         { id: 'feldbett', name: 'Feldbett', c: 1000, m: 10, z: 3, max: 3, zweck: 'Jedes Bett ist Platz für einen weiteren Agenten hier drüben.' }
     ];
 
@@ -594,7 +594,7 @@
         const bildNull = el('div', 'ks-klein'), teile = MOEBEL.filter(m => anzahl(m.id)).length;
         bildNull.innerHTML = nullBild() + (starterZeigen('r0') ? vorschauFigur('r0') : '') + bau.helferBild('r0');
         etage('r0', fertig ? '' : ' neu', bildNull, 'RAUM 0', fertig ? 'Eingerichtet' : teile + ' / ' + MOEBEL.length + ' aufgestellt', fertig ? '' : 'Zuerst hier', () => { ton(700, 0.05); betrete('r0'); })
-            .lastChild.appendChild(el('span', 'ks-vorteil', 'Mannschaft, Baumaterial und Chronik.'));
+            .lastChild.appendChild(el('span', 'ks-vorteil', 'Mannschaft, Baumaterial und Akte.'));
         const bildTor = el('div', 'ks-klein');
         bildTor.innerHTML = torBild() + (agentHier('tor') ? vorschauFigur('tor') : '');
         etage('tor', ' ks-tor', bildTor, 'DAS TOR', 'Zurück', '', () => { ton(400, 0.08); zeige(torAnsicht); });
@@ -983,7 +983,7 @@
             ding.style.cursor = 'pointer';
             ding.onclick = () => { ton(520, 0.1); tun(); };
         };
-        antippen('.ks-pult', 'Chronik lesen', () => zeige(chronik));
+        antippen('.ks-pult', 'Akte lesen', () => zeige(bau.akteAnsicht));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
         if (!da) box.appendChild(mitBegleiter() ? (reise() ? unterwegs() : fahrKnopf('r0'))
@@ -1018,24 +1018,11 @@
         if (!ausbauOffen) bau.nullZusatz(box);
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
-    // Ein Eintrag von Anfang an, je ein weiterer mit jedem wiederaufgebauten Raum.
     function werkbankBlick(box) {
         neuZeichnen = () => zeige(werkbankBlick);
         bau.werkbankAnsicht(box);
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(raumNull)));
     }
-    function chronik(box) {
-        neuZeichnen = () => zeige(chronik);
-        const eintraege = (window.KEHRSEITE && window.KEHRSEITE.chronik) || [], offen = 1 + bau.aufgebautZahl();
-        eintraege.slice(0, offen).forEach(e => {
-            const karte = el('div', 'ks-karte ks-holo');
-            karte.append(el('h4', '', text(e.titel)), el('p', '', bau.chronikText(text(e.text))));
-            box.appendChild(karte);
-        });
-        box.appendChild(el('p', 'ks-satz', offen > eintraege.length ? 'Die nächsten Blätter lassen sich noch nicht entziffern.' : 'Mehr erfährst du, wenn oben wieder ein Raum steht.'));
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(raumNull)));
-    }
-
     // ---------- Wiederaufbau (kehrseite-bau.js) ----------
     // Neu zeichnen, ohne die Stelle zu verlieren. Während einer Fahrt und bei ausgewähltem Agenten bleibt die Übersicht stehen.
     function auffrischen() {
@@ -1083,7 +1070,7 @@
     }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
+        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, notiz, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
