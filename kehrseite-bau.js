@@ -110,16 +110,18 @@ window.kehrseiteBau = function (K) {
         const schneller = (art === 'schutt' || art === 'truemmer') ? fertig('d') : art === 'flick' && fertig('ki');
         return DAUER[art] * (schneller ? 0.75 : (art === 'forschen' || art === 'schacht') && fertig('s') ? 0.5 : 1) * tempo();
     }
+    // Helfer oder Roboter, der schon in diesem Raum ist: Er lässt sich auch ohne den Starter-Agent anweisen.
+    const schonDa = (a, raum) => a === 'robot' ? roboOrt() === raum : !a.isStarter && platzVon(a.id) === raum;
     function starte(art, raum, wer, bm) {
         const s = bauStand(), robot = wer === 'robot', id = robot ? 'robot' : wer.id;
-        if ((art !== 'truemmer' && !K.agentHier(raum)) || beschaeftigt(id)) return;
+        if ((art !== 'truemmer' && !K.agentHier(raum) && !schonDa(wer, raum)) || beschaeftigt(id) || (art !== 'truemmer' && !robot && K.helferFahrt(id))) return;
         if (art === 'truemmer' && wer.isStarter && K.reist()) return melde(nameVon(wer) + ' ist noch unterwegs.');
         if (art !== 'truemmer' && jobsIn(raum, art).length) return;
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
         const zellen = LIFT[art];
         if (zellen && (s.ez < zellen.ez || s.fz < zellen.fz)) return melde('Dafür reichen die Zellen nicht.');
-        // Ein Helfer muss erst hingehen, das kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
-        if (!robot && !wer.isStarter && raum !== 'r0' && !K.verbrauche(1)) return;
+        // Ein Helfer, der erst hingehen muss, kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
+        if (!robot && !wer.isStarter && raum !== 'r0' && platzVon(id) !== raum && !K.verbrauche(1)) return;
         const von = robot ? roboOrt() : platzVon(id);
         neuerAuftrag(id, raum, art, bm);
         if (zellen) { s.ez -= zellen.ez; s.fz -= zellen.fz; }
@@ -173,7 +175,7 @@ window.kehrseiteBau = function (K) {
         const j = bauStand().jobs.find(x => x.a === id);
         return j ? (reif(j) ? 'Erst abholen' : TUT[j.t] || 'Arbeitet gerade') : '';
     }
-    // In der Übersicht angetippt und einem Raum zugewiesen: hinfahren und anpacken, was dort ansteht.
+    // In der Übersicht angetippt und einem Raum zugewiesen: hinfahren und dort warten. Begonnen wird erst im Raum.
     function zuweisen(id, ort) {
         const a = helfer().find(x => x.id === id), m = eintrag(id);
         const abbruch = suchtNoch(id);
@@ -184,16 +186,11 @@ window.kehrseiteBau = function (K) {
         const von = abbruch ? K.wanderOrt(id, false) : platzVon(id);
         if (ort !== von && ort !== 'r0' && !K.verbrauche(1)) return false;
         if (abbruch) { sucheAbbrechen(id); K.vergissOrt(id); }
-        let art = wartetArbeit(ort, id);
-        const bm = art === 'flick' ? flickPreis(plan(raeume().find(r => r.id === ort))) : 0;
-        const zuTeuer = bm > bauStand().bm;
-        if (zuTeuer) art = '';
-        if (art) neuerAuftrag(id, ort, art, bm);
-        else m.platz = ort;
+        m.platz = ort;
         if (ort !== von) K.helferFahren(id, von, ort); // den Ton macht schon der Tipp aufs Stockwerk
         else K.auffrischen();
         sichern();
-        melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.') + (abbruch ? ' Die Suche ist abgebrochen.' : ''));
+        melde(nameVon(a) + (ort === von ? ' ist schon da.' : ' geht hin.') + (wartetArbeit(ort, id) ? ' Den Auftrag startest du im Raum.' : '') + (abbruch ? ' Die Suche ist abgebrochen.' : ''));
         return true;
     }
 
@@ -253,24 +250,19 @@ window.kehrseiteBau = function (K) {
             if (!j || suchend) box.appendChild(knopf('ZUWEISEN' + (suchend ? ' (Suche abbrechen)' : ''), 'warm', () => { K.holoZu(); zuweisen(); }));
         });
     }
-    // Wie bei den Helfern: hinschicken und anpacken, was dort ansteht.
+    // Wie bei den Helfern: nur hinschicken, begonnen wird im Raum.
     function roboterSchicken(ort) {
         const j = auftragVon('robot'), abbruch = suchtNoch('robot');
         if (!fertig('ky') || (j && !abbruch)) return;
         if (ort === 'tor') return melde('Durch das Tor kommt der Roboter nicht.');
-        let art = wartetArbeit(ort, 'robot');
-        if (art === 'ruhe') art = '';
-        const bm = art === 'flick' ? flickPreis(plan(raeume().find(r => r.id === ort))) : 0;
-        const zuTeuer = bm > bauStand().bm;
-        if (zuTeuer) art = '';
         const wechsel = ort !== roboOrt();
-        if (!wechsel && !art && !abbruch) return melde('Der Roboter ist schon da.');
+        if (!wechsel && !abbruch) return melde('Der Roboter ist schon da.');
         if (abbruch) sucheAbbrechen('robot');
-        if (art) neuerAuftrag('robot', ort, art, bm);
         bauStand().roboter = { ort };
         sichern();
         if (wechsel) beame(); else K.auffrischen();
-        melde('Reparaturroboter' + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ' ist da.') + (abbruch ? ' Die Suche ist abgebrochen.' : ''));
+        const arbeit = wartetArbeit(ort, 'robot');
+        melde('Reparaturroboter ist da.' + (arbeit && arbeit !== 'ruhe' ? ' Den Auftrag startest du im Raum.' : '') + (abbruch ? ' Die Suche ist abgebrochen.' : ''));
     }
     // Sucht er Material, springt er in der Übersicht ab und zu in einen anderen Raum.
     function roboterStreift() {
@@ -814,11 +806,17 @@ window.kehrseiteBau = function (K) {
             k.appendChild(h);
         });
         if (laufend.length && art !== 'truemmer') return;
-        if (art !== 'truemmer' && !K.agentHier(raum)) { k.appendChild(sperrKnopf('Dein Starter-Agent muss hier sein')); return; }
+        const chefHier = art === 'truemmer' || K.agentHier(raum);
         if (preis && s.bm < preis) { k.appendChild(sperrKnopf('Dafür reicht das Baumaterial nicht')); return; }
-        const leute = frei().filter(a => art !== 'ruhe' || !s.ausgeruht.includes(a.id)).concat(art !== 'ruhe' && fertig('ky') && !beschaeftigt('robot') ? ['robot'] : []);
-        if (!leute.length) { k.appendChild(absatz(art === 'ruhe' ? 'Gerade muss sich niemand ausruhen.' : 'Alle sind beschäftigt.')); return; }
-        leute.forEach(a => k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (a !== 'robot' && !a.isStarter && raum !== 'r0' ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis))));
+        let leute = frei().filter(a => art !== 'ruhe' || !s.ausgeruht.includes(a.id)).concat(art !== 'ruhe' && fertig('ky') && !beschaeftigt('robot') ? ['robot'] : []);
+        if (!chefHier) leute = leute.filter(a => schonDa(a, raum)); // ohne ihn geht nur, wer schon hier ist
+        if (!leute.length) { k.appendChild(!chefHier ? sperrKnopf('Dein Starter-Agent oder ein Helfer muss hier sein') : absatz(art === 'ruhe' ? 'Gerade muss sich niemand ausruhen.' : 'Alle sind beschäftigt.')); return; }
+        if (art !== 'truemmer') leute.sort((a, b) => schonDa(b, raum) - schonDa(a, raum));
+        leute.forEach(a => {
+            if (art !== 'truemmer' && a !== 'robot' && K.helferFahrt(a.id)) return k.appendChild(sperrKnopf(nameVon(a) + ' ist noch unterwegs'));
+            const fahrt = a !== 'robot' && !a.isStarter && raum !== 'r0' && !schonDa(a, raum);
+            k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (fahrt ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
+        });
     }
     function naechstesAuffrischen() {
         const offen = bauStand().jobs.filter(j => !reif(j));
