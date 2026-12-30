@@ -120,9 +120,11 @@ window.kehrseiteBau = function (K) {
         ton(520, 0.12);
         if (art === 'truemmer') { // zum Suchen geht es durch die Räume
             K.schickeSuchen(wer);
+            K.auffrischen();
             melde(nameVon(wer) + ' durchsucht die Räume.');
         } else if (!robot && !wer.isStarter && raum !== von) { // der Helfer fährt sichtbar mit dem Aufzug hin
-            K.helferFahren(id, von, raum, raum);
+            K.helferFahren(id, von, raum);
+            K.auffrischen();
             melde(nameVon(wer) + ' fährt los.');
         } else {
             K.auffrischen();
@@ -174,7 +176,7 @@ window.kehrseiteBau = function (K) {
         if (art) neuerAuftrag(id, ort, art, bm);
         else m.platz = ort;
         sichern();
-        if (ort !== von) K.helferFahren(id, von, ort, 'hier'); // den Ton macht schon der Tipp aufs Stockwerk
+        if (ort !== von) K.helferFahren(id, von, ort); // den Ton macht schon der Tipp aufs Stockwerk
         else K.auffrischen();
         melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.'));
         return true;
@@ -763,8 +765,7 @@ window.kehrseiteBau = function (K) {
     function helferBild(ort) {
         // Wer gerade im Aufzug ist, steht nirgends; wer noch auf ihn wartet, steht am Start.
         const wo = a => {
-            const f = K.helferFahrt(a.id);
-            if (f) return f.start ? '' : f.von;
+            if (K.helferFahrt(a.id)) return '';
             const j = bauStand().jobs.find(x => x.a === a.id);
             if (!j) return platzVon(a.id);
             if (reif(j)) return K.wanderOrt(a.id, true); // fertig: in Raum 0 (oder noch auf dem Heimweg)

@@ -108,8 +108,9 @@
     const surren = m => { if (window.vibriere) window.vibriere(m); };
     const zahlText = n => (Number(n) || 0).toLocaleString('de-DE');
 
-    let reise = null; // die laufende Aufzugfahrt; bis zur Ankunft ist der Agent in keinem Raum
-    const agentHier = ort => !reise && mitBegleiter() && !wandert() && stand().platz === ort;
+    let fahrten = []; // alle laufenden Aufzugfahrten, in der Reihenfolge, in der der Aufzug sie erledigt
+    const reise = () => fahrten.find(f => f.reise); // die des Starter-Agents; bis zur Ankunft ist er in keinem Raum
+    const agentHier = ort => !reise() && mitBegleiter() && !wandert() && stand().platz === ort;
 
     // Die Stockwerke wie in der eigenen Basis: Zentrale oben, darunter in der Reihenfolge, in der gebaut wurde.
     function raeume() {
@@ -373,7 +374,7 @@
     document.head.appendChild(stil);
 
     // ---------- Fenster ----------
-    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0, inUebersicht = true, neuZeichnen = null, reiseUhr = 0;
+    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0, inUebersicht = true, neuZeichnen = null;
     let uhren = [];
     const stoppeUhren = () => { uhren.forEach(u => { clearInterval(u); clearTimeout(u); }); uhren = []; };
 
@@ -400,8 +401,6 @@
         mitte.appendChild(spalte);
         inUebersicht = false;
         neuZeichnen = null;
-        if (reise) reise.unberuehrt = false;
-        if (gehilfen[0]) gehilfen[0].unberuehrt = false;
         neu(spalte);
         kopfStrom();
         mitte.scrollTop = 0;
@@ -488,8 +487,6 @@
     // Tor und Chef bleiben; das Geld für die Möbel gibt es nicht zurück.
     function neuStarten() {
         if (!istAdmin()) return;
-        clearTimeout(reiseUhr);
-        reise = null;
         helferStopp();
         Object.assign(stand(), { moebel: [], ort: '', platz: 'tor', strom: STROM_MAX, stromTs: Date.now() });
         sichern();
@@ -510,7 +507,8 @@
     let vorgewaehlt = false; // vor dem Tor angetippt: in der Übersicht gleich ausgewählt
     function uebersicht(box) {
         inUebersicht = true;
-        if (!reise) helferPlanen();
+        fahrten = fahrten.filter(f => (gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
+        if (korbEtage === null) korbEtage = stockwerk(stand().platz);
         let gewaehlt = false, helferWahl = null;
         const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen');
         const s = stand(), liste = raeume(), dabei = mitBegleiter(), fertig = eingerichtet();
@@ -531,7 +529,6 @@
             kabine.classList.toggle('an', !s.lampeAus);
             ton(s.lampeAus ? 300 : 800, 0.05);
         };
-        kabine.style.top = (stockwerk(reise ? reise.von : s.platz) * HOCH + 8) + 'px';
         schacht.append(el('div', 'ks-gleis'), kabine);
         bunker.append(schacht, stockwerke);
 
@@ -545,7 +542,7 @@
             e.append(bild, info);
             e.onclick = () => {
                 if (helferWahl) { ton(1200, 0.05); return schickeHelfer(helferWahl, ort); }
-                if (gewaehlt && (wandert() || s.platz !== ort)) { ton(1200, 0.05); return fahre(ort, true); }
+                if (gewaehlt && (wandert() || s.platz !== ort)) { ton(1200, 0.05); return fahre(ort); }
                 tat();
             };
             stockwerke.appendChild(e);
@@ -609,18 +606,19 @@
         const gleichWaehlen = vorgewaehlt && !!figur;
         vorgewaehlt = false;
         if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(); }, 60);
-        if (reise) spieleFahrt(bunker, kabine, zurueckZurEtage || !reise.bleiben);
-        else {
-            const g = gehilfen[0];
-            if (ziel && zurueckZurEtage && !(g && g.schauen)) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
-            if (g && g.start) spieleHelfer(bunker, kabine);
+        if (zurueckZurEtage) {
+            folgtAb = Date.now();
+            if (ziel) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         }
+        spieleKorb(kabine);
+        fahrten.forEach(f => spieleFigur(bunker, f));
+        folgeStarten(kabine);
         zurueckZurEtage = false;
     }
     let zurueckZurEtage = false;
     const hoch = () => { zurueckZurEtage = true; zeige(uebersicht); };
 
-    // ---------- Der Aufzug ----------
+    // ---------- Ein Aufzug für alle ----------
     const spaeter = (ms, tat) => uhren.push(setTimeout(tat, ms));
     function mitteAuf(kabine) {
         const k = kabine.getBoundingClientRect(), m = mitte.getBoundingClientRect();
@@ -630,164 +628,149 @@
     const RAUM_X = 138, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
     const GANG_MS = Math.round((RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y)) * MS_PRO_PIXEL);
     const TUER_MS = Math.round((RAUM_X - TUER_X) * MS_PRO_PIXEL); // davon der Weg bis zur Aufzugtür
-    function spieleFahrt(bunker, kabine, mittig) {
-        const r = reise, lief = Date.now() - r.start, von = stockwerk(r.von), nach = stockwerk(r.nach);
-        const figur = el('div', 'bunker-laeufer');
-        figur.innerHTML = '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>';
+    const SANFT = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
+    // Jede Fahrt hat feste Zeitpunkte und läuft weiter, auch wenn gerade ein Raum offen ist. Neue Fahrten
+    // reihen sich hinten ein: Der Aufzug fährt erst zu Ende und springt nie.
+    let fahrtUhr = 0, korbEtage = null, beruehrt = 0, folgtAb = 0;
+    const helferFahrt = id => fahrten.find(f => f.id === id);
+    function helferStopp() {
+        clearTimeout(fahrtUhr);
+        fahrten = [];
+        korbEtage = null;
+    }
+    // Die Stützpunkte des Aufzugs über alle Fahrten: [Zeit, Stockwerk, fährt von hier ab].
+    const korbWeg = () => fahrten.flatMap(f => [[f.korbStart, f.korbVon, true], [f.da, f.etVon], [f.ab, f.etVon, true], [f.an, f.etNach]]);
+    function korbBei(t) {
+        const p = korbWeg();
+        if (!p.length) return korbEtage;
+        for (let i = 1; i < p.length; i++) {
+            if (t < p[i][0]) return t <= p[i - 1][0] ? p[i - 1][1] : p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+        }
+        return p[p.length - 1][1];
+    }
+    // Wer nur umherstreift und noch nicht eingestiegen ist, lässt dem Vortritt, den du gerade schickst.
+    function weicheAus() {
+        const f = fahrten[0];
+        if (!f || !f.leise || fahrten.length > 1 || Date.now() >= f.ab) return;
+        korbEtage = korbBei(Date.now());
+        fahrten = [];
+        clearTimeout(fahrtUhr);
+        if (f.id in wanderOrt) wanderOrt[f.id] = f.von;
+        return f;
+    }
+    function neueFahrt(id, von, nach, art) {
+        const jetzt = Date.now(), eigene = fahrten.filter(f => f.id === id).pop(), letzte = fahrten[fahrten.length - 1];
+        if (eigene) von = eigene.nach; // er ist noch unterwegs: erst ankommen, dann weiter
+        const start = eigene ? Math.max(jetzt, eigene.ende) : jetzt;
+        const korbStart = letzte ? Math.max(jetzt, letzte.an + 200) : jetzt, korbVon = letzte ? letzte.etNach : korbEtage;
+        const etVon = stockwerk(von), etNach = stockwerk(nach);
+        const da = korbStart + (korbVon === etVon ? 0 : 600 + 200 * Math.abs(korbVon - etVon)); // leer fährt er flotter
+        const tuer = Math.max(da, start + TUER_MS); // erst wenn der Aufzug da ist, geht es hinein
+        const ab = tuer + (GANG_MS - TUER_MS) + 330, an = ab + 900 + 600 * Math.abs(etNach - etVon);
+        const f = Object.assign({ id, von, nach, etVon, etNach, start, korbStart, korbVon, da, tuer, ab, an, ende: an + 200 + GANG_MS }, art);
+        fahrten.push(f);
+        if (id in wanderOrt) wanderOrt[id] = nach;
+        uhrStellen();
+        return f;
+    }
+    function uhrStellen() {
+        clearTimeout(fahrtUhr);
+        if (fahrten.length) fahrtUhr = setTimeout(angekommen, Math.max(0, Math.min(...fahrten.map(f => f.ende)) - Date.now()));
+    }
+    function angekommen() {
+        const da = fahrten.filter(f => f.ende <= Date.now());
+        if (!da.length) return uhrStellen();
+        fahrten = fahrten.filter(f => !da.includes(f));
+        korbEtage = da[da.length - 1].etNach;
+        uhrStellen();
+        if (!fenster || fenster.style.display === 'none') return;
+        if (!inUebersicht) { if (da.some(f => !f.leise)) auffrischen(); return; } // der offene Raum bleibt offen
+        const bunker = mitte.querySelector('.ks-bunker');
+        if (bunker && (da.every(f => f.leise) || mitte.querySelector('.bunker-agent-figure-selected'))) {
+            // Nur die Figur wird umgesetzt, nichts neu gezeichnet.
+            return da.forEach(f => {
+                bunker.querySelectorAll('[data-fahrt="' + f.id + '"]').forEach(n => n.remove());
+                stelleHin(bunker, f.id, f.nach);
+            });
+        }
+        auffrischen();
+    }
+    function spieleKorb(kabine) {
+        kabine.getAnimations().forEach(x => x.cancel());
+        const p = korbWeg(), oben = i => (i * HOCH + 8) + 'px';
+        kabine.style.top = oben(p.length ? p[p.length - 1][1] : korbEtage);
+        if (!p.length) return;
+        const t0 = Math.min(p[0][0], Date.now()), dauer = p[p.length - 1][0] - t0;
+        kabine.animate(p.map(([t, etage, faehrt]) => ({ top: oben(etage), offset: (t - t0) / dauer, easing: faehrt ? SANFT : 'linear' })),
+            { duration: dauer, fill: 'both' }).currentTime = Date.now() - t0;
+    }
+    function spieleFigur(bunker, f) {
+        const jetzt = Date.now();
+        if (jetzt >= f.ende) return;
+        if (jetzt < f.start) return spaeter(f.start - jetzt, () => { if (bunker.isConnected && fahrten.includes(f)) spieleFigur(bunker, f); });
+        const chef = f.id === (starter() || {}).id;
+        const figur = el('div', 'bunker-laeufer ks-unterwegs' + (chef ? '' : ' ks-gehilfe'));
+        figur.dataset.fahrt = f.id;
+        figur.innerHTML = chef ? '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>'
+            : '<div class="bunker-agent-figure"><div class="bunker-figure"></div></div>';
         bunker.appendChild(figur);
-        const punkt = (x, i, y, ms, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, ms / r.ende), easing: easing || 'linear' });
-        const anteil = (RAUM_X - TUER_X) / (RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y));
-        const sanft = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
-        const lauf = figur.animate([
-            punkt(RAUM_X, von, FUSS_Y, 0), punkt(TUER_X, von, FUSS_Y, GANG_MS * anteil), punkt(KORB_X, von, KORB_Y, GANG_MS),
-            punkt(KORB_X, von, KORB_Y, r.ab, sanft), punkt(KORB_X, nach, KORB_Y, r.an), punkt(KORB_X, nach, KORB_Y, r.an + 200),
-            punkt(TUER_X, nach, FUSS_Y, r.an + 200 + GANG_MS * (1 - anteil)), punkt(RAUM_X, nach, FUSS_Y, r.ende)
-        ], { duration: r.ende, fill: 'both' });
-        const oben = i => (i * HOCH + 8) + 'px';
-        const korb = kabine.animate([
-            { top: oben(von), offset: 0 }, { top: oben(von), offset: r.ab / r.ende, easing: sanft },
-            { top: oben(nach), offset: r.an / r.ende }, { top: oben(nach), offset: 1 }
-        ], { duration: r.ende, fill: 'both' });
-        lauf.currentTime = korb.currentTime = lief;
-        if (mittig) spaeter(0, () => mitteAuf(kabine));
-        if (lief < r.ab) spaeter(r.ab - lief, () => { ton(90, 0.35); surren(60); });
-        if (lief < r.an) spaeter(r.an - lief, () => ton(880, 0.12));
-        const folge = () => { // wie in der Basis: bei brennender Lampe wandert die Ansicht mit
-            const t = Date.now() - r.start;
-            if (!kabine.isConnected || reise !== r || t > r.an + 200) return;
-            if (t >= r.ab && !stand().lampeAus) mitteAuf(kabine);
-            requestAnimationFrame(folge);
-        };
-        requestAnimationFrame(folge);
+        const punkt = (x, i, y, t, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, (t - f.start) / (f.ende - f.start)), easing: easing || 'linear' });
+        figur.animate([
+            punkt(RAUM_X, f.etVon, FUSS_Y, f.start), punkt(TUER_X, f.etVon, FUSS_Y, f.start + TUER_MS), punkt(TUER_X, f.etVon, FUSS_Y, f.tuer),
+            punkt(KORB_X, f.etVon, KORB_Y, f.tuer + GANG_MS - TUER_MS),
+            punkt(KORB_X, f.etVon, KORB_Y, f.ab, SANFT), punkt(KORB_X, f.etNach, KORB_Y, f.an), punkt(KORB_X, f.etNach, KORB_Y, f.an + 200),
+            punkt(TUER_X, f.etNach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(RAUM_X, f.etNach, FUSS_Y, f.ende)
+        ], { duration: f.ende - f.start, fill: 'both' }).currentTime = jetzt - f.start;
+        if (f.leise) return;
+        if (jetzt < f.ab) spaeter(f.ab - jetzt, () => { ton(90, 0.35); surren(60); });
+        if (jetzt < f.an) spaeter(f.an - jetzt, () => ton(880, 0.12));
     }
-    function ankommen() {
-        const r = reise;
-        reise = null;
-        if (!r || !fenster || fenster.style.display === 'none') return;
-        if (!inUebersicht) { if (neuZeichnen) neuZeichnen(); return; }
-        if (!r.bleiben && r.unberuehrt) return betrete(r.nach);
-        const hoehe = mitte.scrollTop;
-        zeige(uebersicht);
-        mitte.scrollTop = hoehe;
+    // Wie in der Basis: Bei brennender Lampe wandert die Ansicht mit, solange der Aufzug jemanden trägt oder
+    // zu jemandem fährt, den du geschickt hast. Wer selbst blättert, behält die Ansicht.
+    function folge(kabine) {
+        if (!kabine.isConnected || !fahrten.length) { delete kabine.dataset.folgt; return; }
+        const t = Date.now(), f = fahrten.find(x => t <= x.an + 200 && t >= (x.leise ? x.ab : x.korbStart));
+        if (f && !stand().lampeAus && beruehrt < Math.max(f.start, folgtAb) && (!f.leise || t - beruehrt > 8000)) mitteAuf(kabine);
+        requestAnimationFrame(() => folge(kabine));
     }
-    // Schickt den Starter-Agent ins Stockwerk "ziel" (Raum-Kürzel, 'r0' oder 'tor').
-    function fahre(ziel, bleiben) {
+    function folgeStarten(kabine) {
+        if (kabine.dataset.folgt) return;
+        kabine.dataset.folgt = '1';
+        requestAnimationFrame(() => folge(kabine));
+    }
+    const abwaehlen = () => mitte.querySelectorAll('.bunker-agent-figure-selected').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
+    // Schickt den Starter-Agent ins Stockwerk "ziel" (Raum-Kürzel, 'r0' oder 'tor'). Die Ansicht bleibt, wie sie ist.
+    function fahre(ziel) {
         if (!mitBegleiter()) return;
-        if (reise) return melde(agentName() + ' ist noch unterwegs.');
-        const s = stand(), sucht = wandert(), sid = starter().id;
-        const von = sucht ? ortVon(sid) : s.platz;
-        const gerufen = () => { if (sucht) { s.gerufen = true; s.platz = ziel; delete wanderOrt[sid]; helferStopp(); sichern(); } };
-        if (von === ziel) { gerufen(); return betrete(ziel); }
+        if (reise()) return melde(agentName() + ' ist noch unterwegs.');
+        weicheAus();
+        const s = stand(), sucht = wandert(), sid = starter().id, eigene = helferFahrt(sid);
+        const von = eigene ? eigene.nach : sucht ? ortVon(sid) : s.platz;
+        const gerufen = () => { if (sucht) { s.gerufen = true; s.platz = ziel; delete wanderOrt[sid]; sichern(); } };
+        if (von === ziel) {
+            gerufen();
+            if (eigene) Object.assign(eigene, { reise: true, leise: false }); // er ist schon auf dem Weg dorthin
+            abwaehlen();
+            return auffrischen();
+        }
         if (!stromfrei(ziel) && !verbrauche(1)) return;
-        helferStopp(); // der Aufzug gehört jetzt dem Starter-Agent
         gerufen();
         s.platz = ziel; // gespeichert wird gleich das Ziel, da ist er aber erst nach der Fahrt
         if (ziel !== 'tor') s.ort = ziel;
         sichern();
-        const ab = GANG_MS + 330, an = ab + 900 + 600 * Math.abs(stockwerk(ziel) - stockwerk(von));
-        reise = { von, nach: ziel, bleiben, start: Date.now(), ab, an, ende: an + 200 + GANG_MS };
-        clearTimeout(reiseUhr);
-        reiseUhr = setTimeout(ankommen, reise.ende);
-        zurueckZurEtage = false;
-        const hoehe = mitte.scrollTop;
-        zeige(uebersicht);
-        if (bleiben) mitte.scrollTop = hoehe;
-        reise.unberuehrt = true;
+        neueFahrt(sid, von, ziel, { reise: true });
+        abwaehlen();
+        auffrischen();
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
     const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
-    // ---------- Helfer fahren mit demselben Aufzug ----------
-    let gehilfen = [], gehilfeUhr = 0, beruehrt = 0; // die vorderste Fahrt läuft, sobald die Übersicht zu sehen ist
-    const helferFahrt = id => gehilfen.find(f => f.id === id);
-    function helferStopp() {
-        clearTimeout(gehilfeUhr);
-        gehilfen = [];
-    }
-    // Ein Helfer wechselt das Stockwerk. Mit "danach": gleich in die Übersicht, damit man ihn fahren sieht,
-    // und anschließend zurück in diese Ansicht (ein Raum-Kürzel oder 'werkbank').
-    function helferFahren(id, von, nach, danach) {
-        const zeigen = !!danach;
-        const alt = helferFahrt(id);
-        if (alt) {
-            if (!alt.start) von = alt.von;
-            if (alt === gehilfen[0]) clearTimeout(gehilfeUhr);
-            gehilfen = gehilfen.filter(f => f !== alt);
-        }
-        const fahrt = { id, von, nach, danach, schauen: zeigen };
-        if (!zeigen) { if (von !== nach) gehilfen.push(fahrt); return; }
-        clearTimeout(gehilfeUhr);
-        gehilfen = [fahrt].concat(gehilfen.filter(f => !f.start));
-        zurueckZurEtage = false;
-        zeige(uebersicht);
-        fahrt.unberuehrt = true;
-    }
-    function helferPlanen() {
-        gehilfen = gehilfen.filter(f => (gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
-        const f = gehilfen[0];
-        if (!f || f.start || !mitBegleiter()) return;
-        if (f.id in wanderOrt) wanderOrt[f.id] = f.nach;
-        const heim = stockwerk(stand().platz), von = stockwerk(f.von), nach = stockwerk(f.nach);
-        const leer = (a, b) => a === b ? 0 : 600 + 200 * Math.abs(a - b); // ohne Fahrgast fährt der Aufzug flotter
-        f.heim = heim;
-        f.ruf = leer(heim, von);
-        f.tuer = Math.max(f.ruf, TUER_MS); // erst wenn der Aufzug da ist, geht es hinein
-        f.ab = f.tuer + (GANG_MS - TUER_MS) + 330;
-        f.an = f.ab + 900 + 600 * Math.abs(nach - von);
-        f.raus = f.an + 200 + GANG_MS;
-        f.ende = f.raus + leer(nach, heim);
-        f.start = Date.now();
-        gehilfeUhr = setTimeout(helferDa, f.ende);
-    }
-    function spieleHelfer(bunker, kabine) {
-        const f = gehilfen[0], lief = Date.now() - f.start, von = stockwerk(f.von), nach = stockwerk(f.nach);
-        const chef = f.id === (starter() || {}).id;
-        const figur = el('div', 'bunker-laeufer' + (chef ? '' : ' ks-gehilfe'));
-        figur.classList.add('ks-unterwegs');
-        figur.innerHTML = chef ? '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>'
-            : '<div class="bunker-agent-figure"><div class="bunker-figure"></div></div>';
-        bunker.appendChild(figur);
-        const punkt = (x, i, y, ms, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, ms / f.ende), easing: easing || 'linear' });
-        const sanft = 'cubic-bezier(0.4, 0, 0.2, 1)';
-        const lauf = figur.animate([
-            punkt(RAUM_X, von, FUSS_Y, 0), punkt(TUER_X, von, FUSS_Y, TUER_MS), punkt(TUER_X, von, FUSS_Y, f.tuer),
-            punkt(KORB_X, von, KORB_Y, f.tuer + GANG_MS - TUER_MS),
-            punkt(KORB_X, von, KORB_Y, f.ab, sanft), punkt(KORB_X, nach, KORB_Y, f.an), punkt(KORB_X, nach, KORB_Y, f.an + 200),
-            punkt(TUER_X, nach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(RAUM_X, nach, FUSS_Y, f.raus), punkt(RAUM_X, nach, FUSS_Y, f.ende)
-        ], { duration: f.ende, fill: 'both' });
-        const bei = (i, ms, easing) => ({ top: (i * HOCH + 8) + 'px', offset: Math.min(1, ms / f.ende), easing: easing || 'linear' });
-        const korb = kabine.animate([
-            bei(f.heim, 0, sanft), bei(von, f.ruf), bei(von, f.ab, sanft), bei(nach, f.an), bei(nach, f.raus, sanft), bei(f.heim, f.ende)
-        ], { duration: f.ende, fill: 'both' });
-        lauf.currentTime = korb.currentTime = lief;
-        if (f.schauen) spaeter(0, () => mitteAuf(kabine));
-        if (!f.leise && lief < f.ab) spaeter(f.ab - lief, () => { ton(90, 0.35); surren(60); });
-        if (!f.leise && lief < f.an) spaeter(f.an - lief, () => ton(880, 0.12));
-        const folge = () => {
-            if (!kabine.isConnected || gehilfen[0] !== f || Date.now() - f.start > f.ende) return;
-            const t = Date.now() - f.start;
-            const beladen = t <= f.an && (f.schauen || t >= f.ab); // selbst geschickt: schon die Anfahrt mitverfolgen
-            if (beladen && !stand().lampeAus && beruehrt < f.start && (f.schauen || Date.now() - beruehrt > 8000)) mitteAuf(kabine);
-            requestAnimationFrame(folge);
-        };
-        requestAnimationFrame(folge);
-    }
-    function helferDa() {
-        const f = gehilfen.shift();
-        if (!f || !inUebersicht || !fenster || fenster.style.display === 'none') return;
-        if (f.leise) { // beim Umherstreifen wird nur die Figur umgesetzt, nichts neu gezeichnet
-            const bunker = mitte.querySelector('.ks-bunker');
-            if (!bunker) return;
-            bunker.querySelectorAll('.ks-unterwegs').forEach(n => n.remove());
-            return stelleHin(bunker, f.id, f.nach);
-        }
-        if (f.danach && f.unberuehrt && !gehilfen.length && !reise) {
-            if (f.danach === 'werkbank') return zeige(werkbankBlick);
-            if (f.danach === stand().platz) return betrete(f.danach);
-        }
-        if (mitte.querySelector('.bunker-agent-figure-selected')) return;
-        const hoehe = mitte.scrollTop;
-        zeige(uebersicht);
-        mitte.scrollTop = hoehe;
+    // Ein Helfer wechselt das Stockwerk. Er läuft sofort los; welche Ansicht offen ist, ändert sich nicht.
+    function helferFahren(id, von, nach) {
+        if (von === nach) return;
+        const weg = weicheAus();
+        if (weg && weg.id === id) von = weg.von; // er war noch gar nicht losgefahren
+        neueFahrt(id, von, nach, {});
+        if (inUebersicht) auffrischen();
     }
     // ---------- Material suchen: von Raum zu Raum ----------
     // Wo jemand gerade stöbert, ist nur Anzeige und wird nicht gespeichert.
@@ -809,7 +792,7 @@
     function starterZeigen(ort) {
         if (!wandert()) return agentHier(ort);
         const id = starter().id, f = helferFahrt(id);
-        return !reise && (f ? !f.start && f.von === ort : ortVon(id) === ort);
+        return !reise() && !f && ortVon(id) === ort;
     }
     function schickeSuchen(a) {
         const s = stand(), liste = raeume(), erstes = liste[liste.length - 1 - Math.floor(Math.random() * 3)].id;
@@ -820,7 +803,7 @@
             sichern();
         }
         wanderOrt[a.id] = von;
-        helferFahren(a.id, von, erstes, 'werkbank');
+        helferFahren(a.id, von, erstes);
     }
     // Abgeholt: Wer noch oben ist, kommt herunter.
     function sucheVorbei(a) {
@@ -841,7 +824,7 @@
         if (!inUebersicht || !fenster || fenster.style.display === 'none') return;
         spaeter(3000, wanderSchritt);
         const bunker = mitte.querySelector('.ks-bunker');
-        if (!bunker || reise || gehilfen.length || mitte.querySelector('.bunker-agent-figure-selected')) return;
+        if (!bunker || fahrten.length || mitte.querySelector('.bunker-agent-figure-selected')) return;
         if (bau.heimkehr()) return; // fertige Helfer: Auftrag verbuchen, sie fahren zurück zu Raum 0
         const fertigDamit = a => Date.now() >= bau.auftragVon(a.id).e;
         const unterwegsHeim = a => wanderOrt[a.id] && wanderOrt[a.id] !== 'r0';
@@ -853,12 +836,12 @@
         if (!leute.length) return;
         const heim = leute.find(fertigDamit), a = heim || leute[wanderNr++ % leute.length];
         const von = ortVon(a.id);
-        gehilfen.push({ id: a.id, von, nach: heim ? 'r0' : nachbar(von), leise: true });
-        helferPlanen();
+        const fahrt = neueFahrt(a.id, von, heim ? 'r0' : nachbar(von), { leise: true });
         bunker.querySelectorAll('[data-wer="' + a.id + '"]').forEach(n => n.remove());
         const kabine = bunker.querySelector('.ks-aufzug');
-        kabine.getAnimations().forEach(x => x.cancel());
-        spieleHelfer(bunker, kabine);
+        spieleKorb(kabine);
+        spieleFigur(bunker, fahrt);
+        folgeStarten(kabine);
     }
     // Das Agentenprofil eines Helfers, wie in der Basis. Wer zu tun hat, lässt sich nicht umleiten.
     function helferMenue(id, waehle) {
@@ -875,9 +858,9 @@
         else knopfZu.onclick = () => { window.closeAgentInfoPopup(); waehle(id); };
     }
     function schickeHelfer(id, ort) {
-        const hoehe = mitte.scrollTop;
-        if (!bau.zuweisen(id, ort)) return;
-        mitte.scrollTop = hoehe;
+        abwaehlen();
+        bau.zuweisen(id, ort);
+        auffrischen();
     }
     // Auch vor dem Tor in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
     const antippbar = szene => {
@@ -906,7 +889,7 @@
         if (agentHier('tor')) {
             box.appendChild(fahrKnopf('r0', '▲ NACH OBEN ZU RAUM 0'));
             box.appendChild(knopf(agentName() + ' zurückschicken', 'leise', () => window.schickeStarterZurueck()));
-        } else if (mitBegleiter()) box.appendChild(reise ? unterwegs() : fahrKnopf('tor'));
+        } else if (mitBegleiter()) box.appendChild(reise() ? unterwegs() : fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
@@ -952,7 +935,7 @@
         antippen('.ks-pult', 'Chronik lesen', () => zeige(chronik));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
-        if (!da) box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf('r0'))
+        if (!da) box.appendChild(mitBegleiter() ? (reise() ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
         if (eingerichtet()) {
             box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
@@ -1008,7 +991,7 @@
         if (!fenster || fenster.style.display === 'none') return;
         const hoehe = mitte.scrollTop;
         if (inUebersicht) {
-            if (reise || mitte.querySelector('.bunker-agent-figure-selected')) return;
+            if (mitte.querySelector('.bunker-agent-figure-selected')) return;
             zeige(uebersicht);
         } else if (neuZeichnen) neuZeichnen();
         else return;
@@ -1028,7 +1011,7 @@
         starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
-        reist: () => !!reise,
+        reist: () => !!reise(),
         neuZeichnenIst: f => { neuZeichnen = f; },
         stromVoll: () => { const s = stand(); s.strom = bau.maxStrom(); s.stromTs = Date.now(); }
     });
