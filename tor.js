@@ -276,7 +276,7 @@
     function schicke(zustand) {
         const a = starter();
         Object.assign(a, { state: zustand, location: 'TOR', targetRoom: null, taskStartTs: null, taskDurationMs: null });
-        if (zustand === 'drueben') gameState.kehrseite = Object.assign(gameState.kehrseite || {}, { warDrueben: true });
+        if (zustand === 'drueben') gameState.kehrseite = Object.assign(gameState.kehrseite || {}, { warDrueben: true, platz: 'tor' });
         saveGameState();
     }
     function hinueber() {

@@ -1,10 +1,10 @@
 // DIE KEHRSEITE: die eigene Basis als Ruine, hinter dem Tor (tor.js); ganz unten führt es zurück. Alle Räume sind da, mit den
-// eigenen Möbeln, nur vermodert. Raum für Raum erforschen (Licht an oder aus, manches nur nachts), Funde auf der
-// Ermittlungstafel verbinden, Aufgaben lösen, am Ende den Schluss ziehen. Ist der Starter-Agent drüben, läuft er mit.
+// eigenen Möbeln, nur vermodert. Sie öffnen sich strikt von oben nach unten, in der Reihenfolge der Geschichte. Handeln
+// kann nur der Starter-Agent: Er fährt mit dem Aufzug von Raum zu Raum, ohne ihn kann man sich nur umsehen.
 // Texte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
     const STROM_MAX = 20, TAKT_TAG = 4 * 60000, TAKT_NACHT = 8 * 60000, ENDE_STROM = 10;
-    const SCHLUESSEL = ['z', 'a', 'q', 's', 't', 'i', 'n']; // ihre Aufgaben öffnen nacheinander die Teile 1 bis 7
+    const HOCH = 128; // Höhe eines Stockwerks
     const istNacht = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
     const daten = () => window.KEHRSEITE;
 
@@ -13,6 +13,7 @@
         if (!gameState.kehrseite || typeof gameState.kehrseite !== 'object') gameState.kehrseite = {};
         const s = gameState.kehrseite;
         ['funde', 'aufgaben', 'erkenntnisse', 'licht', 'besucht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+        if (typeof s.platz !== 'string') s.platz = 'tor'; // wo der Starter-Agent steht
         if (typeof s.strom !== 'number') { s.strom = STROM_MAX; s.stromTs = Date.now(); }
         // Die größere Geschichte: ein früher gezogener Schluss gilt neu, die Belohnung gibt es nicht zweimal.
         if (s.fassung !== 2) { s.fassung = 2; if (s.ende) { s.belohnt = true; delete s.ende; } }
@@ -63,17 +64,21 @@
 
     const gefunden = f => stand().funde.includes(f.id);
     const offeneFunde = raum => raum.funde.filter(f => !gefunden(f));
-    const raumOffen = raum => !!stand().ende || raum.teil === 0 || stand().aufgaben.includes(SCHLUESSEL[raum.teil - 1]);
+    // Fertig ist ein Raum, wenn alles gefunden ist, was nicht an die Nacht gebunden ist, und seine Aufgabe gelöst ist.
+    const fertig = raum => !offeneFunde(raum).some(f => f.art !== 'nacht') && (!raum.aufgabe || stand().aufgaben.includes(raum.id));
+    // Bis hierhin ist die Basis zugänglich: der erste Raum, der noch nicht fertig ist.
+    const grenze = () => {
+        const liste = raeume(), i = stand().ende ? -1 : liste.findIndex(r => !fertig(r));
+        return i < 0 ? liste.length - 1 : i;
+    };
+    const raumOffen = raum => raeume().indexOf(raum) <= grenze();
+    const agentHier = ort => mitBegleiter() && stand().platz === ort;
     // Die Aufgabe wartet, bis alles gefunden ist, was nicht an die Nacht gebunden ist.
     const aufgabeBereit = raum => raum.aufgabe && !offeneFunde(raum).some(f => f.art !== 'nacht');
     const erhellt = () => !!stand().ende;
 
-    // Die Räume in der Reihenfolge der eigenen Basis (Zentrale oben).
-    function raeume() {
-        const gebaut = (gameState.baseData || []).map(r => r.type === 'VAKUUM-SCHMIEDE' ? 'TEMPORAL TIME FORGE' : r.type);
-        const platz = r => { const i = gebaut.indexOf(r.typ); return r.typ === 'ZENTRALE' ? -1 : i < 0 ? 999 : i; };
-        return daten().raeume.slice().sort((a, b) => platz(a) - platz(b));
-    }
+    // Die Stockwerke von oben nach unten.
+    const raeume = () => daten().raeume;
 
     // ---------- Gegenstände ---------- (gezeichnet auf 40 x 40)
     const papier = (strich) => '<path d="M9 6l20-2 4 27-21 4z" fill="#cbbd92" stroke="#6b5c38"/><path d="' + strich + '" stroke="#5a4a2a" stroke-width="1.4" fill="none"/>';
@@ -189,12 +194,26 @@
         #kehrseite .ks-knopf.leise { border-color:#2a3022; color:#707a5e; }
         #kehrseite .ks-knopf.warm { border-color:#e8c860; color:#ffe9a8; box-shadow:0 0 12px rgba(232,200,96,0.35); }
         #kehrseite .ks-knopf:disabled { opacity:0.4; cursor:default; }
-        #kehrseite .ks-etage { display:flex; gap:10px; align-items:stretch; height:128px; padding:4px; box-sizing:border-box; border:1px solid #23281b; border-radius:5px; background:#0b0d08; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 128px; flex-shrink:0; }
+        #kehrseite .ks-etage { display:flex; gap:10px; align-items:stretch; height:128px; padding:4px; box-sizing:border-box; border:0; border-bottom:2px solid #262c1d; background:#0b0d08; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 128px; flex-shrink:0; }
         #kehrseite .ks-etage.zu { cursor:default; opacity:0.55; }
-        #kehrseite .ks-etage.neu { border-color:#e8c860; box-shadow:0 0 10px rgba(232,200,96,0.4); }
+        #kehrseite .ks-etage.neu { box-shadow:inset 0 0 0 1px #e8c860, inset 0 0 14px rgba(232,200,96,0.35); }
+        #kehrseite .ks-bunker { position:relative; display:flex; flex-shrink:0; }
+        #kehrseite .ks-stockwerke { flex:1; min-width:0; display:flex; flex-direction:column; }
+        #kehrseite .ks-schacht { position:relative; width:54px; flex-shrink:0; background:linear-gradient(90deg, #030302, #0f0f0a 50%, #030302); border-right:2px solid #3a422c; box-shadow:inset 0 0 20px rgba(0,0,0,0.9); }
+        #kehrseite .ks-gleis { position:absolute; top:0; bottom:0; left:22px; width:10px; background:repeating-linear-gradient(180deg, #3a2f1f 0, #3a2f1f 3px, transparent 3px, transparent 14px); border-left:1px solid #2a2418; border-right:1px solid #2a2418; }
+        #kehrseite .ks-aufzug { position:absolute; left:2px; top:8px; width:50px; height:104px; box-sizing:border-box; overflow:hidden; cursor:pointer; z-index:5; border:2px solid #56613f; border-radius:4px; background:radial-gradient(circle at 20% 80%, rgba(120,60,20,0.55), transparent 45%), radial-gradient(circle at 85% 30%, rgba(70,100,40,0.5), transparent 40%), linear-gradient(180deg, #23261a, #14140d 55%, #0a0906); box-shadow:0 0 8px rgba(120,150,80,0.25), inset 0 0 12px #000; }
+        #kehrseite .ks-aufzug::before { content:''; position:absolute; top:18px; left:7px; right:7px; height:46px; border:1px solid #3a422c; background:linear-gradient(115deg, rgba(150,170,110,0.14) 48%, #000 49%, #000 51%, rgba(150,170,110,0.06) 52%); }
+        #kehrseite .ks-aufzug::after { content:''; position:absolute; top:0; right:0; width:26px; height:26px; background:linear-gradient(45deg, transparent 49%, rgba(200,204,192,0.35) 50%, transparent 52%), linear-gradient(20deg, transparent 49%, rgba(200,204,192,0.25) 50%, transparent 52%), linear-gradient(68deg, transparent 49%, rgba(200,204,192,0.25) 50%, transparent 52%); }
+        #kehrseite .ks-lampe { position:absolute; top:5px; left:19px; width:8px; height:8px; border-radius:50%; background:#2c2c22; }
+        #kehrseite .ks-aufzug.an .ks-lampe { background:#e8c860; box-shadow:0 0 9px #e8c860; animation:ks-flackern 5s infinite; }
+        @keyframes ks-flackern { 0%, 71%, 77%, 100% { opacity:1; } 73% { opacity:0.2; } 75% { opacity:0.8; } 76% { opacity:0.1; } }
+        #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
+        #kehrseite .ks-laeufer { position:absolute; width:14px; height:32px; margin:-32px 0 0 -7px; z-index:8; pointer-events:none; }
+        #kehrseite .ks-laeufer .bunker-figure { position:absolute; left:0; bottom:0; }
         #kehrseite .ks-etage.raetsel .ks-info em { color:#e8c860; }
         #kehrseite .ks-klein { position:relative; width:160px; flex-shrink:0; border-radius:4px; overflow:hidden; background:#090a07; pointer-events:none; }
         #kehrseite .ks-etage.zu .ks-klein { filter:brightness(0.2); }
+        #kehrseite .ks-etage .ks-info { flex:1; }
         #kehrseite .ks-tor .ks-klein > svg { display:block; width:100%; height:100%; }
         #kehrseite .ks-info { display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; font-size:11px; color:#7a8468; }
         #kehrseite .ks-info b { font-family:Orbitron, monospace; font-size:11px; letter-spacing:1px; color:#c7d6ae; overflow-wrap:anywhere; }
@@ -310,26 +329,45 @@
         document.body.appendChild(fenster);
     }
 
-    // ---------- Übersicht: die eigene Basis, Etage für Etage ----------
-    function uebersicht(box) {
-        const s = stand(), liste = raeume(), alle = liste.flatMap(r => r.funde);
+    // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------
+    const stockwerk = ort => ort === 'tor' ? raeume().length : Math.max(0, raeume().findIndex(r => r.id === ort));
+    // fahrt: { von, nach } - dann steigt der Agent ein, fährt und geht am Ziel in den Raum.
+    function uebersicht(box, fahrt) {
+        const s = stand(), liste = raeume(), alle = liste.flatMap(r => r.funde), bis = grenze(), dabei = mitBegleiter();
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
-            : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Deine Basis. Der Aufzug ist tot. Hier war sehr lange niemand.'));
+            : !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
+            : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Der Aufzug läuft wieder. Hier war sehr lange niemand.'));
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
+
+        const bunker = el('div', 'ks-bunker'), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
+        const kabine = el('div', 'ks-aufzug' + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
+        kabine.appendChild(el('div', 'ks-lampe'));
+        // Wie in der echten Basis: Bei brennender Lampe folgt die Ansicht dem Aufzug.
+        kabine.onclick = () => {
+            if (!mitBegleiter()) return;
+            s.lampeAus = !s.lampeAus;
+            kabine.classList.toggle('an', !s.lampeAus);
+            ton(s.lampeAus ? 300 : 800, 0.05);
+        };
+        kabine.style.top = (stockwerk(fahrt ? fahrt.von : s.platz) * HOCH + 8) + 'px';
+        schacht.append(el('div', 'ks-gleis'), kabine);
+        bunker.append(schacht, stockwerke);
+
         const vorschauen = [];
         let ziel = null;
-        liste.forEach(raum => {
-            const offen = raumOffen(raum), neu = offen && !erhellt() && raum.teil > 0 && !s.besucht.includes(raum.id);
-            const raetsel = offen && !erhellt() && raum.aufgabe && !s.aufgaben.includes(raum.id);
-            const etage = el('div', 'ks-etage' + (offen ? '' : ' zu') + (neu ? ' neu' : '') + (raetsel ? ' raetsel' : ''));
+        const figurHier = ort => !fahrt && agentHier(ort);
+        liste.forEach((raum, i) => {
+            const offen = i <= bis, weiter = offen && !erhellt() && i === bis, neu = weiter && i > 0 && !s.besucht.includes(raum.id);
+            const raetsel = weiter && raum.aufgabe && !s.aufgaben.includes(raum.id);
+            const etage = el('div', 'ks-etage' + (offen ? '' : ' zu') + (weiter ? ' neu' : '') + (raetsel ? ' raetsel' : ''));
             etage.dataset.raum = raum.id;
             const bild = el('div', 'ks-klein bunker-room-preview-wrap');
             const vor = el('div', 'bunker-room-preview ks-raum' + (erhellt() ? ' heil' : ''));
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
-            if (mitBegleiter() && (s.ort || 'z') === raum.id) bild.insertAdjacentHTML('beforeend', begleiterFigur());
+            if (figurHier(raum.id)) bild.insertAdjacentHTML('beforeend', begleiterFigur());
             const info = el('div', 'ks-info'), rest = offeneFunde(raum).length;
             info.append(el('b', '', offen ? anzeigeName(raum.typ) : '▒▒▒▒▒▒'), el('span', '', !offen ? 'Verschüttet' : erhellt() ? 'Erhellt'
                 : rest ? (raum.funde.length - rest) + ' / ' + raum.funde.length + ' Funde' : 'Durchsucht'));
@@ -337,41 +375,100 @@
             else if (neu) info.appendChild(el('em', '', 'Neu zugänglich'));
             etage.append(bild, info);
             if (offen) etage.onclick = () => { ton(700, 0.05); betrete(raum); };
-            box.appendChild(etage);
+            stockwerke.appendChild(etage);
             vorschauen.push([vor, raum.typ]);
-            if (s.ort === raum.id) ziel = etage;
+            if ((dabei ? s.platz : s.ort) === raum.id) ziel = etage;
         });
         const tor = el('div', 'ks-etage ks-tor'), bild = el('div', 'ks-klein'), info = el('div', 'ks-info');
-        bild.innerHTML = torBild(erhellt());
+        bild.innerHTML = torBild(erhellt()) + (figurHier('tor') ? begleiterFigur() : '');
         info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
         tor.append(bild, info);
         tor.onclick = () => { ton(400, 0.08); zeige(torAnsicht); };
-        box.appendChild(tor);
+        stockwerke.appendChild(tor);
+        if (dabei && s.platz === 'tor') ziel = tor;
+        box.appendChild(bunker);
         vorschauen.forEach(([vor, typ]) => moebliere(vor, typ));
-        if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
+        if (fahrt) spieleFahrt(bunker, kabine, fahrt);
+        else if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         zurueckZurEtage = false;
     }
     let zurueckZurEtage = false;
     const hoch = () => { zurueckZurEtage = true; zeige(uebersicht); };
+
+    // ---------- Der Aufzug ----------
+    const spaeter = (ms, tat) => uhren.push(setTimeout(tat, ms));
+    function mitteAuf(kabine) {
+        const k = kabine.getBoundingClientRect(), m = mitte.getBoundingClientRect();
+        mitte.scrollTop += (k.top + k.height / 2) - (m.top + m.height / 2);
+    }
+    function spieleFahrt(bunker, kabine, fahrt) {
+        const von = stockwerk(fahrt.von), nach = stockwerk(fahrt.nach);
+        const imRaum = i => ({ left: '96px', top: (i * HOCH + 114) + 'px' });
+        const imKorb = i => ({ left: '27px', top: (i * HOCH + 104) + 'px' });
+        const figur = el('div', 'ks-laeufer bunker-agent-starter');
+        figur.appendChild(el('div', 'bunker-figure'));
+        const gehe = (a, b) => { Object.assign(figur.style, b); figur.animate([a, b], { duration: 550, easing: 'linear' }); };
+        const dauer = Math.min(4500, 900 + 300 * Math.abs(nach - von));
+        bunker.appendChild(figur);
+        Object.assign(figur.style, imRaum(von));
+        spaeter(0, () => mitteAuf(kabine));
+        spaeter(250, () => gehe(imRaum(von), imKorb(von)));
+        spaeter(850, () => { // losfahren, die Figur fährt im Korb mit
+            kabine.appendChild(figur);
+            Object.assign(figur.style, { left: '23px', top: '96px' });
+            kabine.style.transition = 'top ' + dauer + 'ms ease-in-out';
+            kabine.style.top = (nach * HOCH + 8) + 'px';
+            ton(90, 0.35);
+            surren(60);
+            const folge = () => {
+                if (!kabine.isConnected) return;
+                if (!stand().lampeAus) mitteAuf(kabine);
+                if (kabine.contains(figur)) requestAnimationFrame(folge);
+            };
+            requestAnimationFrame(folge);
+        });
+        spaeter(1000 + dauer, () => {
+            bunker.appendChild(figur);
+            gehe(imKorb(nach), imRaum(nach));
+            ton(880, 0.12);
+        });
+        spaeter(1700 + dauer, () => ankunft(fahrt.nach));
+    }
+    function ankunft(ort) {
+        const raum = raeume().find(r => r.id === ort);
+        if (raum) betrete(raum); else zeige(torAnsicht);
+    }
+    // Schickt den Starter-Agent ins Stockwerk "ziel" (Raum-Kürzel oder 'tor').
+    function fahre(ziel) {
+        const s = stand(), von = s.platz;
+        if (!mitBegleiter()) return;
+        if (von === ziel) return ankunft(ziel);
+        s.platz = ziel; // gilt sofort, auch wenn man die Fahrt nicht zu Ende ansieht
+        if (ziel !== 'tor') s.ort = ziel;
+        sichern();
+        zurueckZurEtage = false;
+        zeige(b => uebersicht(b, { von, nach: ziel }));
+    }
+    const fahrKnopf = (ziel, beschriftung) => knopf(beschriftung || '▼ ' + agentName() + ' hierher schicken', 'warm', () => fahre(ziel));
+
     function betrete(raum) {
         const s = stand();
         s.ort = raum.id;
         if (!s.besucht.includes(raum.id)) { s.besucht.push(raum.id); sichern(); }
         zeige(b => raumAnsicht(b, raum));
     }
-    // Eine gelöste Aufgabe räumt den Schutt vor den nächsten Räumen weg.
-    function oeffneTeil(schluessel) {
-        const nummer = SCHLUESSEL.indexOf(schluessel.id) + 1;
-        const neue = raeume().filter(r => r.teil === nummer);
+    // Eine gelöste Aufgabe räumt den Schutt vor dem nächsten Raum weg.
+    function wegFrei(geloest) {
+        const naechster = raeume()[grenze()];
         zurueckZurEtage = false;
         zeige(box => {
             const karte = el('div', 'ks-karte');
-            karte.append(el('h4', '', 'DER WEG IST FREI'), el('p', '', 'Irgendwo gibt Schutt nach. Zugänglich sind jetzt:\n' + neue.map(r => '· ' + anzeigeName(r.typ)).join('\n')));
+            karte.append(el('h4', '', 'DER WEG IST FREI'), el('p', '', naechster !== geloest
+                ? 'Weiter unten gibt Schutt nach. Zugänglich ist jetzt:\n· ' + anzeigeName(naechster.typ)
+                : 'Etwas rastet ein. Hier gibt es noch mehr zu sehen.'));
             box.appendChild(karte);
-            box.appendChild(knopf('WEITER', 'warm', () => {
-                stand().ort = neue.length ? neue[0].id : schluessel.id;
-                hoch();
-            }));
+            if (naechster !== geloest && mitBegleiter()) box.appendChild(fahrKnopf(naechster.id, '▼ DORTHIN FAHREN'));
+            box.appendChild(knopf('WEITER', naechster === geloest ? 'warm' : 'leise', () => zeige(b => raumAnsicht(b, geloest))));
         });
     }
 
@@ -379,25 +476,26 @@
     function torAnsicht(box) {
         box.appendChild(el('p', 'ks-satz', 'Dasselbe Tor, von der anderen Seite. Dahinter brennt deine Basis.'));
         const szene = el('div', 'ks-szene ks-torszene');
-        szene.innerHTML = torBild(erhellt()) + begleiterFigur() + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
+        szene.innerHTML = torBild(erhellt()) + (agentHier('tor') ? begleiterFigur() : '') + '<span>ANTIPPEN: HINÜBERSEHEN</span>';
         szene.setAttribute('role', 'button');
         szene.onclick = () => window.torDurchgang({ zurueck: true }, () => window.closeKehrseite());
         box.appendChild(szene);
-        if (mitBegleiter()) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
+        if (agentHier('tor')) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
+        else if (mitBegleiter()) box.appendChild(fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
-        box.appendChild(knopf('◂ HOCH', 'leise', hoch));
+        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
 
     // ---------- Raum ----------
     function raumAnsicht(box, raum) {
-        const s = stand(), hell = erhellt() || s.licht.includes(raum.id), nacht = istNacht();
+        const s = stand(), hell = erhellt() || s.licht.includes(raum.id), nacht = istNacht(), da = agentHier(raum.id);
         box.appendChild(el('p', 'ks-satz', anzeigeName(raum.typ) + ' — ' + raum.satz));
         const szene = el('div', 'ks-szene' + (hell ? ' hell' : '') + (nacht && !erhellt() ? ' nacht' : ''));
         const innen = el('div', 'room-box ks-raum' + (erhellt() ? ' heil' : ''));
         innen.id = 'ks-gross';
         innen.innerHTML = WAENDE;
         szene.appendChild(innen);
-        szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>' + begleiterFigur());
+        szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>' + (da ? begleiterFigur() : ''));
         raum.funde.forEach(f => {
             const sichtbar = erhellt() || (f.art === 'licht' ? hell : !hell && (f.art === 'dunkel' || nacht || gefunden(f)));
             if (!sichtbar) return;
@@ -408,14 +506,18 @@
             p.dataset.fund = f.id;
             p.innerHTML = dingBild(f.ding);
             p.setAttribute('aria-label', gefunden(f) ? text(f.titel) : 'Etwas');
-            p.onclick = () => untersuche(f, raum);
+            p.onclick = () => agentHier(raum.id) ? untersuche(f, raum) : melde('Dafür muss dein Starter-Agent in diesem Raum sein.');
             szene.appendChild(p);
         });
         box.appendChild(szene);
         moebliere(innen, raum.typ);
 
+        if (!da) {
+            box.appendChild(mitBegleiter() ? fahrKnopf(raum.id)
+                : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
+        }
         if (!erhellt()) {
-            box.appendChild(knopf(hell ? 'LICHT AUS' : 'LICHT AN (1 Strom)', hell ? 'leise' : 'warm', () => {
+            if (da) box.appendChild(knopf(hell ? 'LICHT AUS' : 'LICHT AN (1 Strom)', hell ? 'leise' : 'warm', () => {
                 if (!hell && !verbrauche(1)) return;
                 if (hell) s.licht = s.licht.filter(x => x !== raum.id); else s.licht.push(raum.id);
                 ton(hell ? 200 : 900, 0.06);
@@ -426,16 +528,20 @@
             if (rest.length) {
                 const n = a => rest.filter(f => f.art === a).length;
                 const teile = [n('licht') && n('licht') + ' bei Licht', n('dunkel') && n('dunkel') + ' im Dunkeln', n('nacht') && 'eines zeigt sich nur nachts'].filter(Boolean);
-                box.appendChild(el('p', 'ks-satz', 'Noch offen: ' + teile.join(' · ') + '. Untersuchen kostet 1 Strom.'));
+                box.appendChild(el('p', 'ks-satz', 'Noch offen: ' + teile.join(' · ') + '.' + (da ? ' Untersuchen kostet 1 Strom.' : '')));
             }
         }
         if (raum.aufgabe && !s.aufgaben.includes(raum.id)) {
-            box.appendChild(aufgabeBereit(raum)
-                ? knopf('▼ ' + raum.aufgabe.titel.toUpperCase(), 'warm', () => zeige(b => aufgabe(b, raum)))
-                : el('p', 'ks-satz', 'Etwas versperrt den Weg weiter. Erst alles ansehen.'));
+            if (!aufgabeBereit(raum)) box.appendChild(el('p', 'ks-satz', 'Etwas versperrt den Weg weiter. Erst alles ansehen.'));
+            else if (da) box.appendChild(knopf('▼ ' + raum.aufgabe.titel.toUpperCase(), 'warm', () => zeige(b => aufgabe(b, raum))));
         }
-        if (raum.id === 'o' && !erhellt()) schlussKnopf(box);
-        box.appendChild(knopf('◂ ZURÜCK', 'leise', hoch));
+        if (raum.id === 'o' && da && !erhellt()) schlussKnopf(box);
+        const naechster = raeume()[grenze()];
+        if (da && !erhellt() && fertig(raum) && raeume().indexOf(naechster) > raeume().indexOf(raum)) {
+            box.appendChild(el('p', 'ks-satz', 'Hier geht es nicht weiter. Der Weg darunter ist frei.'));
+            box.appendChild(fahrKnopf(naechster.id, '▼ WEITER NACH UNTEN: ' + anzeigeName(naechster.typ)));
+        }
+        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
 
     function untersuche(f, raum) {
@@ -527,7 +633,7 @@
             sichern();
             [300, 450, 650].forEach((f, n) => setTimeout(() => ton(f, 0.15), n * 180));
             surren([60, 80, 160]);
-            oeffneTeil(raum);
+            wegFrei(raum);
         };
         AUFGABEN[a.art](box, a, geschafft);
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(b => raumAnsicht(b, raum))));
@@ -748,6 +854,7 @@
         if (!basisGeladen) return;
         if (!fenster) baue();
         fenster.style.display = 'flex';
+        zurueckZurEtage = true;
         zeige(uebersicht);
         clearInterval(stromUhr);
         stromUhr = setInterval(kopfStrom, 5000);
