@@ -4,7 +4,9 @@
 window.kehrseiteBau = function (K) {
     const { el, knopf, stand, sichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
     const STD = 3600000;
-    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD, forschen: STD };
+    const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD, forschen: STD, schacht: STD, antrieb: 3 * STD, kabine: 3 * STD };
+    // Aufzug: erst untersucht ihn der Starter-Agent, dann wird in zwei Schritten repariert.
+    const LIFT = { antrieb: { bm: 60, ez: 4, fz: 0 }, kabine: { bm: 80, ez: 4, fz: 2 } };
     const TAUSCH_BM = 60;
     const NACHSCHUB_BM = 100, NACHSCHUB_CREDITS = 2000; // Funk-Relais: eine Kiste am Tag aus der Basis
     const tempo = () => window.zeitFaktor ? window.zeitFaktor() : 1; // Admin-Testzeiten
@@ -29,6 +31,7 @@ window.kehrseiteBau = function (K) {
         if (!s.passiv || typeof s.passiv !== 'object') s.passiv = {};
         ['aufgebaut', 'jobs', 'mannschaft', 'funde', 'ausgeruht'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
         ['bm', 'ez', 'fz', 'post', 'berichte'].forEach(k => { if (typeof s[k] !== 'number') s[k] = 0; });
+        if (!s.lift || typeof s.lift !== 'object') s.lift = { stufe: 0 };
         return s;
     }
     const leer = () => ({ schutt: 0, strom: 0, flick: 0, neu: [], brett: null });
@@ -105,7 +108,7 @@ window.kehrseiteBau = function (K) {
     };
     function dauer(art) {
         const schneller = (art === 'schutt' || art === 'truemmer') ? fertig('d') : art === 'flick' && fertig('ki');
-        return DAUER[art] * (schneller ? 0.75 : art === 'forschen' && fertig('s') ? 0.5 : 1) * tempo();
+        return DAUER[art] * (schneller ? 0.75 : (art === 'forschen' || art === 'schacht') && fertig('s') ? 0.5 : 1) * tempo();
     }
     function starte(art, raum, wer, bm) {
         const s = bauStand(), robot = wer === 'robot', id = robot ? 'robot' : wer.id;
@@ -113,10 +116,13 @@ window.kehrseiteBau = function (K) {
         if (art === 'truemmer' && wer.isStarter && K.reist()) return melde(nameVon(wer) + ' ist noch unterwegs.');
         if (art !== 'truemmer' && jobsIn(raum, art).length) return;
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
+        const zellen = LIFT[art];
+        if (zellen && (s.ez < zellen.ez || s.fz < zellen.fz)) return melde('Dafür reichen die Zellen nicht.');
         // Ein Helfer muss erst hingehen, das kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
         if (!robot && !wer.isStarter && raum !== 'r0' && !K.verbrauche(1)) return;
         const von = robot ? roboOrt() : platzVon(id);
         neuerAuftrag(id, raum, art, bm);
+        if (zellen) { s.ez -= zellen.ez; s.fz -= zellen.fz; }
         ton(520, 0.12);
         if (robot) { // der Roboter fährt nie: er ist einfach da
             const ziel = art === 'truemmer' ? irgendEinRaum() : raum, wechsel = ziel !== von;
@@ -161,7 +167,7 @@ window.kehrseiteBau = function (K) {
         if (ort === 'o') return !laeuft('ruhe') && !bauStand().ausgeruht.includes(id) ? 'ruhe' : '';
         return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
     }
-    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht' };
+    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht', schacht: 'Untersucht den Aufzug', antrieb: 'Repariert den Aufzug', kabine: 'Repariert den Aufzug' };
     const auftragVon = id => bauStand().jobs.find(x => x.a === id);
     function taetigkeit(id) {
         const j = bauStand().jobs.find(x => x.a === id);
@@ -193,7 +199,7 @@ window.kehrseiteBau = function (K) {
 
     function ausbeute(art) {
         if (art === 'forge') return { fz: 1 + (Math.random() < 0.35 ? 1 : 0) };
-        if (art === 'flick' || art === 'ruhe' || art === 'forschen') return {};
+        if (art === 'flick' || art === 'ruhe' || art === 'forschen' || art === 'schacht' || LIFT[art]) return {};
         let bm = art === 'schutt' ? 36 + zufall(9) : 22 + zufall(7);
         let ez = art === 'schutt' ? 1 + (Math.random() < 0.5 ? 1 : 0) : (Math.random() < 0.4 ? 1 : 0);
         let fz = art === 'schutt' && Math.random() < 0.08 ? 1 : 0;
@@ -298,6 +304,60 @@ window.kehrseiteBau = function (K) {
         return K.text(teile.join('\n\n'));
     }
     const berichtBlatt = i => K.blatt(berichte()[i].titel, berichtText(i));
+    const schacht = () => geschichte().aufzug || null;
+    const liftStufe = () => bauStand().lift.stufe || 0;
+    // Das Beweisstück aus dem Schacht zählt zu den Funden, liegt aber nie im Schutt.
+    const alleFunde = () => fundListe().concat(schacht() ? [schacht().fund] : []);
+    const meineFunde = () => bauStand().funde.map(id => fundListe().find(f => f.id === id)).concat(schacht() && liftStufe() ? [schacht().fund] : []).filter(Boolean);
+    function schachtText() {
+        const a = schacht(), ganz = liftStufe() >= 3 && bauStand().berichte >= berichte().length - 1;
+        return K.text(a.text + (ganz ? '\n\n' + a.nachtrag : ''));
+    }
+    // ---------- Der Aufzug: untersuchen und reparieren (die Tür in Raum 0) ----------
+    const liftJob = () => bauStand().jobs.find(j => j.t === 'schacht' || LIFT[j.t]);
+    function untersucheSchacht() {
+        const a = starter();
+        if (!a || liftStufe() || liftJob() || beschaeftigt(a.id) || !K.agentHier('r0') || !eingerichtet()) return;
+        neuerAuftrag(a.id, 'r0', 'schacht', 0);
+        ton(520, 0.12);
+        sichern();
+        K.auffrischen();
+    }
+    function aufzugFuellen(box) {
+        heimkehr();
+        const s = bauStand(), stufe = liftStufe();
+        box.appendChild(absatz(['Er fährt, aber er klingt nicht gut. Nur einer passt hinein.', 'Untersucht. Der Antrieb ist getrennt.',
+            'Der Antrieb läuft wieder. Es fehlt noch die Kabine.', 'Repariert. Zwei passen gleichzeitig hinein.'][stufe]));
+        box.appendChild(lager());
+        const schritt = (nr, name) => karte(nr + ' · ' + name + (stufe >= nr ? ' ✓' : ''));
+        const k1 = schritt(1, 'SCHACHT UNTERSUCHEN');
+        if (!eingerichtet()) k1.appendChild(absatz('Erst muss Raum 0 stehen.'));
+        else if (!stufe) {
+            const j = liftJob(), a = starter();
+            if (j) k1.appendChild(absatz('⏳ ' + wer() + ' ist im Schacht. Noch ' + restText(j.e - Date.now())));
+            else {
+                k1.appendChild(absatz('Nur dein Starter-Agent. Dauert ' + restText(dauer('schacht'))));
+                k1.appendChild(!K.agentHier('r0') ? sperrKnopf('Dein Starter-Agent muss hier sein')
+                    : beschaeftigt(a.id) ? sperrKnopf(wer() + ' ist noch beschäftigt')
+                    : knopf('SCHACHT UNTERSUCHEN', 'warm', untersucheSchacht));
+            }
+        } else if (schacht()) k1.appendChild(knopf('BERICHT LESEN: ' + schacht().titel, '', () => K.blatt(schacht().titel, schachtText())));
+        box.appendChild(k1);
+        [['antrieb', 2, 'ANTRIEB REPARIEREN'], ['kabine', 3, 'KABINE ERNEUERN']].forEach(([art, nr, name]) => {
+            const k = schritt(nr, name), preis = LIFT[art];
+            if (stufe < nr) {
+                if (stufe < nr - 1) k.appendChild(absatz('Erst Schritt ' + (nr - 1) + '.'));
+                else {
+                    k.appendChild(absatz(preisText(preis).replace(' Flux-Zelle', ' Flux-Zellen') + ' · ' + restText(dauer(art))));
+                    if (!jobsIn('r0', art).length && (s.ez < preis.ez || s.fz < preis.fz)) k.appendChild(sperrKnopf('Dafür reichen die Zellen nicht'));
+                    else auftrag(k, art, 'r0', 'reparieren lassen', preis.bm);
+                }
+            }
+            box.appendChild(k);
+        });
+        naechstesAuffrischen();
+    }
+
     // Passt ein Beweisstück zu einer Theorie, die schon in der Akte steht, wird das dazugeschrieben.
     function beweisText(f) {
         const t = theorien().find(x => x.id === f.theorie && x.ab <= bauStand().berichte);
@@ -346,7 +406,7 @@ window.kehrseiteBau = function (K) {
                 const klar = t.bis <= s.berichte, zeile = el('div', 'ks-theorie ks-' + (klar ? t.urteil === 'bestätigt' ? 'ja' : 'nein' : 'offen'));
                 zeile.append(el('b', '', klar ? t.urteil.toUpperCase() : 'OFFEN'), el('p', '', K.text(t.satz)));
                 if (klar) zeile.appendChild(el('p', 'ks-grund', K.text(t.grund)));
-                const beweise = fundListe().filter(f => f.theorie === t.id && s.funde.includes(f.id));
+                const beweise = meineFunde().filter(f => f.theorie === t.id);
                 if (beweise.length) zeile.appendChild(el('p', 'ks-grund', 'Beweisstücke: ' + beweise.map(f => f.titel).join(', ')));
                 k.appendChild(zeile);
             });
@@ -358,14 +418,19 @@ window.kehrseiteBau = function (K) {
             k.append(el('summary', '', (i ? 'Bericht ' + i + ' · ' : '') + berichte()[i].titel), el('p', '', berichtText(i)));
             box.appendChild(k);
         }
+        if (liftStufe() && schacht()) {
+            const k = el('details', 'ks-karte ks-holo ks-bericht');
+            k.append(el('summary', '', 'Nebenakte · ' + schacht().titel), el('p', '', schachtText()), el('p', '', 'Beweisstück: ' + schacht().fund.titel + '\n' + beweisText(schacht().fund)));
+            box.appendChild(k);
+        }
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(K.raumNull)));
     }
 
     const vonHelfer = j => { const wer = agentMit(j.a); return j.a === 'robot' || (!!wer && !wer.isStarter); };
-    const darfAbholen = j => j.t === 'truemmer' || j.t === 'forschen' || vonHelfer(j) || K.agentHier(j.r);
+    const darfAbholen = j => j.t === 'truemmer' || j.t === 'forschen' || j.t === 'schacht' || vonHelfer(j) || K.agentHier(j.r);
     // Helfer bringen ihren fertigen Auftrag selbst mit: verbucht wird er, sobald jemand hinsieht.
     function heimkehr() {
-        const da = reifeJobs().filter(j => vonHelfer(j) || j.t === 'forschen'); // auch Berichte kommen von selbst
+        const da = reifeJobs().filter(j => vonHelfer(j) || j.t === 'forschen' || j.t === 'schacht'); // auch Berichte kommen von selbst
         da.forEach(j => { if (j.t !== 'truemmer' && vonHelfer(j)) K.merkeOrt(j.a, j.r); });
         if (da.length) hole(da, true);
         return da.length > 0;
@@ -373,7 +438,7 @@ window.kehrseiteBau = function (K) {
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs, leise) { // leise: von selbst verbucht, dann öffnet sich kein Blatt
         const s = bauStand(), summe = { bm: 0, ez: 0, fz: 0 }, funde = [], raeumeGeflickt = [];
-        let geholt = 0, punkte = 0, neuerBericht = 0;
+        let geholt = 0, punkte = 0, neuerBericht = 0, lift = 0;
         jobs.filter(reif).forEach(j => {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
@@ -389,7 +454,9 @@ window.kehrseiteBau = function (K) {
             if (j.t === 'ruhe') s.ausgeruht = s.ausgeruht.filter(x => x !== j.a).concat(j.a);
             if (j.a === 'robot') { s.roboter = { ort: 'ky' }; gebeamt = Date.now(); } // fertig: zurück in seine Station
             if (j.t === 'forschen' && naechster() && naechster().raum === j.r) neuerBericht = ++s.berichte;
-            punkte += j.t === 'forge' || j.t === 'forschen' ? 5 : j.t === 'truemmer' ? 1 : j.t === 'ruhe' ? 0 : 2;
+            const stufe = { schacht: 1, antrieb: 2, kabine: 3 }[j.t];
+            if (stufe > liftStufe()) { s.lift = { stufe }; lift = stufe; }
+            punkte += j.t === 'forge' || j.t === 'forschen' || j.t === 'schacht' ? 5 : j.t === 'truemmer' ? 1 : j.t === 'ruhe' ? 0 : 2;
             geholt++;
         });
         if (!geholt) return;
@@ -401,12 +468,15 @@ window.kehrseiteBau = function (K) {
         K.auffrischen();
         const zeigen = (kurz, titel, inhalt, bild) => leise ? K.notiz(kurz, titel, inhalt, bild) : K.blatt(titel, inhalt, bild);
         if (neuerBericht) zeigen(wer() + ' hat einen neuen Bericht', berichte()[neuerBericht].titel, berichtText(neuerBericht));
+        if (lift === 1 && schacht()) zeigen(wer() + ' war im Aufzugschacht', schacht().titel, schachtText() + '\n\nGefunden: ' + schacht().fund.titel + '\n' + beweisText(schacht().fund), fundBild(schacht().fund.id));
+        if (lift === 2) zeigen('Der Aufzugantrieb läuft wieder', 'Aufzug', 'Der Antrieb läuft wieder. Es fehlt noch die Kabine.');
+        if (lift === 3) zeigen('Der Aufzug ist repariert', 'Aufzug', 'Der Aufzug ist wieder ganz. Ab jetzt passen zwei gleichzeitig hinein.');
         if (fertige.length) zeigen(fertige.map(r => anzeigeName(r.typ)).join(', ') + (fertige.length === 1 ? ' steht wieder' : ' stehen wieder'),
             'Raum wiederaufgebaut', fertige.map(r => anzeigeName(r.typ) + ' steht wieder. ' + NUTZEN[r.id]).join('\n\n') + spurHinweis(fertige.map(r => r.id))
             + funde.map(f => '\n\nGefunden: ' + f.titel + '\n' + beweisText(f)).join(''));
         else if (funde.length) zeigen('Neues Beweisstück: ' + funde[0].titel, 'Gefunden: ' + funde[0].titel, beweisText(funde[0]) + funde.slice(1).map(f => '\n\nAußerdem gefunden: ' + f.titel + '\n' + beweisText(f)).join('')
             + (beuteText(summe) ? '\n\nDazu: ' + beuteText(summe) : ''), fundBild(funde[0].id));
-        else if (!neuerBericht) melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
+        else if (!neuerBericht && !lift) melde(beuteText(summe) ? 'Erhalten: ' + beuteText(summe) : jobs.some(j => j.t === 'ruhe') ? 'Gut ausgeruht. Der nächste Auftrag geht doppelt so schnell.' : 'Erledigt.');
     }
 
     // ---------- Räume, die von selbst liefern ----------
@@ -519,6 +589,7 @@ window.kehrseiteBau = function (K) {
     }
 
     const FUND_BILD = {
+        a1: '<path d="M6 18L18 6" stroke="#e8c860" stroke-width="3.4" stroke-linecap="round" fill="none"/><path d="M4 16l4 4M16 4l4 4" stroke="#c9bd92" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8.5 11.5l4 4M11.5 8.5l4 4" stroke="#8fa08a" stroke-width="2"/>',
         v1: '<path d="M9 2h6v5H9zM9 17h6v5H9z" fill="#5a4a32"/><circle cx="12" cy="12" r="7" fill="#d8d2ba" stroke="#e8c860" stroke-width="1.6"/><path d="M12 12V7.5M12 12h4" stroke="#222" stroke-width="1.2"/><path d="M8 9l5 4-1 4" stroke="#777" stroke-width="0.6" fill="none"/>',
         v2: '<path d="M3 13h18v7H3z" fill="#4a6a58"/><path d="M3 15.5h18M3 18h18" stroke="#6f957c" stroke-width="0.8"/><rect x="5" y="8" width="11" height="5" rx="2.5" fill="#d8ddd6"/>',
         v3: '<rect x="2" y="4" width="20" height="16" fill="#454a3c"/><path d="M5 8v8M7.5 8v8M10 8v8M12.5 8v8M4 14l10-4M16 8v8M18.5 8v8" stroke="#e8f4e8" stroke-width="1.1"/>',
@@ -544,7 +615,7 @@ window.kehrseiteBau = function (K) {
     const fundBild = id => { const b = el('span', 'ks-fundbild'); b.innerHTML = fundSvg(id); return b; };
     // Im wiederaufgebauten Archiv liegen die Fundstücke in den Regalen, Ebene für Ebene.
     function stelleFundeAus(box, klickbar) {
-        const funde = bauStand().funde.map(id => fundListe().find(f => f.id === id)).filter(Boolean);
+        const funde = meineFunde();
         const regale = [...box.querySelectorAll('.item-regal')], faecher = [];
         for (let ebene = 0; ebene < 5; ebene++) regale.forEach(r => { if (r.children[ebene]) faecher.push(r.children[ebene]); });
         let ablage = null;
@@ -882,7 +953,7 @@ window.kehrseiteBau = function (K) {
             ton(990, 0.2);
             K.auffrischen();
         }) : sperrKnopf(K.agentHier('g') ? 'Zum Tauschen fehlen ' + (TAUSCH_BM - s.bm) + ' Baumaterial' : 'Dein Starter-Agent muss hier sein'));
-        if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + s.funde.length + ' / ' + fundListe().length + ')', 'warm', () => zeige(x => funde(x, raum))));
+        if (raum.id === 'a') box.appendChild(knopf('BEWEISSTÜCKE ANSEHEN (' + meineFunde().length + ' / ' + alleFunde().length + ')', 'warm', () => zeige(x => funde(x, raum))));
         if (raum.id === 'z' && !amGeraet) abholKnopf(box);
         if (raum.id === 'o') {
             const k = karte('AUSRUHEN', absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
@@ -897,7 +968,7 @@ window.kehrseiteBau = function (K) {
     }
     function funde(box, raum) {
         K.neuZeichnenIst(() => zeige(x => funde(x, raum)));
-        const s = bauStand(), da = s.funde.map(id => fundListe().find(f => f.id === id)).filter(Boolean);
+        const da = meineFunde();
         if (!da.length) box.appendChild(el('p', 'ks-satz', 'Noch nichts. Deine Agenten bringen manchmal etwas aus dem Schutt mit.'));
         da.forEach(f => {
             const k = el('div', 'ks-karte');
@@ -1006,7 +1077,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
             sichern();
         }
     };
@@ -1082,6 +1153,15 @@ window.kehrseiteBau = function (K) {
         neuBeginnen() {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
+        },
+        aufzugStufe: liftStufe,
+        aufzugPlaetze: () => liftStufe() >= 3 ? 2 : 1,
+        aufzugFenster: () => K.holo('AUFZUG', aufzugFuellen),
+        aufzugFertig: () => { const j = liftJob(); return !!j && reif(j); },
+        aufzugHinweis: () => {
+            const j = liftJob();
+            return j ? (reif(j) ? 'Aufzug: fertig, abholen' : 'Aufzug: noch ' + restText(j.e - Date.now()))
+                : liftStufe() >= 3 ? 'Aufzug ansehen' : liftStufe() ? 'Aufzug reparieren' : 'Aufzug untersuchen';
         },
         NUTZEN, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom: () => fertig('tr') ? 30 : 20,

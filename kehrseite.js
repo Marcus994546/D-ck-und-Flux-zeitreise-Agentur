@@ -234,11 +234,14 @@
             + '<rect x="138" y="29" width="64" height="8" rx="2" fill="#ffe9a8" fill-opacity="0.35" stroke="#e8d48a"/>';
 
         const hat = id => anzahl(id) > 0;
+        const lift = (bau.aufzugStufe() >= 3 ? '<path d="M144 180v-88l6-6h40l6 6v88" fill="none" stroke="#e8c860" stroke-opacity="0.75" stroke-width="1.5"/>' : '')
+            + (bau.aufzugFertig() ? '<g>' + puls('1;0.5;1', 1.4) + '<circle cx="170" cy="72" r="9" fill="#2a2008" stroke="#ffb03a" stroke-width="1.5"/><path d="M166 72l3 3 5-6" fill="none" stroke="#ffc85a" stroke-width="2"/></g>' : '')
+            + '<rect class="ks-lifttuer" x="144" y="86" width="52" height="94" fill="transparent"/>'; // zuoberst, damit kein Lichtkegel den Tipp abfängt
         return '<svg viewBox="0 0 340 250" preserveAspectRatio="none">' + defs + raum + schlitz
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
             + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, KOJEN[i])).join('')
             + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
-            + '</svg>';
+            + lift + '</svg>';
     }
 
     // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen in der Übersicht und groß vor dem Tor, nicht in den Räumen.
@@ -335,6 +338,22 @@
         @keyframes ks-317 { 0% { opacity:0; } 6% { opacity:0.72; } 9% { opacity:0; } 14% { opacity:0.45; } 17% { opacity:0; } 41% { opacity:0; } 44% { opacity:0.88; } 53% { opacity:0.2; } 56% { opacity:0; } 72% { opacity:0.6; } 75% { opacity:0; } 100% { opacity:0; } }
         @media (prefers-reduced-motion: reduce) { #kehrseite.ks-317 .ks-stoerung { animation:none; opacity:0.4; } }
         #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
+        #kehrseite .ks-antrieb .ks-schacht { border-right-color:#8a9660; }
+        #kehrseite .ks-antrieb .ks-gleis { border-color:rgba(232,200,96,0.45); box-shadow:0 0 8px rgba(232,200,96,0.3); }
+        #kehrseite .ks-antrieb .ks-aufzug { border-color:#8a9660; box-shadow:0 0 10px rgba(232,200,96,0.25), inset 0 0 10px rgba(232,200,96,0.14); }
+        /* Die erneuerte Kabine: wie in der Basis, in Beige und Dunkelgrün */
+        #kehrseite .ks-aufzug.ks-neu { border-color:#b7c78a; background:linear-gradient(180deg, #343b24 0%, #1a1e12 55%, #0c0e08 100%); box-shadow:0 0 15px rgba(190,210,130,0.45), inset 0 0 10px rgba(190,210,130,0.25); }
+        #kehrseite .ks-aufzug.ks-neu::before { top:0; left:0; right:0; height:16px; border:0; border-bottom:1px solid rgba(190,210,130,0.55); background:linear-gradient(180deg, #454e2e, #242a18); }
+        #kehrseite .ks-aufzug.ks-neu::after { display:none; }
+        #kehrseite .ks-aufzug i { display:block; position:absolute; font-style:normal; }
+        #kehrseite .ks-aufzug .ks-anzeige { top:2px; left:0; right:0; z-index:1; font:bold 10px/12px Orbitron, monospace; text-align:center; color:#ffd36a; text-shadow:0 0 6px #e8a030; }
+        #kehrseite .ks-aufzug .ks-innen { top:21px; left:6px; right:6px; height:52px; overflow:hidden; border:1px solid rgba(232,200,96,0.5); border-radius:2px; background:linear-gradient(180deg, rgba(255,233,168,0.34), rgba(70,56,22,0.4)); }
+        #kehrseite .ks-aufzug .ks-tuer { top:0; bottom:0; left:0; width:50%; box-sizing:border-box; background:linear-gradient(90deg, #262c1b, #3d452a); border-right:1px solid #8a9660; }
+        #kehrseite .ks-aufzug .ks-tuer.rechts { left:50%; border-right:0; border-left:1px solid #8a9660; background:linear-gradient(90deg, #3d452a, #262c1b); }
+        #kehrseite .ks-aufzug .ks-strebe { top:32px; left:2px; width:2px; height:30px; background:rgba(190,210,130,0.45); }
+        #kehrseite .ks-aufzug .ks-strebe.rechts { left:auto; right:2px; }
+        #kehrseite .ks-aufzug .ks-leiste { left:6px; right:6px; bottom:3px; height:15px; border-top:1px solid rgba(190,210,130,0.35); background:repeating-linear-gradient(90deg, rgba(190,210,130,0.24) 0 2px, transparent 2px 6px); }
+        #kehrseite .ks-aufzug.ks-neu .ks-lampe { top:auto; bottom:6px; z-index:2; }
         #kehrseite .ks-klein { position:relative; width:160px; flex-shrink:0; border-radius:4px; overflow:hidden; background:#090a07; pointer-events:none; }
         #kehrseite .ks-etage .ks-info { flex:1; }
         #kehrseite .ks-klein > svg { display:block; width:100%; height:100%; }
@@ -537,7 +556,8 @@
     let roboVorgemerkt = false, roboTakt = 0; // ebenso für den Roboter
     function uebersicht(box) {
         inUebersicht = true;
-        fahrten = fahrten.filter(f => (gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
+        const weg = fahrten.filter(f => !(gameState.agents || []).some(a => a.id === f.id && a.state === 'drueben'));
+        if (weg.length) { fahrten = fahrten.filter(f => !weg.includes(f)); plan.alle = plan.alle.filter(f => !weg.includes(f)); planen(); }
         Object.keys(stehplatz).forEach(id => { if (!(gameState.agents || []).some(a => a.id === id && a.state === 'drueben')) delete stehplatz[id]; });
         if (korbEtage === null) korbEtage = stockwerk(stand().aufzug || stand().platz);
         let gewaehlt = false, helferWahl = null;
@@ -550,8 +570,10 @@
 
         bau.uebersichtKopf(box);
 
-        const bunker = el('div', 'ks-bunker'), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
-        const kabine = el('div', 'ks-aufzug' + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
+        const stufe = bau.aufzugStufe(); // 2: Antrieb läuft wieder, 3: ganz erneuert
+        const bunker = el('div', 'ks-bunker' + (stufe >= 2 ? ' ks-antrieb' : '')), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
+        const kabine = el('div', 'ks-aufzug' + (stufe >= 3 ? ' ks-neu' : '') + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
+        if (stufe >= 3) kabine.innerHTML = '<i class="ks-anzeige"></i><i class="ks-innen"><i class="ks-tuer"></i><i class="ks-tuer rechts"></i></i><i class="ks-strebe"></i><i class="ks-strebe rechts"></i><i class="ks-leiste"></i>';
         kabine.appendChild(el('div', 'ks-lampe'));
         // Wie in der echten Basis: Bei brennender Lampe folgt die Ansicht dem Aufzug.
         kabine.onclick = () => {
@@ -660,8 +682,7 @@
             beruehrt = 0; // eben zur Übersicht gewechselt
             if (ziel) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         }
-        spieleKorb(kabine);
-        fahrten.forEach(f => spieleFigur(bunker, f));
+        zeigeFahrten(bunker, kabine);
         folgeStarten(kabine);
         zurueckZurEtage = false;
     }
@@ -690,8 +711,65 @@
         fahrten = [];
         korbEtage = null;
     }
-    // Die Stützpunkte des Aufzugs über alle Fahrten: [Zeit, Stockwerk, fährt von hier ab].
-    const korbWeg = () => fahrten.flatMap(f => [[f.korbStart, f.korbVon, true], [f.da, f.etVon], [f.ab, f.etVon, true], [f.an, f.etNach]]);
+    // Der Fahrplan wird aus allen Fahrtwünschen seit dem letzten Stillstand ausgerechnet. Jede Entscheidung kennt
+    // nur die Wünsche, die bis dahin da waren: Kommt einer dazu, bleibt alles Bisherige, wie es war.
+    // Repariert passen zwei hinein, und er fährt wie der in der Basis: in eine Richtung weiter, solange dort noch
+    // jemand aussteigen will oder wartet. Vorher holt er einen nach dem anderen ab.
+    const NACHEINANDER_MS = 700; // Abstand, wenn zwei durch dieselbe Tür gehen
+    let plan = { t: 0, etage: 0, richtung: 1, plaetze: 1, alle: [], punkte: [], halte: [] };
+    function planen() {
+        const alle = plan.alle, punkte = [[plan.t, plan.etage, false]], halte = [];
+        let t = plan.t, etage = plan.etage, richtung = plan.richtung, drin = [];
+        alle.forEach(f => Object.assign(f, { los: null, ab: null, an: null, ende: null, beginn: null, platz: 0 }));
+        const davor = alle.map((f, i) => alle.slice(0, i).filter(x => x.id === f.id).pop()); // wer schon fährt, muss erst ankommen
+        const ab = (f, i) => !davor[i] ? f.start : davor[i].ende === null ? Infinity : Math.max(f.start, davor[i].ende);
+        const wartende = () => alle.filter((f, i) => f.los === null && ab(f, i) <= t);
+        for (let runde = 0; runde < 6 * alle.length + 6; runde++) {
+            const warten = wartende();
+            const ziele = plan.plaetze > 1 ? drin.map(f => f.etNach).concat(drin.length < plan.plaetze ? warten.map(f => f.etVon) : [])
+                : drin.length ? [drin[0].etNach] : warten.slice(0, 1).map(f => f.etVon);
+            if (!ziele.length) { // nichts zu tun: bis zum nächsten Wunsch stehen bleiben
+                const naechster = Math.min(...alle.map((f, i) => f.los === null ? ab(f, i) : Infinity));
+                if (!isFinite(naechster)) break;
+                t = naechster;
+                punkte.push([t, etage, false]);
+                continue;
+            }
+            if (!ziele.some(z => (z - etage) * richtung >= 0)) richtung = -richtung;
+            const ziel = ziele.filter(z => (z - etage) * richtung >= 0).reduce((a, b) => Math.abs(b - etage) < Math.abs(a - etage) ? b : a);
+            if (ziel !== etage) {
+                drin.forEach(f => { if (f.ab === null) f.ab = t; });
+                punkte.push([t, etage, true]);
+                t += (drin.length ? 900 + 600 * Math.abs(ziel - etage) : 600 + 200 * Math.abs(ziel - etage)); // leer fährt er flotter
+                etage = ziel;
+                punkte.push([t, etage, false]);
+            }
+            const halt = t;
+            let bis = t;
+            drin.filter(f => f.etNach === etage).forEach((f, i) => {
+                if (f.ab === null) f.ab = t;
+                f.an = t + i * NACHEINANDER_MS;
+                f.ende = f.an + 200 + GANG_MS;
+                bis = Math.max(bis, f.an + AUSSTEIGEN_MS);
+            });
+            drin = drin.filter(f => f.etNach !== etage);
+            t = bis;
+            const einsteiger = plan.plaetze > 1 ? wartende().filter(f => f.etVon === etage).slice(0, plan.plaetze - drin.length)
+                : drin.length ? [] : wartende().slice(0, 1).filter(f => f.etVon === etage);
+            einsteiger.forEach((f, i) => {
+                f.los = t + i * NACHEINANDER_MS;
+                f.beginn = Math.max(f.start, (davor[alle.indexOf(f)] || {}).ende || 0);
+                f.platz = drin.some(x => x.platz === 0) ? 1 : 0;
+                drin.push(f);
+                bis = Math.max(bis, f.los + GANG_MS + 330);
+            });
+            t = bis;
+            if (bis > halt) halte.push([halt, bis]); // solange stehen die Türen offen
+        }
+        plan.punkte = punkte;
+        plan.halte = halte;
+    }
+    const korbWeg = () => fahrten.length ? plan.punkte : [];
     function korbBei(t) {
         const p = korbWeg();
         if (!p.length) return korbEtage;
@@ -700,10 +778,12 @@
         }
         return p[p.length - 1][1];
     }
+    // Die Anzeige in der reparierten Kabine: Räume von unten gezählt, Raum 0 und das Tor.
+    const etagenName = etage => { const n = raeume().length - Math.round(etage); return n < 0 ? 'T' : String(n); };
     // Wer nur umherstreift und noch nicht eingestiegen ist, lässt dem Vortritt, den du gerade schickst.
     function weicheAus() {
         const f = fahrten[0];
-        if (!f || !f.leise || fahrten.length > 1 || Date.now() >= f.los) return;
+        if (!f || !f.leise || plan.plaetze > 1 || fahrten.length > 1 || Date.now() >= f.los) return;
         korbEtage = korbBei(Date.now());
         fahrten = [];
         clearTimeout(fahrtUhr);
@@ -711,18 +791,15 @@
         return f;
     }
     function neueFahrt(id, von, nach, art) {
-        const jetzt = Date.now(), eigene = fahrten.filter(f => f.id === id).pop(), letzte = fahrten[fahrten.length - 1];
+        const jetzt = Date.now(), eigene = fahrten.filter(f => f.id === id).pop();
         if (eigene) von = eigene.nach; // er ist noch unterwegs: erst ankommen, dann weiter
-        const start = eigene ? Math.max(jetzt, eigene.ende) : jetzt;
-        const korbStart = letzte ? Math.max(jetzt, letzte.an + AUSSTEIGEN_MS) : jetzt, korbVon = letzte ? letzte.etNach : korbEtage;
-        const etVon = stockwerk(von), etNach = stockwerk(nach);
-        const da = korbStart + (korbVon === etVon ? 0 : 600 + 200 * Math.abs(korbVon - etVon)); // leer fährt er flotter
-        const los = Math.max(da, start); // bis der Aufzug da ist, wird in der Raummitte gewartet
-        const ab = los + GANG_MS + 330, an = ab + 900 + 600 * Math.abs(etNach - etVon);
+        if (!fahrten.length) plan = { t: jetzt, etage: korbEtage, richtung: plan.richtung, plaetze: bau.aufzugPlaetze(), alle: [], punkte: [], halte: [] };
         const vonX = RAUM_X + versatz(von, id), nachX = RAUM_X + versatz(nach, id);
-        const f = Object.assign({ id, von, nach, etVon, etNach, vonX, nachX, start, korbStart, korbVon, da, los, ab, an, ende: an + 200 + GANG_MS }, art);
+        const f = Object.assign({ id, von, nach, etVon: stockwerk(von), etNach: stockwerk(nach), vonX, nachX, start: jetzt }, art);
         stand().aufzug = nach; // hier bleibt er stehen; gespeichert wird mit dem nächsten Auftrag
+        plan.alle.push(f);
         fahrten.push(f);
+        planen();
         if (!f.leise) beruehrt = 0; // gerade losgeschickt: sofort mitfahren
         if (id in wanderOrt) wanderOrt[id] = nach;
         uhrStellen();
@@ -736,7 +813,7 @@
         const da = fahrten.filter(f => f.ende <= Date.now());
         if (!da.length) return uhrStellen();
         fahrten = fahrten.filter(f => !da.includes(f));
-        korbEtage = da[da.length - 1].etNach;
+        if (!fahrten.length) korbEtage = plan.punkte[plan.punkte.length - 1][1];
         uhrStellen();
         if (!fenster || fenster.style.display === 'none') return;
         if (!inUebersicht) { if (da.some(f => !f.leise)) auffrischen(); return; } // der offene Raum bleibt offen
@@ -746,6 +823,8 @@
             return da.forEach(f => {
                 const gewaehlt = !!bunker.querySelector('[data-fahrt="' + f.id + '"] .bunker-agent-figure-selected');
                 bunker.querySelectorAll('[data-fahrt="' + f.id + '"]').forEach(n => n.remove());
+                const weiter = helferFahrt(f.id);
+                if (weiter) return spieleFigur(bunker, weiter);
                 stelleHin(bunker, f.id, f.nach);
                 const neu = gewaehlt && bunker.querySelector('.ks-etage[data-raum="' + f.nach + '"] ' + (f.id === (starter() || {}).id ? '.ks-agent' : '.ks-helfer[data-wer="' + f.id + '"]'));
                 if (neu) neu.classList.add('bunker-agent-figure-selected');
@@ -755,39 +834,58 @@
     }
     function spieleKorb(kabine) {
         kabine.getAnimations().forEach(x => x.cancel());
-        const p = korbWeg(), oben = i => (i * HOCH + 8) + 'px';
+        const p = korbWeg(), oben = i => (i * HOCH + 8) + 'px', anzeige = kabine.querySelector('.ks-anzeige'), tueren = kabine.querySelectorAll('.ks-tuer');
+        tueren.forEach(t => t.getAnimations().forEach(x => x.cancel()));
         kabine.style.top = oben(p.length ? p[p.length - 1][1] : korbEtage);
-        if (!p.length) return;
-        const t0 = Math.min(p[0][0], Date.now()), dauer = p[p.length - 1][0] - t0;
-        kabine.animate(p.map(([t, etage, faehrt]) => ({ top: oben(etage), offset: (t - t0) / dauer, easing: faehrt ? SANFT : 'linear' })),
-            { duration: dauer, fill: 'both' }).currentTime = Date.now() - t0;
+        if (anzeige) anzeige.textContent = etagenName(korbBei(Date.now()));
+        const t0 = p.length ? p[0][0] : 0, dauer = p.length ? p[p.length - 1][0] - t0 : 0;
+        if (dauer <= 0) return;
+        const spiele = (ding, bilder) => { ding.animate(bilder, { duration: dauer, fill: 'both' }).currentTime = Date.now() - t0; };
+        spiele(kabine, p.map(([t, etage, faehrt]) => ({ top: oben(etage), offset: (t - t0) / dauer, easing: faehrt ? SANFT : 'linear' })));
+        // Die Schiebetüren gehen an jedem Halt auf und wieder zu.
+        tueren.forEach(tuer => {
+            const weit = tuer.classList.contains('rechts') ? 100 : -100;
+            const bild = (t, offen) => ({ transform: 'translateX(' + (offen ? weit : 0) + '%)', offset: Math.min(1, Math.max(0, (t - t0) / dauer)) });
+            spiele(tuer, [bild(t0, false)].concat(plan.halte.flatMap(([a, b]) => [bild(a, false), bild(a + 250, true), bild(Math.max(a + 250, b - 250), true), bild(b, false)]), [bild(t0 + dauer, false)]));
+        });
     }
     function spieleFigur(bunker, f) {
         const jetzt = Date.now();
         if (jetzt >= f.ende) return;
-        if (jetzt < f.start) return spaeter(f.start - jetzt, () => { if (bunker.isConnected && fahrten.includes(f)) spieleFigur(bunker, f); });
         const chef = f.id === (starter() || {}).id;
         const figur = el('div', 'bunker-laeufer ks-unterwegs' + (chef ? '' : ' ks-gehilfe'));
         figur.dataset.fahrt = f.id;
         figur.innerHTML = chef ? '<div class="bunker-agent-figure bunker-agent-starter">' + figurTeile() + '</div>'
             : '<div class="bunker-agent-figure"><div class="bunker-figure"></div></div>';
         bunker.appendChild(figur);
-        const punkt = (x, i, y, t, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, (t - f.start) / (f.ende - f.start)), easing: easing || 'linear' });
+        const korbX = KORB_X + (plan.plaetze > 1 ? (f.platz ? 10 : -10) : 0); // zu zweit stehen sie nebeneinander
+        const punkt = (x, i, y, t, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, Math.max(0, (t - f.beginn) / (f.ende - f.beginn))), easing: easing || 'linear' });
         figur.animate([
-            punkt(f.vonX, f.etVon, FUSS_Y, f.start), punkt(f.vonX, f.etVon, FUSS_Y, f.los), punkt(TUER_X, f.etVon, FUSS_Y, f.los + TUER_MS),
-            punkt(KORB_X, f.etVon, KORB_Y, f.los + GANG_MS),
-            punkt(KORB_X, f.etVon, KORB_Y, f.ab, SANFT), punkt(KORB_X, f.etNach, KORB_Y, f.an), punkt(KORB_X, f.etNach, KORB_Y, f.an + 200),
+            punkt(f.vonX, f.etVon, FUSS_Y, f.beginn), punkt(f.vonX, f.etVon, FUSS_Y, f.los), punkt(TUER_X, f.etVon, FUSS_Y, f.los + TUER_MS),
+            punkt(korbX, f.etVon, KORB_Y, f.los + GANG_MS),
+            // in der Kabine geht es alle Stationen mit, auch den Halt für den anderen
+            ...plan.punkte.filter(p => p[0] >= f.ab && p[0] <= f.an).map(([t, etage, faehrt]) => punkt(korbX, etage, KORB_Y, t, faehrt ? SANFT : 'linear')),
+            punkt(korbX, f.etNach, KORB_Y, f.an), punkt(korbX, f.etNach, KORB_Y, f.an + 200),
             punkt(TUER_X, f.etNach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(f.nachX, f.etNach, FUSS_Y, f.ende)
-        ], { duration: f.ende - f.start, fill: 'both' }).currentTime = jetzt - f.start;
+        ], { duration: f.ende - f.beginn, fill: 'both' }).currentTime = jetzt - f.beginn;
         if (f.leise) return;
-        if (jetzt < f.ab) spaeter(f.ab - jetzt, () => { ton(90, 0.35); surren(60); });
-        if (jetzt < f.an) spaeter(f.an - jetzt, () => ton(880, 0.12));
+        const nochDa = tat => () => { if (figur.isConnected) tat(); };
+        if (jetzt < f.ab) spaeter(f.ab - jetzt, nochDa(() => { ton(90, 0.35); surren(60); }));
+        if (jetzt < f.an) spaeter(f.an - jetzt, nochDa(() => ton(880, 0.12)));
+    }
+    // Alle Figuren neu aufsetzen, je Agent nur seine laufende Fahrt.
+    function zeigeFahrten(bunker, kabine) {
+        spieleKorb(kabine);
+        bunker.querySelectorAll('.bunker-laeufer').forEach(n => n.remove());
+        const gesehen = new Set();
+        fahrten.forEach(f => { if (!gesehen.has(f.id)) { gesehen.add(f.id); spieleFigur(bunker, f); } });
     }
     // Wie in der Basis: Bei brennender Lampe wandert die Ansicht mit jeder Fahrt mit. Sie wartet nur, solange
     // du gerade selbst blätterst oder für einen ausgewählten Agenten das Ziel suchst.
     function folge(kabine) {
         if (!kabine.isConnected || !fahrten.length) { delete kabine.dataset.folgt; return; }
-        const t = Date.now(), faehrt = fahrten.some(x => t >= x.korbStart && t <= x.an + 200);
+        const t = Date.now(), faehrt = fahrten.some(x => t >= x.beginn && t <= x.an + 200), anzeige = kabine.querySelector('.ks-anzeige');
+        if (anzeige) anzeige.textContent = etagenName(korbBei(t));
         if (faehrt && !stand().lampeAus && t - beruehrt > 2500 && !mitte.querySelector('.bunker-agent-figure-selected')) mitteAuf(kabine);
         requestAnimationFrame(() => folge(kabine));
     }
@@ -905,11 +1003,10 @@
         if (!leute.length) return;
         const heim = leute.find(fertigDamit), a = heim || leute[wanderNr++ % leute.length];
         const von = ortVon(a.id);
-        const fahrt = neueFahrt(a.id, von, heim ? 'r0' : nachbar(von), { leise: true });
+        neueFahrt(a.id, von, heim ? 'r0' : nachbar(von), { leise: true });
         bunker.querySelectorAll('[data-wer="' + a.id + '"]').forEach(n => n.remove());
         const kabine = bunker.querySelector('.ks-aufzug');
-        spieleKorb(kabine);
-        spieleFigur(bunker, fahrt);
+        zeigeFahrten(bunker, kabine);
         folgeStarten(kabine);
     }
     // Das Agentenprofil eines Helfers, wie in der Basis. Wer zu tun hat, lässt sich nicht umleiten.
@@ -1001,12 +1098,14 @@
             ding.style.cursor = 'pointer';
             ding.onclick = () => { ton(520, 0.1); tun(); };
         };
+        antippen('.ks-lifttuer', 'Aufzug ansehen', bau.aufzugFenster);
         antippen('.ks-pult', 'Akte lesen', () => zeige(bau.akteAnsicht));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
         if (!ausbauOffen) box.appendChild(szene);
         bau.roboterIn(szene, 'r0');
         if (!da) box.appendChild(mitBegleiter() ? (reise() ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
+        if (!ausbauOffen) box.appendChild(el('p', 'ks-satz ks-nutzen', 'Tür antippen: ' + bau.aufzugHinweis()));
         if (eingerichtet()) {
             box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
             const w = bau.werkStand();
