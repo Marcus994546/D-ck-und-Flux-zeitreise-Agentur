@@ -1245,7 +1245,7 @@
         ['SO BEGINNST DU', '1. In Raum 0 den Agentur-Ausbau öffnen und alles aufstellen, zuerst die Werklampe. Das kostet Credits, Materie- und Chronos-Zellen aus deiner Basis.',
             '2. Die Werkbank antippen und Material suchen lassen.',
             '3. Helfer herüberholen. Jedes Feldbett ist ein Platz.'],
-        ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 1 Strom, zurück zu Raum 0 ist frei. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
+        ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 1 Strom, zurück zu Raum 0 ist frei. Einen Agent Material suchen zu lassen kostet 3 Strom. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
             'Die Tür in Raum 0 führt zum Aufzug. Auch er lässt sich reparieren.'],
         ['EINEN RAUM AUFBAUEN', '1. Schutt räumen: Agent hinschicken und im Raum den Auftrag starten.',
             '2. Strom legen: Am Sicherungskasten die Leitungen drehen. Das macht nur dein Starter-Agent.',

@@ -7,6 +7,7 @@ window.kehrseiteBau = function (K) {
     const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD, forschen: STD, schacht: STD, antrieb: 3 * STD, kabine: 3 * STD };
     // Aufzug: erst untersucht ihn der Starter-Agent, dann wird in zwei Schritten repariert.
     const LIFT = { antrieb: { bm: 60, ez: 4, fz: 0 }, kabine: { bm: 80, ez: 4, fz: 2 } };
+    const SUCH_STROM = 3; // wer Material sucht, fährt die ganze Zeit Aufzug
     const TAUSCH_BM = 60;
     const NACHSCHUB_BM = 100, NACHSCHUB_CREDITS = 2000; // Funk-Relais: eine Kiste am Tag aus der Basis
     const tempo = () => window.zeitFaktor ? window.zeitFaktor() : 1; // Admin-Testzeiten
@@ -122,6 +123,7 @@ window.kehrseiteBau = function (K) {
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
         const zellen = LIFT[art];
         if (zellen && (s.ez < zellen.ez || s.fz < zellen.fz)) return melde('Dafür reichen die Zellen nicht.');
+        if (art === 'truemmer' && !robot && !K.verbrauche(SUCH_STROM)) return; // der Roboter teleportiert sich umsonst
         // Ein Helfer, der erst hingehen muss, kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
         if (!robot && !wer.isStarter && raum !== 'r0' && platzVon(id) !== raum && !K.verbrauche(1)) return;
         const von = robot ? roboOrt() : platzVon(id);
@@ -848,7 +850,7 @@ window.kehrseiteBau = function (K) {
             if (art !== 'truemmer' && a !== 'robot' && K.helferFahrt(a.id)) return k.appendChild(sperrKnopf(nameVon(a) + ' ist noch unterwegs'));
             if (art === 'truemmer' && a !== 'robot' && !inRaum0(a)) return k.appendChild(sperrKnopf(nameVon(a) + (K.helferFahrt(a.id) ? ' ist noch unterwegs' : ' ist nicht in Raum 0')));
             const fahrt = a !== 'robot' && !a.isStarter && raum !== 'r0' && !schonDa(a, raum);
-            k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (fahrt ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
+            k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (art === 'truemmer' && a !== 'robot' ? ' (' + SUCH_STROM + ' Strom)' : fahrt ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
         });
     }
     function naechstesAuffrischen() {
@@ -1018,7 +1020,7 @@ window.kehrseiteBau = function (K) {
         passives();
         box.appendChild(el('p', 'ks-satz', 'WERKBANK — Aus dem, was in den kaputten Räumen herumliegt, macht sie Baumaterial.'));
         box.appendChild(lager());
-        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach ist der Agent wieder in Raum 0 und du holst das Gefundene hier ab. Losschicken kannst du nur, wer gerade in Raum 0 ist. Geht so oft du willst, auch mit mehreren zugleich.'));
+        const k = karte('MATERIAL SUCHEN', absatz('Dauert ' + restText(dauer('truemmer')) + ' Danach ist der Agent wieder in Raum 0 und du holst das Gefundene hier ab. Losschicken kannst du nur, wer gerade in Raum 0 ist, und es kostet ' + SUCH_STROM + ' Strom, der Roboter sucht umsonst. Geht so oft du willst, auch mit mehreren zugleich.'));
         auftrag(k, 'truemmer', 'r0', 'losschicken', 0);
         box.appendChild(k);
         naechstesAuffrischen();
