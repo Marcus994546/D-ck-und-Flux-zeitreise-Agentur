@@ -371,6 +371,11 @@
         #kehrseite .ks-gitter small { display:block; margin-top:3px; font-size:8px; letter-spacing:1px; color:#5d6650; }
         #kehrseite .ks-gitter .ks-knopf.gewaehlt { border-color:#e8c860; background:#2a2410; }
         #kehrseite .ks-gitter .ks-knopf.tipp { border-color:#9cf; box-shadow:0 0 10px rgba(150,200,255,0.6); }
+        #kehrseite .ks-paar { margin-top:10px; }
+        #kehrseite .ks-paar .ks-gitter { margin-bottom:10px; }
+        #kehrseite .ks-paar .ks-knopf { position:relative; padding-top:26px; border-color:#8a7a3c; }
+        #kehrseite .ks-nr { position:absolute; top:4px; left:50%; transform:translateX(-50%); min-width:18px; height:18px; border-radius:9px; background:#e8c860; color:#14120a; font-size:11px; font-weight:bold; line-height:18px; }
+        #kehrseite .ks-gehoert { color:#e8c860; font-size:11px; }
         #kehrseite .ks-vorschau { position:sticky; bottom:-24px; }
         #kehrseite .ks-vorschau .ks-karte { max-height:30vh; overflow-y:auto; box-shadow:0 -10px 24px #000; }
         #kehrseite .ks-reihe { display:flex; gap:8px; justify-content:center; align-items:center; }
@@ -811,6 +816,10 @@
             box.appendChild(knopf('WEITER', '', () => zeige(b => raumAnsicht(b, raum))));
         });
     }
+    // Verbindungen sind in der Reihenfolge durchgezählt, in der sie erkannt wurden (0 = noch keine).
+    const paarMit = id => daten().erkenntnisse.find(e => e.paar.includes(id) && stand().erkenntnisse.includes(e.id));
+    const verbindung = id => { const e = paarMit(id); return e ? stand().erkenntnisse.indexOf(e.id) + 1 : 0; };
+    const partner = id => { const anderer = paarMit(id).paar.find(p => p !== id); return daten().raeume.flatMap(r => r.funde).find(f => f.id === anderer); };
     function fundKarte(f, ort) {
         const karte = el('div', 'ks-karte');
         const bild = el('div', 'ks-fundbild');
@@ -821,6 +830,8 @@
             karte.appendChild(el('div', 'ks-notiz', eigene && eigene.trim() ? eigene.slice(0, 400) : 'Leere Seiten. Bis auf die letzte.'));
         }
         karte.appendChild(el('p', '', text(f.text)));
+        const nr = verbindung(f.id);
+        if (nr) karte.appendChild(el('p', 'ks-gehoert', 'Verbindung ' + nr + ' · gehört zu: ' + text(partner(f.id).titel)));
         if (ort === 'moebel') karte.appendChild(el('p', 'ks-fundort', 'Das steckte in etwas, das immer schon hier stand.'));
         if (f.namen) karte.appendChild(el('div', 'ks-notiz', (gameState.agents || []).map(a => a.name || (a.isStarter ? 'Starter-Agent' : 'Agent · Stufe ' + a.level)).join('\n')));
         if (f.begleiter && mitBegleiter()) karte.appendChild(el('p', 'ks-begleitsatz', text(f.begleiter)));
@@ -853,7 +864,7 @@
                 ton(880, 0.15);
                 surren([40, 40, 80]);
                 zeige(tafel);
-                melde('Zusammenhang erkannt.');
+                melde('Zusammenhang erkannt: Verbindung ' + s.erkenntnisse.length + '.');
             });
             k.dataset.fund = f.id;
             k.appendChild(el('small', '', f.raum));
@@ -867,8 +878,20 @@
         const erkannt = paare.filter(e => s.erkenntnisse.includes(e.id));
         if (erkannt.length) box.appendChild(el('p', 'ks-satz', '— Erkannt —'));
         erkannt.slice().sort((a, b) => s.erkenntnisse.indexOf(b.id) - s.erkenntnisse.indexOf(a.id)).forEach(e => {
-            const k = el('div', 'ks-karte');
-            k.appendChild(el('p', '', text(e.text)));
+            const nr = s.erkenntnisse.indexOf(e.id) + 1;
+            const k = el('div', 'ks-karte ks-paar'), zwei = el('div', 'ks-gitter');
+            // Beide Funde bleiben sichtbar, tragen dieselbe Zahl und lassen sich nachlesen.
+            e.paar.map(p => alle.find(f => f.id === p)).filter(Boolean).forEach(f => {
+                const t = knopf(text(f.titel), '', () => {
+                    ton(600, 0.04);
+                    vorschau.textContent = '';
+                    vorschau.appendChild(fundKarte(f));
+                });
+                t.prepend(el('span', 'ks-nr', String(nr)));
+                t.appendChild(el('small', '', f.raum));
+                zwei.appendChild(t);
+            });
+            k.append(el('h4', '', 'VERBINDUNG ' + nr), zwei, el('p', '', text(e.text)));
             box.appendChild(k);
         });
         box.appendChild(knopf('◂ ZURÜCK', 'leise', hoch));
