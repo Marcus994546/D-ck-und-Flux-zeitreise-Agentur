@@ -58,23 +58,27 @@
         if (typeof s.strom !== 'number') { s.strom = STROM_MAX; s.stromTs = Date.now(); }
         return s;
     }
-    const sichern = () => { saveGameState(); };
+    let ungesichert = false; // beim Drehen der Leitungen wird nicht jeder Tipp gespeichert (schont das Schreib-Kontingent)
+    const sichern = () => { ungesichert = false; saveGameState(); };
+    const spaeterSichern = () => { ungesichert = true; };
+    const nachholen = () => { if (ungesichert) sichern(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) nachholen(); });
     const anzahl = id => stand().moebel.filter(x => x === id).length;
     const eingerichtet = () => MOEBEL.every(m => anzahl(m.id) > 0);
 
     // Ohne Notstromgerät lädt nichts nach, mit ihm jede halbe Stunde einer.
     function strom() {
         const s = stand(), jetzt = Date.now();
-        const takt = TAKT_STROM * (window.zeitFaktor ? window.zeitFaktor() : 1); // Admin-Testzeiten
-        if (!anzahl('notstrom') || s.strom >= STROM_MAX) { s.stromTs = jetzt; return s.strom; }
+        const takt = bau.taktMinuten() * 60000 * (window.zeitFaktor ? window.zeitFaktor() : 1), max = bau.maxStrom(); // zeitFaktor: Admin-Testzeiten
+        if (!anzahl('notstrom') || s.strom >= max) { s.stromTs = jetzt; return s.strom; }
         const n = Math.floor((jetzt - (s.stromTs || jetzt)) / takt);
-        if (n > 0) { s.strom = Math.min(STROM_MAX, s.strom + n); s.stromTs += n * takt; }
+        if (n > 0) { s.strom = Math.min(max, s.strom + n); s.stromTs += n * takt; }
         return s.strom;
     }
     function verbrauche(menge) {
         if (strom() < menge) { melde(anzahl('notstrom') ? 'Zu wenig Strom. Er lädt mit der Zeit nach.' : 'Zu wenig Strom. In Raum 0 fehlt das Notstromgerät.'); return false; }
         const s = stand();
-        if (s.strom >= STROM_MAX) s.stromTs = Date.now();
+        if (s.strom >= bau.maxStrom()) s.stromTs = Date.now();
         s.strom -= menge;
         kopfStrom();
         return true;
@@ -117,17 +121,21 @@
     // ---------- Räume mit den eigenen Möbeln, vermodert ----------
     const WAENDE = '<div class="r-ceiling"></div><div class="r-left"></div><div class="r-right"></div><div class="r-back"></div><div class="r-floor"><div class="r-floor-grid"></div></div>';
     const zahl = (name, i) => { let h = i * 31; for (let n = 0; n < name.length; n++) h = (h * 33 + name.charCodeAt(n)) % 100003; return h; };
-    function verfallBild(typ) {
+    // z: was beim Wiederaufbau schon erledigt ist (ohne z liegt alles da).
+    function verfallBild(typ, z) {
         const risse = '<path d="M64 28l14 34-9 20 17 30-6 22M268 24l-10 30 18 26-8 40M180 178l8-30-14-22M44 120l26 12 6 20" stroke="#04050a" stroke-width="1.6" fill="none"/>';
         const moos = '<g fill="#3c5a2c" opacity="0.55"><path d="M0 250v-48q16 4 14 22q24-2 20 26zM340 250v-62q-18 4-14 24q-22 4-12 38zM286 30v30q-14 0-10-14q-18-4-8-16zM96 30q8 22 22 4v-4zM120 250q14-18 34 0z"/></g>';
         const netze = '<g stroke="#c8ccc0" stroke-width="0.7" fill="none" opacity="0.35"><path d="M0 0l52 52M0 0l18 66M0 0l68 16M10 37q12 2 27-9M16 57q20 0 41-30M340 0l-48 44M340 0l-14 62M340 0l-66 12M328 33q-12 4-28-9M322 54q-22-4-42-28"/></g>';
         const schutt = '<g fill="#1d1a12" stroke="#0a0906"><path d="M14 246l20-18 16 8 12-6 8 16zM256 248l12-20 22 6 10-10 24 24z"/><path d="M150 244l52-10 4 7-52 11z" fill="#2a2114"/></g>';
         const kabel = '<path d="M150 0q6 40 28 46t26 34" stroke="#0d0d0d" stroke-width="3" fill="none"/>';
         const gespiegelt = zahl(typ, 1) % 2 ? ' transform="translate(340 0) scale(-1 1)"' : '';
-        return '<svg viewBox="0 0 340 250" preserveAspectRatio="none"><g' + gespiegelt + '>' + risse + moos + netze + schutt + (zahl(typ, 2) % 3 ? kabel : '') + '</g></svg>';
+        const geraeumt = z && z.schutt, strom = z && z.strom;
+        return '<svg viewBox="0 0 340 250" preserveAspectRatio="none"><g' + gespiegelt + '>' + risse + (strom ? '' : moos) + (geraeumt ? '' : netze + schutt) + (!strom && zahl(typ, 2) % 3 ? kabel : '') + '</g></svg>';
     }
+    // Was als Möbelstück zählt: keine unsichtbaren Platzhalter, keine Lebewesen.
+    const moebelStuecke = box => [...box.querySelectorAll(':scope > .fixed-item')].filter(d => d.classList.length > 1 && !/s-katze|i-chef/.test(d.className));
     // box muss schon im Dokument hängen und eine eigene id haben.
-    function moebliere(box, typ) {
+    function moebliere(box, typ, z) {
         const alt = window._roomAreaTargetId;
         window._roomAreaTargetId = box.id;
         try {
@@ -138,13 +146,16 @@
         // In der Ruine blitzt nichts (und die Vorschau-Klasse der Basis würde den großen Impuls-Raum schrumpfen).
         box.classList.remove('emp-active', 'emp-active-scaled');
         // Alles steht ein wenig schief.
-        box.querySelectorAll(':scope > .fixed-item').forEach((ding, i) => {
-            const z = zahl(typ, i) % 11 - 5;
-            ding.style.rotate = (ding.offsetWidth > 150 ? z / 4 : z) + 'deg';
-            ding.style.translate = '0 ' + Math.abs(z) % 4 + 'px';
+        if (z && z.fertig) return box.querySelectorAll(':scope > .fixed-item').forEach(ding => ding.classList.add('ks-heil'));
+        moebelStuecke(box).forEach((ding, i) => {
+            if (z && z.heil && z.heil.has(i)) return ding.classList.add('ks-heil'); // repariert: steht wieder gerade
+            if (z && z.kaputt && z.kaputt.has(i)) ding.classList.add('ks-kaputt');
+            const schief = zahl(typ, i) % 11 - 5;
+            ding.style.rotate = (ding.offsetWidth > 150 ? schief / 4 : schief) + 'deg';
+            ding.style.translate = '0 ' + Math.abs(schief) % 4 + 'px';
         });
         const deko = el('div', 'ks-deko');
-        deko.innerHTML = verfallBild(typ);
+        deko.innerHTML = verfallBild(typ, z);
         box.appendChild(deko);
     }
 
@@ -265,7 +276,10 @@
         #kehrseite .ks-menue-knopf { width:28px; height:34px; flex-shrink:0; margin:0; padding:4px; border:0; background:none; box-shadow:none; color:#c7d6ae; cursor:pointer; }
         #kehrseite .ks-menue-knopf svg { display:block; width:20px; height:20px; }
         #kehrseite .ks-menue { position:absolute; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(2,3,1,0.85); }
-        #kehrseite .ks-menue .ks-karte { width:min(86%, 320px); display:flex; flex-direction:column; gap:10px; }
+        #kehrseite .ks-menue .ks-karte { width:min(86%, 340px); max-height:84%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+        #kehrseite .ks-menue .ks-karte > * { flex-shrink:0; }
+        #kehrseite .ks-strom.lang i { width:3px; }
+        #kehrseite .ks-strom.lang { gap:1px; }
         #kehrseite .ks-kopf { display:flex; align-items:center; gap:8px; padding:10px 12px calc(8px); border-bottom:1px solid #2a3022; }
         #kehrseite .ks-titel { flex:1; font-family:Orbitron, monospace; font-size:14px; letter-spacing:4px; color:#c7d6ae; text-shadow:0 0 10px rgba(160,200,120,0.5); }
         #kehrseite .ks-strom { display:flex; gap:2px; align-items:center; }
@@ -316,7 +330,7 @@
         #kehrseite .ks-szene .ks-raum > .fixed-item { filter:sepia(0.75) saturate(0.55) brightness(0.68) contrast(1.05) !important; }
         #kehrseite .ks-klein .ks-raum { filter:sepia(0.7) saturate(0.6) brightness(0.85); }
         #kehrseite .ks-klein .ks-raum > .fixed-item { filter:none !important; box-shadow:none !important; }
-        #kehrseite .ks-raum .fixed-item, #kehrseite .ks-raum .fixed-item *, #kehrseite .ks-raum .fixed-item::before, #kehrseite .ks-raum .fixed-item::after, #kehrseite .ks-raum .fixed-item *::before, #kehrseite .ks-raum .fixed-item *::after { animation:none !important; } /* Ruine: nichts bewegt sich, das schont auch das Handy */
+        #kehrseite .ks-raum:not(.ks-ganz) .fixed-item, #kehrseite .ks-raum:not(.ks-ganz) .fixed-item *, #kehrseite .ks-raum:not(.ks-ganz) .fixed-item::before, #kehrseite .ks-raum:not(.ks-ganz) .fixed-item::after, #kehrseite .ks-raum:not(.ks-ganz) .fixed-item *::before, #kehrseite .ks-raum:not(.ks-ganz) .fixed-item *::after { animation:none !important; } /* Ruine: nichts bewegt sich, das schont auch das Handy */
         #kehrseite .ks-raum .kern-ring-accel { visibility:hidden; }
         #kehrseite .ks-deko { position:absolute; inset:0; z-index:15; pointer-events:none; }
         #kehrseite .ks-deko svg { display:block; width:100%; height:100%; }
@@ -360,13 +374,15 @@
     }
     function kopfStrom() {
         if (!fenster) return;
-        const n = strom();
+        const n = strom(), max = bau.maxStrom();
         stromAnzeige.textContent = '';
-        for (let i = 0; i < STROM_MAX; i++) stromAnzeige.appendChild(el('i', i < n ? 'an' : ''));
+        stromAnzeige.classList.toggle('lang', max > STROM_MAX);
+        for (let i = 0; i < max; i++) stromAnzeige.appendChild(el('i', i < n ? 'an' : ''));
         stromAnzeige.appendChild(el('b', '', String(n)));
     }
     function zeige(neu) {
         stoppeUhren();
+        nachholen();
         meldung.style.display = 'none';
         mitte.textContent = '';
         const spalte = el('div', 'ks-spalte');
@@ -418,9 +434,18 @@
             menueZu();
             neuStarten();
         });
+        let sicherBau = false;
+        const wiederaufbauWeg = knopf('Wiederaufbau zurücksetzen', '', () => {
+            if (!istAdmin()) return;
+            if (!sicherBau) { sicherBau = true; wiederaufbauWeg.textContent = 'Wirklich? Alle Räume sind dann wieder Ruinen'; wiederaufbauWeg.classList.add('warm'); return; }
+            bau.test.zuruecksetzen();
+            menueZu();
+            hoch();
+            melde('Alles liegt wieder in Trümmern.');
+        });
         karte.append(el('h4', '', 'ADMIN · TESTEN'), knopf('Energiezeile voll machen', '', () => {
             const s = stand();
-            s.strom = STROM_MAX;
+            s.strom = bau.maxStrom();
             s.stromTs = Date.now();
             sichern();
             menueZu();
@@ -431,7 +456,17 @@
             testBis = Date.now() < testBis ? 0 : Date.now() + 60000;
             menueZu();
             prueft317();
-        }), leeren, knopf('Schließen', 'leise', menueZu));
+        }), knopf('Aufträge sofort fertig', '', () => {
+            if (!istAdmin()) return;
+            bau.test.jobsFertig();
+            menueZu();
+            auffrischen();
+        }), knopf('Material dazu (+500 / +50 / +20)', '', () => {
+            if (!istAdmin()) return;
+            bau.test.material();
+            menueZu();
+            auffrischen();
+        }), wiederaufbauWeg, leeren, knopf('Schließen', 'leise', menueZu));
         menue.appendChild(karte);
         menue.onclick = e => { if (e.target === menue) menueZu(); };
         fenster.appendChild(menue);
@@ -464,9 +499,11 @@
         const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen');
         const s = stand(), liste = raeume(), dabei = mitBegleiter(), fertig = eingerichtet();
         box.appendChild(el('p', 'ks-satz', !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
-            : fertig ? 'Raum 0 steht. Oben wartet die Agentur auf den Wiederaufbau.'
+            : fertig ? (bau.aufgebautZahl() ? 'Stockwerk für Stockwerk wird die Agentur wieder heil.' : 'Raum 0 steht. Oben wartet die Agentur auf den Wiederaufbau.')
             : 'Am Tor zeigt ein Kreidepfeil nach oben: „Zuerst hier.“'));
         if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Starter-Agent antippen, „Agent zuweisen“, dann das Stockwerk. Nach oben kostet 1 Strom, zu Raum 0 und zum Tor nichts.'));
+
+        bau.uebersichtKopf(box);
 
         const bunker = el('div', 'ks-bunker'), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
         const kabine = el('div', 'ks-aufzug' + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
@@ -499,23 +536,25 @@
             return e;
         };
         liste.forEach(raum => {
-            const bild = el('div', 'ks-klein bunker-room-preview-wrap'), vor = el('div', 'bunker-room-preview ks-raum');
+            const k = bau.kachel(raum), z = fertig ? bau.zustand(raum) : null;
+            const bild = el('div', 'ks-klein bunker-room-preview-wrap'), vor = el('div', 'bunker-room-preview ks-raum' + (z && z.strom ? ' ks-hell' : ''));
             vor.id = 'ks-vor-' + raum.id;
             vor.innerHTML = WAENDE;
             bild.appendChild(vor);
             if (agentHier(raum.id)) bild.insertAdjacentHTML('beforeend', vorschauFigur());
-            etage(raum.id, '', bild, anzeigeName(raum.typ), 'In Trümmern', '', () => { ton(700, 0.05); betrete(raum.id); });
-            vorschauen.push([vor, raum.typ]);
+            bild.insertAdjacentHTML('beforeend', bau.helferBild(raum.id));
+            etage(raum.id, '', bild, anzeigeName(raum.typ), k.stand, k.merke, () => { ton(700, 0.05); betrete(raum.id); });
+            vorschauen.push([vor, raum.typ, z]);
         });
         const bildNull = el('div', 'ks-klein'), teile = MOEBEL.filter(m => anzahl(m.id)).length;
-        bildNull.innerHTML = nullBild() + (agentHier('r0') ? vorschauFigur() : '');
+        bildNull.innerHTML = nullBild() + (agentHier('r0') ? vorschauFigur() : '') + bau.helferBild('r0');
         etage('r0', fertig ? '' : ' neu', bildNull, 'RAUM 0', fertig ? 'Eingerichtet' : teile + ' / ' + MOEBEL.length + ' aufgestellt', fertig ? '' : 'Zuerst hier', () => { ton(700, 0.05); betrete('r0'); });
         const bildTor = el('div', 'ks-klein');
         bildTor.innerHTML = torBild() + (agentHier('tor') ? vorschauFigur() : '');
         etage('tor', ' ks-tor', bildTor, 'DAS TOR', 'Zurück', '', () => { ton(400, 0.08); zeige(torAnsicht); });
 
         box.appendChild(bunker);
-        vorschauen.forEach(([vor, typ]) => moebliere(vor, typ));
+        vorschauen.forEach(([vor, typ, z]) => moebliere(vor, typ, z));
         const figur = bunker.querySelector('.ks-agent');
         const waehle = () => {
             gewaehlt = true;
@@ -617,7 +656,7 @@
         stand().ort = ort;
         if (ort === 'r0') { ausbauOffen = false; return zeige(raumNull); }
         const raum = raeume().find(r => r.id === ort);
-        if (raum) zeige(b => raumAnsicht(b, raum)); else zeige(uebersicht);
+        if (raum) zeige(b => bau.raumAnsicht(b, raum)); else zeige(uebersicht);
     }
 
     // Die große Ansicht des Tores: ein Antippen führt zurück in die eigene Basis.
@@ -678,7 +717,7 @@
         if (!ausbauOffen) box.appendChild(szene);
         if (!da) box.appendChild(mitBegleiter() ? (reise ? unterwegs() : fahrKnopf('r0'))
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
-        if (eingerichtet()) box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Der Wiederaufbau oben kommt mit dem nächsten Update.'));
+        if (eingerichtet()) box.appendChild(el('p', 'ks-satz', 'Raum 0 steht. Oben kann der Wiederaufbau beginnen.'));
         box.appendChild(knopf(ausbauOffen ? 'AUSBAU-MENÜ SCHLIESSEN' : 'AGENTUR-AUSBAU ÖFFNEN', '', () => { ausbauOffen = !ausbauOffen; zeige(raumNull); }));
         if (ausbauOffen) {
             const konto = el('div', 'ks-konto');
@@ -700,36 +739,50 @@
                 box.appendChild(karte);
             });
         }
+        if (!ausbauOffen) bau.nullZusatz(box);
         box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
     }
     // Ein Eintrag von Anfang an, je ein weiterer mit jedem wiederaufgebauten Raum.
     function chronik(box) {
         neuZeichnen = () => zeige(chronik);
-        const eintraege = (window.KEHRSEITE && window.KEHRSEITE.chronik) || [];
-        eintraege.slice(0, 1 + (stand().aufgebaut || []).length).forEach(e => {
+        const eintraege = (window.KEHRSEITE && window.KEHRSEITE.chronik) || [], offen = 1 + bau.aufgebautZahl();
+        eintraege.slice(0, offen).forEach(e => {
             const karte = el('div', 'ks-karte ks-holo');
-            karte.append(el('h4', '', text(e.titel)), el('p', '', text(e.text)));
+            karte.append(el('h4', '', text(e.titel)), el('p', '', bau.chronikText(text(e.text))));
             box.appendChild(karte);
         });
-        box.appendChild(el('p', 'ks-satz', 'Mehr erfährst du, wenn oben wieder Räume stehen.'));
+        box.appendChild(el('p', 'ks-satz', offen > eintraege.length ? 'Die nächsten Blätter lassen sich noch nicht entziffern.' : 'Mehr erfährst du, wenn oben wieder ein Raum steht.'));
         box.appendChild(knopf('◂ ZURÜCK', 'leise', () => zeige(raumNull)));
     }
 
-    // ---------- Räume oben: noch Ruine ----------
-    function raumAnsicht(box, raum) {
-        neuZeichnen = () => zeige(b => raumAnsicht(b, raum));
-        box.appendChild(el('p', 'ks-satz', anzeigeName(raum.typ) + ' — ' + raum.satz));
-        const szene = el('div', 'ks-szene'), innen = el('div', 'room-box ks-raum');
-        innen.id = 'ks-gross';
-        innen.innerHTML = WAENDE;
-        szene.appendChild(innen);
-        szene.insertAdjacentHTML('beforeend', '<div class="ks-dunkel"></div>');
-        box.appendChild(szene);
-        moebliere(innen, raum.typ);
-        box.appendChild(el('p', 'ks-satz', eingerichtet() ? 'Hier liegt alles in Trümmern. Der Wiederaufbau kommt mit dem nächsten Update.'
-            : 'Hier liegt alles in Trümmern. Ohne Raum 0 lässt sich nichts aufbauen.'));
-        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
+    // ---------- Wiederaufbau (kehrseite-bau.js) ----------
+    // Neu zeichnen, ohne die Stelle zu verlieren. Während einer Fahrt und bei ausgewähltem Agenten bleibt die Übersicht stehen.
+    function auffrischen() {
+        if (!fenster || fenster.style.display === 'none') return;
+        const hoehe = mitte.scrollTop;
+        if (inUebersicht) {
+            if (reise || mitte.querySelector('.bunker-agent-figure-selected')) return;
+            zeige(uebersicht);
+        } else if (neuZeichnen) neuZeichnen();
+        else return;
+        mitte.scrollTop = hoehe;
     }
+    // Ein Blatt über allem: Fundstücke, Nachrichten, ein fertiger Raum.
+    function blatt(titel, inhalt) {
+        menueZu();
+        menue = el('div', 'ks-menue');
+        const karte = el('div', 'ks-karte ks-holo');
+        karte.append(el('h4', '', titel), el('p', '', inhalt), knopf('WEITER', 'warm', menueZu));
+        menue.appendChild(karte);
+        fenster.appendChild(menue);
+    }
+    const bau = window.kehrseiteBau({
+        el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
+        starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahrKnopf,
+        reist: () => !!reise,
+        neuZeichnenIst: f => { neuZeichnen = f; },
+        stromVoll: () => { const s = stand(); s.strom = bau.maxStrom(); s.stromTs = Date.now(); }
+    });
 
     // ---------- Öffnen und Schließen ----------
     let stromUhr = 0, nachtUhr = 0, testBis = 0; // testBis: Admin-Vorschau ohne auf die Nacht zu warten
@@ -746,6 +799,7 @@
         menueKnopf.style.display = istAdmin() ? '' : 'none';
         const neu = !gameState.kehrseite || gameState.kehrseite.fassung !== 3;
         stand();
+        bau.neuBeginnen();
         if (neu) sichern();
         zurueckZurEtage = true;
         zeige(uebersicht);
@@ -763,6 +817,7 @@
             setTimeout(() => { stapel.push('closeKehrseite'); history.pushState({ zurueckTiefe: stapel.length }, '', location.href); }, 0);
             return;
         }
+        nachholen();
         clearInterval(stromUhr);
         clearInterval(nachtUhr);
         testBis = 0;

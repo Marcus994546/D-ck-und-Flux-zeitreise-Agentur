@@ -1336,7 +1336,7 @@
         if (!agent) return;
 
         if (agent.state === 'drueben') {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Dein Starter-Agent ist auf der Kehrseite. Hol ihn durchs Tor zurück.');
+            if (typeof showCustomAlert === 'function') showCustomAlert(agent.isStarter ? 'Dein Starter-Agent ist auf der Kehrseite. Hol ihn durchs Tor zurück.' : 'Dieser Agent hilft gerade auf der Kehrseite. In Raum 0 kannst du ihn zurückschicken.');
             window.selectedAgentId = null;
             return;
         }
