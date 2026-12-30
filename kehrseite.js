@@ -544,8 +544,8 @@
             if (merke) info.appendChild(el('em', '', merke));
             e.append(bild, info);
             e.onclick = () => {
-                if (helferWahl) return schickeHelfer(helferWahl, ort);
-                if (gewaehlt && (wandert() || s.platz !== ort)) return fahre(ort, true);
+                if (helferWahl) { ton(1200, 0.05); return schickeHelfer(helferWahl, ort); }
+                if (gewaehlt && (wandert() || s.platz !== ort)) { ton(1200, 0.05); return fahre(ort, true); }
                 tat();
             };
             stockwerke.appendChild(e);
@@ -587,7 +587,7 @@
             // Solange Raum 0 nicht steht, rückt er gleich ins Bild.
             if (!fertig && s.platz !== 'r0') bunker.querySelector('.ks-etage[data-raum="r0"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
         };
-        ruesteFigur = f => { if (f) f.onclick = e => { e.stopPropagation(); agentMenue(waehle); }; };
+        ruesteFigur = f => { if (f) f.onclick = e => { if (helferWahl) return; e.stopPropagation(); agentMenue(waehle); }; };
         ruesteFigur(figur);
         const waehleHelfer = id => {
             const ding = bunker.querySelector('.ks-helfer[data-wer="' + id + '"]'), a = (gameState.agents || []).find(x => x.id === id);
@@ -629,6 +629,7 @@
     // Wegstrecken in Pixeln: Raummitte - Tür - Aufzug.
     const RAUM_X = 138, TUER_X = 66, KORB_X = 17, FUSS_Y = 116, KORB_Y = 104;
     const GANG_MS = Math.round((RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y)) * MS_PRO_PIXEL);
+    const TUER_MS = Math.round((RAUM_X - TUER_X) * MS_PRO_PIXEL); // davon der Weg bis zur Aufzugtür
     function spieleFahrt(bunker, kabine, mittig) {
         const r = reise, lief = Date.now() - r.start, von = stockwerk(r.von), nach = stockwerk(r.nach);
         const figur = el('div', 'bunker-laeufer');
@@ -729,7 +730,8 @@
         const leer = (a, b) => a === b ? 0 : 600 + 200 * Math.abs(a - b); // ohne Fahrgast fährt der Aufzug flotter
         f.heim = heim;
         f.ruf = leer(heim, von);
-        f.ab = Math.max(f.ruf, GANG_MS) + 330;
+        f.tuer = Math.max(f.ruf, TUER_MS); // erst wenn der Aufzug da ist, geht es hinein
+        f.ab = f.tuer + (GANG_MS - TUER_MS) + 330;
         f.an = f.ab + 900 + 600 * Math.abs(nach - von);
         f.raus = f.an + 200 + GANG_MS;
         f.ende = f.raus + leer(nach, heim);
@@ -745,12 +747,12 @@
             : '<div class="bunker-agent-figure"><div class="bunker-figure"></div></div>';
         bunker.appendChild(figur);
         const punkt = (x, i, y, ms, easing) => ({ left: x + 'px', top: (i * HOCH + y) + 'px', offset: Math.min(1, ms / f.ende), easing: easing || 'linear' });
-        const anteil = (RAUM_X - TUER_X) / (RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y));
         const sanft = 'cubic-bezier(0.4, 0, 0.2, 1)';
         const lauf = figur.animate([
-            punkt(RAUM_X, von, FUSS_Y, 0), punkt(TUER_X, von, FUSS_Y, GANG_MS * anteil), punkt(KORB_X, von, KORB_Y, GANG_MS),
+            punkt(RAUM_X, von, FUSS_Y, 0), punkt(TUER_X, von, FUSS_Y, TUER_MS), punkt(TUER_X, von, FUSS_Y, f.tuer),
+            punkt(KORB_X, von, KORB_Y, f.tuer + GANG_MS - TUER_MS),
             punkt(KORB_X, von, KORB_Y, f.ab, sanft), punkt(KORB_X, nach, KORB_Y, f.an), punkt(KORB_X, nach, KORB_Y, f.an + 200),
-            punkt(TUER_X, nach, FUSS_Y, f.an + 200 + GANG_MS * (1 - anteil)), punkt(RAUM_X, nach, FUSS_Y, f.raus), punkt(RAUM_X, nach, FUSS_Y, f.ende)
+            punkt(TUER_X, nach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(RAUM_X, nach, FUSS_Y, f.raus), punkt(RAUM_X, nach, FUSS_Y, f.ende)
         ], { duration: f.ende, fill: 'both' });
         const bei = (i, ms, easing) => ({ top: (i * HOCH + 8) + 'px', offset: Math.min(1, ms / f.ende), easing: easing || 'linear' });
         const korb = kabine.animate([
@@ -840,9 +842,14 @@
         spaeter(3000, wanderSchritt);
         const bunker = mitte.querySelector('.ks-bunker');
         if (!bunker || reise || gehilfen.length || mitte.querySelector('.bunker-agent-figure-selected')) return;
-        const fertigDamit = a => Date.now() >= bau.suche(a.id).e;
-        const leute = bau.mannschaft().filter(a => bau.suche(a.id) && !(a.isStarter && stand().gerufen)
-            && (!fertigDamit(a) || (wanderOrt[a.id] && wanderOrt[a.id] !== 'r0')));
+        if (bau.heimkehr()) return; // fertige Helfer: Auftrag verbuchen, sie fahren zurück zu Raum 0
+        const fertigDamit = a => Date.now() >= bau.auftragVon(a.id).e;
+        const unterwegsHeim = a => wanderOrt[a.id] && wanderOrt[a.id] !== 'r0';
+        const leute = bau.mannschaft().filter(a => {
+            const j = bau.auftragVon(a.id);
+            if (!j || (a.isStarter && (j.t !== 'truemmer' || stand().gerufen))) return false;
+            return fertigDamit(a) ? unterwegsHeim(a) : j.t === 'truemmer'; // suchen: umherstreifen, fertig: heimgehen
+        });
         if (!leute.length) return;
         const heim = leute.find(fertigDamit), a = heim || leute[wanderNr++ % leute.length];
         const von = ortVon(a.id);
@@ -1020,6 +1027,7 @@
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
         starter, agentHier, mitBegleiter, verbrauche, auffrischen, blatt, text, spaeter, unterwegs, fahre, fahrKnopf, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
+        merkeOrt: (id, ort) => { wanderOrt[id] = ort; },
         reist: () => !!reise,
         neuZeichnenIst: f => { neuZeichnen = f; },
         stromVoll: () => { const s = stand(); s.strom = bau.maxStrom(); s.stromTs = Date.now(); }

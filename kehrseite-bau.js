@@ -154,6 +154,7 @@ window.kehrseiteBau = function (K) {
         return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
     }
     const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus' };
+    const auftragVon = id => bauStand().jobs.find(x => x.a === id);
     function taetigkeit(id) {
         const j = bauStand().jobs.find(x => x.a === id);
         return j ? (reif(j) ? 'Erst abholen' : TUT[j.t] || 'Arbeitet gerade') : '';
@@ -173,8 +174,7 @@ window.kehrseiteBau = function (K) {
         if (art) neuerAuftrag(id, ort, art, bm);
         else m.platz = ort;
         sichern();
-        ton(520, 0.12);
-        if (ort !== von) K.helferFahren(id, von, ort, 'hier');
+        if (ort !== von) K.helferFahren(id, von, ort, 'hier'); // den Ton macht schon der Tipp aufs Stockwerk
         else K.auffrischen();
         melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.'));
         return true;
@@ -209,7 +209,15 @@ window.kehrseiteBau = function (K) {
     }
     const kapitelHinweis = neue => bauStand().aufgebaut.length - neue < (((window.KEHRSEITE && window.KEHRSEITE.chronik) || []).length - 1)
         ? '\n\nIm Holo-Projektor wartet ein neues Kapitel.' : '';
-    const darfAbholen = j => j.t === 'truemmer' || K.agentHier(j.r) || fertig('w');
+    const vonHelfer = j => { const wer = agentMit(j.a); return !!wer && !wer.isStarter; };
+    const darfAbholen = j => j.t === 'truemmer' || vonHelfer(j) || K.agentHier(j.r) || fertig('w');
+    // Helfer bringen ihren fertigen Auftrag selbst mit: verbucht wird er, sobald jemand hinsieht.
+    function heimkehr() {
+        const da = reifeJobs().filter(vonHelfer);
+        da.forEach(j => { if (j.t !== 'truemmer') K.merkeOrt(j.a, j.r); });
+        if (da.length) hole(da);
+        return da.length > 0;
+    }
     // Holt fertige Aufträge ab. Gemeldet wird alles zusammen, ein Fundstück bekommt ein eigenes Blatt.
     function hole(jobs) {
         const s = bauStand(), summe = { bm: 0, ez: 0, fz: 0 }, funde = [], raeumeGeflickt = [];
@@ -219,8 +227,7 @@ window.kehrseiteBau = function (K) {
             s.jobs = s.jobs.filter(x => x !== j);
             const wer = agentMit(j.a);
             if (wer && !wer.isStarter && eintrag(j.a)) eintrag(j.a).platz = 'r0';
-            if (wer && j.t === 'truemmer') K.sucheVorbei(wer);
-            else if (wer && !wer.isStarter && j.r !== 'r0') K.helferFahren(j.a, j.r, 'r0'); // und zurück zu Raum 0
+            if (wer && (j.t === 'truemmer' || !wer.isStarter)) K.sucheVorbei(wer); // falls noch oben: heim zu Raum 0
             const b = ausbeute(j.t);
             ['bm', 'ez', 'fz'].forEach(k => { s[k] += b[k] || 0; summe[k] += b[k] || 0; });
             const f = findet(j.t);
@@ -760,7 +767,10 @@ window.kehrseiteBau = function (K) {
             if (f) return f.start ? '' : f.von;
             const j = bauStand().jobs.find(x => x.a === a.id);
             if (!j) return platzVon(a.id);
-            return j.t === 'truemmer' ? K.wanderOrt(a.id, reif(j)) : j.r; // wer Material sucht, stöbert irgendwo
+            if (reif(j)) return K.wanderOrt(a.id, true); // fertig: in Raum 0 (oder noch auf dem Heimweg)
+            if (j.t === 'truemmer') return K.wanderOrt(a.id, false); // wer Material sucht, stöbert irgendwo
+            K.merkeOrt(a.id, j.r);
+            return j.r;
         };
         const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
         return leute.map((a, i) => helferFigur(a.id, i)).join('');
@@ -841,7 +851,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, platzVon, zuweisen, taetigkeit, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length
