@@ -1326,7 +1326,7 @@
     box-shadow: 0 0 6px rgba(0,170,255,0.4) inset;
 }
 #bunker-elevator-car::after {
-    content: ''; position: absolute; top: 4px; left: 6px; width: 6px; height: 6px;
+    content: ''; position: absolute; top: 4px; left: 2px; width: 6px; height: 6px;
     border-radius: 50%;
     background: #ff3333; box-shadow: 0 0 6px #ff3333, 0 0 10px #ff3333;
     animation: elevator-warnlight 1.4s ease-in-out infinite;
@@ -1350,6 +1350,17 @@
     content: ''; position: absolute; top: 0; left: 40%; width: 1px; height: 100%;
     background: rgba(0,200,255,0.3);
 }
+/* Schiebetüren: gehen beim Ein- und Aussteigen auf */
+.bunker-elevator-window { overflow: hidden; }
+.bunker-tuer {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 50%; box-sizing: border-box; z-index: 1;
+    background: linear-gradient(90deg, #18213a, #31436b); border-right: 1px solid rgba(0,200,255,0.75);
+    transition: transform 0.25s ease;
+}
+.bunker-tuer.rechts { left: 50%; border-right: 0; border-left: 1px solid rgba(0,200,255,0.75); background: linear-gradient(90deg, #31436b, #18213a); }
+#bunker-elevator-car.offen .bunker-tuer { transform: translateX(-100%); }
+#bunker-elevator-car.offen .bunker-tuer.rechts { transform: translateX(100%); }
+#bunker-elevator-car.offen .bunker-elevator-window { background: linear-gradient(180deg, rgba(150,245,255,0.45), rgba(0,90,120,0.6)); }
 .bunker-elevator-strut {
     position: absolute; left: 3px; width: 2px; height: 30px; background: rgba(0,170,255,0.35);
 }

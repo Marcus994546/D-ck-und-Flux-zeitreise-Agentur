@@ -2319,6 +2319,7 @@
                 if (ziel !== aufzugEtage) await fahreNach(ziel);
                 await aussteigen(ziel);
                 await einsteigen(ziel);
+                tueren(false); // der Halt ist vorbei
             }
         } catch (e) {
             console.error('Aufzug:', e);
@@ -2326,23 +2327,31 @@
             fahrgaeste.clear();
             elevatorQueue = [];
         } finally {
+            tueren(false);
             aufzugLaeuft = false;
             renderBunkerAgentVisuals();
         }
     }
 
-    // Stockwerkanzeige oben im Aufzug: die Zentrale ist 0, alles darunter -1, -2, ..., das Tor T.
+    // Stockwerkanzeige oben im Aufzug: die Zentrale ist 0, alles darunter -1, -2, ..., am Tor steht 3:17.
     // Gelesen wird die Stelle, an der der Korb gerade wirklich ist, so zählt sie während der Fahrt mit.
     setInterval(() => {
         const car = document.getElementById('bunker-elevator-car'), anzeige = document.getElementById('bunker-elevator-anzeige');
         if (!car || !anzeige || !car.offsetParent) return;
         const etage = Math.round((car.offsetTop - 8) / BUNKER_FLOOR_HEIGHT);
-        const text = etage <= 0 ? '0' : etage >= bunkerFloorsData.length ? 'T' : '-' + etage;
+        const text = etage <= 0 ? '0' : etage >= bunkerFloorsData.length ? '3:17' : '-' + etage;
         if (anzeige.textContent !== text) anzeige.textContent = text;
     }, 150);
 
+    // Türen auf zum Aus- und Einsteigen, zu vor der Fahrt.
+    function tueren(auf) {
+        const car = document.getElementById('bunker-elevator-car');
+        if (car) car.classList.toggle('offen', auf);
+    }
+
     async function fahreNach(idx) {
         const car = document.getElementById('bunker-elevator-car');
+        tueren(false);
         const dauer = 900 + 600 * Math.abs(idx - aufzugEtage);
         car.style.transitionDuration = (dauer / 1000) + 's';
         await warteKurz(30);
@@ -2356,6 +2365,7 @@
         const neue = wartendeAuftraege().filter(q => startEtage(q) === idx).slice(0, AUFZUG_PLAETZE - fahrgaeste.size);
         if (!neue.length || !aufzugZuSehen()) return;
         const car = document.getElementById('bunker-elevator-car');
+        tueren(true);
         await Promise.all(neue.map(async (auftrag, nr) => {
             const platz = Array.from(fahrgaeste.values()).some(g => g.platz === 0) ? 1 : 0;
             const gast = { auftrag, platz, phase: 'bereit', laeufer: null };
@@ -2387,6 +2397,7 @@
     async function aussteigen(idx) {
         const raus = Array.from(fahrgaeste.entries()).filter(([, g]) => bunkerFloorIndexForType(g.auftrag.newLocation) === idx);
         if (!raus.length) return;
+        tueren(true);
         await Promise.all(raus.map(async ([agentId, gast], nr) => {
             await warteKurz(nr * NACHEINANDER_MS);
             gast.phase = 'aussteigen';

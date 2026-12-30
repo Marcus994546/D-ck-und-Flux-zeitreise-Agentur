@@ -788,6 +788,9 @@
             t = bis;
             if (bis > halt) halte.push([halt, bis]); // solange stehen die Türen offen
         }
+        // Auch am letzten Halt braucht die Zeitleiste Platz für die Türen, sonst bleiben sie beim Aussteigen zu.
+        const offen = halte[halte.length - 1];
+        if (offen && offen[1] > punkte[punkte.length - 1][0]) punkte.push([offen[1], etage, false]);
         plan.punkte = punkte;
         plan.halte = halte;
     }
@@ -801,8 +804,8 @@
         return p[p.length - 1][1];
     }
     // Die Anzeige in der reparierten Kabine: Räume von unten gezählt, Raum 0 und das Tor.
-    // Wie in der Basis gezählt: die Zentrale ist 0, alles darunter -1, -2, ..., das Tor T.
-    const etagenName = etage => { const n = Math.round(etage); return n <= 0 ? '0' : n > raeume().length ? 'T' : '-' + n; };
+    // Wie in der Basis gezählt: die Zentrale ist 0, alles darunter -1, -2, ..., am Tor steht 3:17.
+    const etagenName = etage => { const n = Math.round(etage); return n <= 0 ? '0' : n > raeume().length ? '3:17' : '-' + n; };
     // Wer nur umherstreift und noch nicht eingestiegen ist, lässt dem Vortritt, den du gerade schickst.
     function weicheAus() {
         const f = fahrten[0];
