@@ -278,7 +278,7 @@
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
             + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, KOJEN[i])).join('')
             + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
-            + lift + '</svg>';
+            + telefon.bild() + lift + '</svg>';
     }
 
     // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen in der Übersicht und groß vor dem Tor, nicht in den Räumen.
@@ -489,6 +489,7 @@
     }
     let uebersichtHoehe = null; // wo in der Übersicht du zuletzt warst
     function zeige(neu) {
+        if (neu !== raumNull) telefon.stumm(); // wer weggeht, legt auf
         if (inUebersicht) uebersichtHoehe = mitte.scrollTop;
         stoppeUhren();
         nachholen();
@@ -572,6 +573,13 @@
             testBis = Date.now() < testBis ? 0 : Date.now() + 60000;
             menueZu();
             prueft317();
+        }), knopf('Telefon: Anruf testen', '', () => {
+            if (!istAdmin()) return;
+            menueZu();
+            if (!eingerichtet()) return melde('Erst muss Raum 0 stehen.');
+            telefon.testen();
+            auffrischen();
+            melde('In Raum 0 blinkt das Telefon.');
         }), knopf('Aufträge sofort fertig', '', () => {
             if (!istAdmin()) return;
             bau.test.jobsFertig();
@@ -1196,7 +1204,16 @@
         antippen('.ks-lifttuer', 'Aufzug ansehen', bau.aufzugFenster);
         antippen('.ks-pult', 'Akte lesen', () => zeige(bau.akteAnsicht));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
+        const hoerer = szene.querySelector('.ks-telefon');
+        if (hoerer) { // ohne Klickton: am Telefon hört man nur das Telefon
+            hoerer.setAttribute('role', 'button');
+            hoerer.setAttribute('aria-label', 'Telefon');
+            hoerer.setAttribute('tabindex', '0');
+            hoerer.style.cursor = 'pointer';
+            hoerer.onclick = () => telefon.abheben();
+        }
         if (!ausbauOffen) box.appendChild(szene);
+        if (!ausbauOffen && telefon.zeile()) box.appendChild(el('p', 'ks-satz', '„' + telefon.zeile() + '“'));
         bau.roboterIn(szene, 'r0');
         if (!da && (!mitBegleiter() || reise())) box.appendChild(mitBegleiter() ? unterwegs()
             : el('p', 'ks-satz', 'Ohne deinen Starter-Agent kannst du hier nur zusehen. Schick ihn in der Basis ans Tor und tippe es an.'));
@@ -1347,6 +1364,7 @@
         weg.onclick = () => { zettel.shift(); zeigeZettel(); };
         zettelFeld.append(lesen, weg);
     }
+    const telefon = window.baueTelefon({ stand, eingerichtet, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
         starter, agentHier, mitBegleiter, raumNull, verbrauche, fahrtStrom: FAHRT_STROM, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
@@ -1402,6 +1420,7 @@
         testBis = 0;
         stoppeUhren();
         hilfePfeilWeg();
+        telefon.stumm();
         if (fenster) fenster.style.display = 'none';
         if (bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none') renderBunkerView();
     };
