@@ -340,11 +340,19 @@
         #kehrseite .ks-lampe { position:absolute; top:5px; left:19px; width:8px; height:8px; border-radius:50%; background:#2c2c22; }
         #kehrseite .ks-aufzug.an .ks-lampe { background:#e8c860; box-shadow:0 0 9px #e8c860; animation:ks-flackern 5s infinite; }
         @keyframes ks-flackern { 0%, 71%, 77%, 100% { opacity:1; } 73% { opacity:0.2; } 75% { opacity:0.8; } 76% { opacity:0.1; } }
-        /* 03:17 Uhr: eine Minute lang flackert alles. Höchstens zwei Aussetzer je Sekunde, das ist für die Augen harmlos. */
-        #kehrseite .ks-stoerung { position:absolute; inset:0; z-index:50; display:none; background:#000; opacity:0; pointer-events:none; }
-        #kehrseite.ks-317 .ks-stoerung { display:block; animation:ks-317 4s steps(1, end) infinite; }
-        @keyframes ks-317 { 0% { opacity:0; } 6% { opacity:0.72; } 9% { opacity:0; } 14% { opacity:0.45; } 17% { opacity:0; } 41% { opacity:0; } 44% { opacity:0.88; } 53% { opacity:0.2; } 56% { opacity:0; } 72% { opacity:0.6; } 75% { opacity:0; } 100% { opacity:0; } }
-        @media (prefers-reduced-motion: reduce) { #kehrseite.ks-317 .ks-stoerung { animation:none; opacity:0.4; } }
+        /* 03:17 Uhr: eine Minute lang geht in jedem Raum für sich das Licht an und aus. Je Raum unter zwei Wechsel
+           je Sekunde, das ist für die Augen harmlos. */
+        #kehrseite.ks-317 .ks-klein::after, #kehrseite.ks-317 .ks-szene::after { content:''; position:absolute; inset:0; z-index:40; pointer-events:none; animation:ks-317 4.6s steps(1, end) infinite; }
+        #kehrseite.ks-317 .ks-etage:nth-child(2n) .ks-klein::after { animation-duration:5.8s; animation-delay:-2.3s; }
+        #kehrseite.ks-317 .ks-etage:nth-child(3n) .ks-klein::after { animation-duration:3.9s; animation-delay:-1.1s; }
+        #kehrseite.ks-317 .ks-etage:nth-child(5n) .ks-klein::after { animation-duration:6.7s; animation-delay:-4.6s; }
+        #kehrseite.ks-317 .ks-etage:nth-child(7n) .ks-klein::after { animation-duration:4.2s; animation-delay:-3.4s; }
+        @keyframes ks-317 {
+            0%, 31%, 58% { background-color:rgba(0,0,0,0.78); box-shadow:none; }
+            17%, 49%, 71% { background-color:rgba(255,225,150,0.12); box-shadow:inset 0 16px 34px rgba(255,233,168,0.42); }
+            86%, 100% { background-color:rgba(0,0,0,0.78); box-shadow:none; }
+        }
+        @media (prefers-reduced-motion: reduce) { #kehrseite.ks-317 .ks-klein::after, #kehrseite.ks-317 .ks-szene::after { animation:none; background-color:rgba(0,0,0,0.45); } }
         #kehrseite .ks-aufzug.tot { filter:brightness(0.5); cursor:default; }
         #kehrseite .ks-antrieb .ks-schacht { border-right-color:#8a9660; }
         #kehrseite .ks-antrieb .ks-gleis { border-color:rgba(232,200,96,0.45); box-shadow:0 0 8px rgba(232,200,96,0.3); }
@@ -521,7 +529,7 @@
             menueZu();
             kopfStrom();
             melde('Energie ist voll.');
-        }), knopf(Date.now() < testBis ? 'Flackern stoppen' : '03:17 testen (1 Minute)', '', () => {
+        }), knopf(Date.now() < testBis ? 'Lichtspiel stoppen' : '03:17 testen (1 Minute)', '', () => {
             if (!istAdmin()) return;
             testBis = Date.now() < testBis ? 0 : Date.now() + 60000;
             menueZu();
@@ -1317,7 +1325,6 @@
     let stromUhr = 0, nachtUhr = 0, testBis = 0; // testBis: Admin-Vorschau ohne auf die Nacht zu warten
     function prueft317() {
         const jetzt = new Date(), an = (jetzt.getHours() === 3 && jetzt.getMinutes() === 17) || jetzt.getTime() < testBis;
-        if (!fenster.querySelector('.ks-stoerung')) fenster.appendChild(el('div', 'ks-stoerung'));
         fenster.classList.toggle('ks-317', an);
     }
     window.kehrseiteAuffrischen = () => auffrischen(); // wenn sich der Stand von außen ändert
