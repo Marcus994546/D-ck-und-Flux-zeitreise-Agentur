@@ -4435,19 +4435,33 @@ window.spawnFurniture = (type, count) => {
 let paradoxFragmentTimeout = null;
 let paradoxTearTimeout = null;
 
+// Ein treibender Splitter und ein kurzer Blick in eine andere Zeitlinie. Die Kehrseite nutzt beides mit eigenen Bildern.
+window.paradoxSplitter = function (room) {
+    const frag = document.createElement('div');
+    frag.className = 'paradox-fragment';
+    frag.style.left = (10 + Math.random() * 80) + '%';
+    frag.style.setProperty('--drift', (Math.random() * 40 - 20) + 'px');
+    frag.style.setProperty('--hue', Math.floor(Math.random() * 360) + 'deg');
+    frag.style.animationDuration = (3 + Math.random() * 2.5).toFixed(1) + 's';
+    room.appendChild(frag);
+    setTimeout(() => { try { frag.remove(); } catch(e) {} }, 6000);
+};
+window.paradoxVision = function (room, scenes) {
+    const blends = ['screen', 'hard-light', 'color-dodge', 'difference', 'overlay'];
+    const filters = ['sepia(0.7)', 'hue-rotate(90deg)', 'contrast(1.4)', 'invert(0.15)', 'hue-rotate(-40deg) saturate(1.4)', 'none'];
+    const vision = document.createElement('div');
+    vision.className = 'paradox-vision';
+    vision.style.backgroundImage = "url('" + scenes[Math.floor(Math.random() * scenes.length)] + "')";
+    vision.style.mixBlendMode = blends[Math.floor(Math.random() * blends.length)];
+    vision.style.filter = filters[Math.floor(Math.random() * filters.length)];
+    room.appendChild(vision);
+    setTimeout(() => { try { vision.remove(); } catch(e) {} }, 1700);
+};
+
 function scheduleParadoxFragment() {
     paradoxFragmentTimeout = setTimeout(() => {
         const room = document.getElementById(window._roomAreaTargetId || 'room-area');
-        if (room && document.getElementById('dimension-glitch-layer')) {
-            const frag = document.createElement('div');
-            frag.className = 'paradox-fragment';
-            frag.style.left = (10 + Math.random() * 80) + '%';
-            frag.style.setProperty('--drift', (Math.random() * 40 - 20) + 'px');
-            frag.style.setProperty('--hue', Math.floor(Math.random() * 360) + 'deg');
-            frag.style.animationDuration = (3 + Math.random() * 2.5).toFixed(1) + 's';
-            room.appendChild(frag);
-            setTimeout(() => { try { frag.remove(); } catch(e) {} }, 6000);
-        }
+        if (room && document.getElementById('dimension-glitch-layer')) window.paradoxSplitter(room);
         scheduleParadoxFragment();
     }, 1200 + Math.random() * 2800); // unregelmäßig: mal schnell hintereinander, mal Pause
 }
@@ -4470,16 +4484,7 @@ function scheduleParadoxTear() {
                 'https://images.unsplash.com/photo-1554147090-e1221a04a025?auto=format&fit=crop&w=600&q=80', // Vulkan
                 'https://images.unsplash.com/photo-1516339901601-2e1b62dc0c45?auto=format&fit=crop&w=600&q=80'  // Nordlichter
             ];
-            const blends = ['screen', 'hard-light', 'color-dodge', 'difference', 'overlay'];
-            const filters = ['sepia(0.7)', 'hue-rotate(90deg)', 'contrast(1.4)', 'invert(0.15)', 'hue-rotate(-40deg) saturate(1.4)', 'none'];
-
-            const vision = document.createElement('div');
-            vision.className = 'paradox-vision';
-            vision.style.backgroundImage = "url('" + scenes[Math.floor(Math.random() * scenes.length)] + "')";
-            vision.style.mixBlendMode = blends[Math.floor(Math.random() * blends.length)];
-            vision.style.filter = filters[Math.floor(Math.random() * filters.length)];
-            room.appendChild(vision);
-            setTimeout(() => { try { vision.remove(); } catch(e) {} }, 1700);
+            window.paradoxVision(room, scenes);
         }
         scheduleParadoxTear();
     }, 3500 + Math.random() * 6000); // unregelmäßig, seltener als die Fragmente

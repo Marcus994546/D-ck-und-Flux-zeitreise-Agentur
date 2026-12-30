@@ -482,6 +482,36 @@
         animation: epic-dim-glitch 25s infinite linear;
     }
 
+    /* Paradoxon-Filter auf der Kehrseite: dieselbe Animation wie oben, nur mit düsteren Welten */
+    @keyframes ks-dim-glitch {
+        0%, 9%, 11%, 29%, 31%, 49%, 51%, 69%, 71%, 89%, 91%, 100% { opacity: 0; background-image: none; transform: skewX(0); filter: none; }
+
+        /* 1. brennendes Haus */
+        9.5% { opacity: 0.75; background-image: url('https://images.unsplash.com/photo-1593091285708-8dc58f9ff4b5?auto=format&fit=crop&w=600&q=80'); transform: scale(1.05) skewX(5deg); mix-blend-mode: hard-light; filter: sepia(0.4); }
+        10% { opacity: 0.4; background-image: url('https://images.unsplash.com/photo-1593091285708-8dc58f9ff4b5?auto=format&fit=crop&w=600&q=80'); transform: scale(1) skewX(-2deg); mix-blend-mode: hard-light; filter: sepia(0.4) invert(0.2); }
+
+        /* 2. Geist */
+        30% { opacity: 0.85; background-image: url('https://images.unsplash.com/photo-1633380170808-9404cd630e82?auto=format&fit=crop&w=600&q=80'); transform: scale(1.1) skewY(3deg); mix-blend-mode: screen; filter: contrast(1.3); }
+
+        /* 3. Hochhaus in Flammen */
+        50% { opacity: 0.85; background-image: url('https://images.unsplash.com/photo-1764239650973-70cb2eb66a5b?auto=format&fit=crop&w=600&q=80'); transform: scale(1); mix-blend-mode: screen; filter: contrast(1.5); }
+        50.2% { opacity: 0; }
+        50.4% { opacity: 0.9; background-image: url('https://images.unsplash.com/photo-1764239650973-70cb2eb66a5b?auto=format&fit=crop&w=600&q=80'); filter: invert(1); mix-blend-mode: difference; }
+
+        /* 4. Friedhof im Nebel */
+        70% { opacity: 0.7; background-image: url('https://images.unsplash.com/photo-1707051772724-d976e49c785b?auto=format&fit=crop&w=600&q=80'); transform: scale(1.02); mix-blend-mode: screen; filter: contrast(1.4) brightness(0.9); }
+
+        /* 5. Wald in Flammen */
+        90% { opacity: 0.75; background-image: url('https://images.unsplash.com/photo-1511027643875-5cbb0439c8f1?auto=format&fit=crop&w=600&q=80'); transform: scale(1.08) rotate(2deg); mix-blend-mode: screen; }
+    }
+    .ks-glitch {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 10;
+        background-size: cover; background-position: center;
+        opacity: 0;
+        animation: ks-dim-glitch 25s infinite linear;
+    }
+
     /* Treibende Zeitfragmente - unregelmäßig gespawnt, jedes mit eigenem Farbton und leichter
        Seitwärtsdrift, damit keine zwei gleich aussehen. */
     @keyframes paradox-fragment-rise {
