@@ -4,6 +4,7 @@
 // Die Geschichte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
     const STROM_MAX = 20, TAKT_STROM = 30 * 60000;
+    const FAHRT_STROM = 2; // eine Aufzugfahrt in einen Raum (zu Raum 0 und zum Tor nichts)
     const HOCH = 128; // Höhe eines Stockwerks
     const MS_PRO_PIXEL = 35; // Gehtempo wie in der Basis (base-app.js)
 
@@ -649,7 +650,7 @@
         box.appendChild(el('p', 'ks-satz', !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
             : fertig ? (bau.aufgebautZahl() ? 'Stockwerk für Stockwerk wird die Agentur wieder heil.' : 'Raum 0 steht. Oben wartet die Agentur auf den Wiederaufbau.')
             : 'Am Tor zeigt ein Kreidepfeil nach oben: „Zuerst hier.“'));
-        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Agent antippen, „Agent zuweisen“, dann das Stockwerk. Nach oben kostet 1 Strom, zu Raum 0 und zum Tor nichts.'));
+        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Agent antippen, „Agent zuweisen“, dann das Stockwerk. Nach oben kostet ' + FAHRT_STROM + ' Strom, zu Raum 0 und zum Tor nichts.'));
 
         bau.uebersichtKopf(box);
 
@@ -1010,7 +1011,7 @@
             if (abbruch) melde('Suche abgebrochen.');
             return;
         }
-        if (!stromfrei(ziel) && !verbrauche(1)) return;
+        if (!stromfrei(ziel) && !verbrauche(FAHRT_STROM)) return;
         gerufen();
         s.platz = ziel; // gespeichert wird gleich das Ziel, da ist er aber erst nach der Fahrt
         if (ziel !== 'tor') s.ort = ziel;
@@ -1022,7 +1023,7 @@
         if (abbruch) melde('Suche abgebrochen.');
     }
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
-    const fahrKnopf = (ziel, beschriftung) => knopf(beschriftung + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : bau.brichtAb(ziel) ? ' · Auftrag abbrechen' : '') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
+    const fahrKnopf = (ziel, beschriftung) => knopf(beschriftung + (wandert() && bau.suchtNoch(starter().id) ? ' · Suche abbrechen' : bau.brichtAb(ziel) ? ' · Auftrag abbrechen' : '') + (stromfrei(ziel) ? '' : ' (' + FAHRT_STROM + ' Strom)'), 'warm', () => fahre(ziel));
     // Ein Helfer wechselt das Stockwerk. Er läuft sofort los; welche Ansicht offen ist, ändert sich nicht.
     function helferFahren(id, von, nach) {
         if (von === nach) return;
@@ -1305,7 +1306,7 @@
         ['SO BEGINNST DU', '1. In Raum 0 den Agentur-Ausbau öffnen und alles aufstellen, zuerst die Werklampe. Das kostet Credits, Materie- und Chronos-Zellen aus deiner Basis.',
             '2. Die Werkbank antippen und Material suchen lassen.',
             '3. Helfer herüberholen. Jedes Feldbett ist ein Platz.'],
-        ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 1 Strom, zurück zu Raum 0 ist frei. Einen Agent Material suchen zu lassen kostet 3 Strom. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
+        ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 2 Strom, zurück zu Raum 0 ist frei. Einen Agent Material suchen zu lassen kostet 3 Strom. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
             'Die Tür in Raum 0 führt zum Aufzug. Auch er lässt sich reparieren.'],
         ['EINEN RAUM AUFBAUEN', '1. Schutt räumen: Agent hinschicken und im Raum den Auftrag starten.',
             '2. Strom legen: Am Sicherungskasten die Leitungen drehen. Das macht nur dein Starter-Agent.',
@@ -1370,7 +1371,7 @@
     }
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
-        starter, agentHier, mitBegleiter, raumNull, verbrauche, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
+        starter, agentHier, mitBegleiter, raumNull, verbrauche, fahrtStrom: FAHRT_STROM, auffrischen, blatt, holo, holoZu: menueZu, notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,
         merkeOrt: (id, ort) => { wanderOrt[id] = ort; },

@@ -125,7 +125,7 @@ window.kehrseiteBau = function (K) {
         if (zellen && (s.ez < zellen.ez || s.fz < zellen.fz)) return melde('Dafür reichen die Zellen nicht.');
         if (art === 'truemmer' && !robot && !K.verbrauche(SUCH_STROM)) return; // der Roboter teleportiert sich umsonst
         // Ein Helfer, der erst hingehen muss, kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
-        if (!robot && !wer.isStarter && raum !== 'r0' && platzVon(id) !== raum && !K.verbrauche(1)) return;
+        if (!robot && !wer.isStarter && raum !== 'r0' && platzVon(id) !== raum && !K.verbrauche(K.fahrtStrom)) return;
         const von = robot ? roboOrt() : platzVon(id);
         neuerAuftrag(id, raum, art, bm);
         if (zellen) { s.ez -= zellen.ez; s.fz -= zellen.fz; K.holoZu(); } // Aufzug-Fenster nicht offen liegen lassen
@@ -193,7 +193,7 @@ window.kehrseiteBau = function (K) {
         if (ort !== 'r0' && !eingerichtet()) { melde('Erst muss Raum 0 stehen.'); return false; }
         K.weicheAus();
         const von = abbruch ? K.wanderOrt(id, false) : platzVon(id);
-        if (ort !== von && ort !== 'r0' && !K.verbrauche(1)) return false;
+        if (ort !== von && ort !== 'r0' && !K.verbrauche(K.fahrtStrom)) return false;
         if (abbruch) { sucheAbbrechen(id); K.vergissOrt(id); }
         m.platz = ort;
         if (ort !== von) K.helferFahren(id, von, ort); // den Ton macht schon der Tipp aufs Stockwerk
@@ -855,7 +855,7 @@ window.kehrseiteBau = function (K) {
             if (art !== 'truemmer' && a !== 'robot' && K.helferFahrt(a.id)) return k.appendChild(sperrKnopf(nameVon(a) + ' ist noch unterwegs'));
             if (art === 'truemmer' && a !== 'robot' && !inRaum0(a)) return k.appendChild(sperrKnopf(nameVon(a) + (K.helferFahrt(a.id) ? ' ist noch unterwegs' : ' ist nicht in Raum 0')));
             const fahrt = a !== 'robot' && !a.isStarter && raum !== 'r0' && !schonDa(a, raum);
-            k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (art === 'truemmer' && a !== 'robot' ? ' (' + SUCH_STROM + ' Strom)' : fahrt ? ' (1 Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
+            k.appendChild(knopf(nameVon(a) + (art !== 'ruhe' && s.ausgeruht.includes(a.id) ? ' (ausgeruht)' : '') + ' ' + beschriftung + (art === 'truemmer' && a !== 'robot' ? ' (' + SUCH_STROM + ' Strom)' : fahrt ? ' (' + K.fahrtStrom + ' Strom)' : ''), 'warm', () => starte(art, raum, a, preis)));
         });
     }
     function naechstesAuffrischen() {

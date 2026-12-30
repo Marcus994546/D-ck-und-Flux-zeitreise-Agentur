@@ -3335,7 +3335,7 @@
         infoToastTimeout = setTimeout(() => {
             box.classList.remove('info-toast-visible');
             setTimeout(() => { box.style.display = 'none'; }, 300);
-        }, 2600);
+        }, 6600);
     };
     window.closeCustomAlert = () => { document.getElementById('custom-alert-box').style.display = 'none'; };
 
