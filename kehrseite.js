@@ -3,7 +3,7 @@
 // kann nur der Starter-Agent: Er fährt mit dem Aufzug von Raum zu Raum, ohne ihn kann man sich nur umsehen.
 // Texte: kehrseite-texte.js (window.KEHRSEITE). Stand: gameState.kehrseite. Läuft nach base-app.js und tor.js.
 (function () {
-    const STROM_MAX = 20, TAKT_TAG = 4 * 60000, TAKT_NACHT = 8 * 60000, ENDE_STROM = 10;
+    const STROM_MAX = 20, TAKT_STROM = 30 * 60000, ENDE_STROM = 10;
     const HOCH = 128; // Höhe eines Stockwerks
     const MS_PRO_PIXEL = 35; // Gehtempo wie in der Basis (base-app.js)
     const istNacht = () => { const h = new Date().getHours(); return h >= 22 || h < 5; };
@@ -22,10 +22,10 @@
     }
     const sichern = () => { saveGameState(); };
 
-    // Strom lädt mit der echten Zeit nach, tagsüber doppelt so schnell.
+    // Strom lädt mit der echten Zeit nach: jede halbe Stunde einer.
     function strom() {
         const s = stand(), jetzt = Date.now();
-        const takt = (istNacht() ? TAKT_NACHT : TAKT_TAG) * (window.zeitFaktor ? window.zeitFaktor() : 1); // Admin-Testzeiten
+        const takt = TAKT_STROM * (window.zeitFaktor ? window.zeitFaktor() : 1); // Admin-Testzeiten
         if (s.strom >= STROM_MAX) { s.stromTs = jetzt; return s.strom; }
         const n = Math.floor((jetzt - (s.stromTs || jetzt)) / takt);
         if (n > 0) { s.strom = Math.min(STROM_MAX, s.strom + n); s.stromTs += n * takt; }
