@@ -239,11 +239,11 @@ window.kehrseiteBau = function (K) {
         + '<path d="M4.6 14.6L2 18M13.4 14.6L16 18" stroke="#6d7f77" stroke-width="1.4" stroke-linecap="round"/>'
         + '<rect x="4" y="20.4" width="10" height="3.2" rx="1.6" fill="#11160f" stroke="#6d7f77" stroke-width="0.7"/></svg></span>';
     // Teleport: hier in einem Lichtstreifen verschwinden, am Ziel wieder auftauchen. Der Stand ist vorher schon geändert.
-    function beame() {
+    function beame(still) { // still: er springt von selbst, weil er sucht
         const alte = document.querySelectorAll('#kehrseite .ks-robo');
         alte.forEach(n => { n.classList.remove('ks-an'); n.classList.add('ks-weg'); });
-        ton(1500, 0.08);
-        setTimeout(() => { gebeamt = Date.now(); ton(950, 0.1); K.auffrischen(); }, alte.length ? 380 : 0);
+        if (!still) ton(1500, 0.08);
+        setTimeout(() => { gebeamt = Date.now(); if (!still) ton(950, 0.1); K.auffrischen(); }, alte.length ? 380 : 0);
     }
     function roboterMenue(zuweisen) {
         ton(1200, 0.05);
@@ -273,7 +273,7 @@ window.kehrseiteBau = function (K) {
     function roboterStreift() {
         if (!suchtNoch('robot')) return false;
         bauStand().roboter = { ort: irgendEinRaum() };
-        beame();
+        beame(true);
         return true;
     }
     function roboterIn(szene, ort) {
@@ -462,8 +462,10 @@ window.kehrseiteBau = function (K) {
         const fertige = raeumeGeflickt.map(id => raeume().find(r => r.id === id)).filter(r => r && pruefeFertig(r));
         sichern();
         if (punkte) xp(punkte);
-        [520, 780].forEach((f, n) => setTimeout(() => ton(f, 0.12), n * 120));
-        surren(60);
+        if (!leise) { // von selbst verbucht bleibt es still
+            [520, 780].forEach((f, n) => setTimeout(() => ton(f, 0.12), n * 120));
+            surren(60);
+        }
         K.auffrischen();
         const zeigen = (kurz, titel, inhalt, bild) => leise ? K.notiz(kurz, titel, inhalt, bild) : K.blatt(titel, inhalt, bild);
         if (neuerBericht) zeigen(wer() + ' hat einen neuen Bericht', berichte()[neuerBericht].titel, berichtText(neuerBericht));
@@ -1146,9 +1148,8 @@ window.kehrseiteBau = function (K) {
         #kehrseite .ks-theorie p { margin:3px 0 0; }
         #kehrseite .ks-theorie.ks-ja { border-color:#8fd070; }
         #kehrseite .ks-theorie.ks-ja b { color:#8fd070; }
-        #kehrseite .ks-theorie.ks-nein { border-color:#5a5f50; opacity:0.7; }
+        #kehrseite .ks-theorie.ks-nein { border-color:#5a5f50; opacity:0.85; }
         #kehrseite .ks-theorie.ks-nein b { color:#9a9f8c; }
-        #kehrseite .ks-theorie.ks-nein p:first-of-type { text-decoration:line-through; }
         #kehrseite .ks-theorie .ks-grund { font-size:11px; opacity:0.75; }
         #kehrseite .ks-bericht summary { cursor:pointer; font-weight:bold; letter-spacing:1px; }
         #kehrseite .ks-bericht p { white-space:pre-line; }

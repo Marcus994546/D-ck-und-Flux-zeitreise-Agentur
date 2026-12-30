@@ -897,10 +897,6 @@
             punkt(korbX, f.etNach, KORB_Y, f.an), punkt(korbX, f.etNach, KORB_Y, f.an + 200),
             punkt(TUER_X, f.etNach, FUSS_Y, f.an + 200 + GANG_MS - TUER_MS), punkt(f.nachX, f.etNach, FUSS_Y, f.ende)
         ], { duration: f.ende - f.beginn, fill: 'both' }).currentTime = jetzt - f.beginn;
-        if (f.leise) return;
-        const nochDa = tat => () => { if (figur.isConnected) tat(); };
-        if (jetzt < f.ab) spaeter(f.ab - jetzt, nochDa(() => { ton(90, 0.35); surren(60); }));
-        if (jetzt < f.an) spaeter(f.an - jetzt, nochDa(() => ton(880, 0.12)));
     }
     // Alle Figuren neu aufsetzen, je Agent nur seine laufende Fahrt.
     function zeigeFahrten(bunker, kabine) {
@@ -1031,9 +1027,10 @@
         if (!inUebersicht || !fenster || fenster.style.display === 'none') return;
         spaeter(3000, wanderSchritt);
         const bunker = mitte.querySelector('.ks-bunker');
-        if (!bunker || fahrten.length || mitte.querySelector('.bunker-agent-figure-selected')) return;
+        if (!bunker || mitte.querySelector('.bunker-agent-figure-selected')) return;
+        if (++roboTakt % 4 === 0 && bau.roboterStreift()) return; // er braucht keinen Aufzug, auch wenn der gerade fährt
+        if (fahrten.length) return;
         if (bau.heimkehr()) return; // fertige Helfer: Auftrag verbuchen, sie fahren zurück zu Raum 0
-        if (++roboTakt % 4 === 0 && bau.roboterStreift()) return;
         const fertigDamit = a => Date.now() >= bau.auftragVon(a.id).e;
         const unterwegsHeim = a => wanderOrt[a.id] && wanderOrt[a.id] !== 'r0';
         const leute = bau.mannschaft().filter(a => {
