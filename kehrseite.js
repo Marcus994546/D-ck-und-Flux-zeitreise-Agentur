@@ -97,7 +97,7 @@
         uhr: '<circle cx="20" cy="20" r="15" fill="#d8d0b4" stroke="#6a5a34" stroke-width="3"/><path d="M20 20l8 1M20 20l1 11" stroke="#222" stroke-width="2"/><path d="M11 9l6 12-3 9" stroke="#555" fill="none"/>',
         zettel: papier('M13 13l14-1M14 18l12-1M14 23l13-1M15 28l8-1'),
         karte: '<path d="M5 13l29-4 3 19-29 4z" fill="#b9a878" stroke="#5f5030"/><path d="M10 17l20-3M11 22l17-2M12 27l12-2" stroke="#4a3c20" stroke-width="1.3"/><circle cx="31" cy="14" r="2" fill="#7a2a20"/>',
-        striche: '<g stroke="#e8f4e8" stroke-width="2" fill="none"><path d="M5 10v18M10 9v19M15 11v17M20 10v18M3 24L23 13M28 10v18M33 11v16"/></g>',
+        striche: '<g stroke="#e8f4e8" stroke-width="1.2" stroke-linecap="round" fill="none"><path d="M2.5 3l0.5 9M4.8 3.4l0.5 9M7.1 3l0.5 9M9.4 3.4l0.5 9M1.5 10.3L10.7 4.6M15.8 3l0 9M18.1 3.4l0 9M20.4 3l0 9M22.7 3.4l0 9M14.8 10.3L24 4.6M29.1 3l-0.4 9M31.4 3.4l-0.4 9M33.7 3l-0.4 9M36 3.4l-0.4 9M28.1 10.3L37.3 4.6M2.5 15.3l0.5 9M4.8 15.7l0.5 9M7.1 15.3l0.5 9M9.4 15.7l0.5 9M1.5 22.6L10.7 16.9M15.8 15.3l0 9M18.1 15.7l0 9M20.4 15.3l0 9M22.7 15.7l0 9M14.8 22.6L24 16.9M29.1 15.3l-0.4 9M31.4 15.7l-0.4 9M33.7 15.3l-0.4 9M36 15.7l-0.4 9M28.1 22.6L37.3 16.9M2.5 27.6l0.5 9M4.8 28l0.5 9M7.1 27.6l0.5 9M9.4 28l0.5 9M1.5 34.9L10.7 29.2M15.8 27.6l0 9M18.1 28l0 9M20.4 27.6l0 9M22.7 28l0 9M14.8 34.9L24 29.2M29.1 27.6l-0.4 9"/></g>',
         decke: '<path d="M2 30q8-12 20-8t16 6v7H2z" fill="#5c3a34" stroke="#2c1a18"/><path d="M5 25q6-9 13-3-4 7-13 3z" fill="#b9b2a0" stroke="#6a6458"/><path d="M12 33l22-3" stroke="#8a5a50"/>',
         schirm: '<rect x="4" y="7" width="32" height="24" rx="2" fill="#0a140c" stroke="#5a6a5a" stroke-width="2"/><path d="M8 13h18M8 18h24M8 23h12" stroke="#5be07a" stroke-width="1.8"/><path d="M14 31h12l2 5H12z" fill="#333a33"/>',
         spule: '<path d="M10 34h20M14 34V8M26 34V8" stroke="#555" stroke-width="3" fill="none"/><path d="M11 11h18M11 16h18M11 21h18M11 26h18M11 31h18" stroke="#c87a30" stroke-width="3"/><circle cx="20" cy="6" r="4" fill="#8a9aa0"/>',
@@ -377,7 +377,7 @@
         #kehrseite .ks-nr { position:absolute; top:4px; left:50%; transform:translateX(-50%); min-width:18px; height:18px; border-radius:9px; background:#e8c860; color:#14120a; font-size:11px; font-weight:bold; line-height:18px; }
         #kehrseite .ks-gehoert { color:#e8c860; font-size:11px; }
         #kehrseite .ks-vorschau { position:sticky; bottom:-24px; }
-        #kehrseite .ks-vorschau .ks-karte { max-height:30vh; overflow-y:auto; box-shadow:0 -10px 24px #000; }
+        #kehrseite .ks-vorschau .ks-karte { max-height:52vh; overflow-y:auto; box-shadow:0 -10px 24px #000; }
         #kehrseite .ks-reihe { display:flex; gap:8px; justify-content:center; align-items:center; }
         #kehrseite .ks-rad { display:flex; flex-direction:column; gap:4px; align-items:center; }
         #kehrseite .ks-rad span { font-size:34px; color:#e8c860; }
