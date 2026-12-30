@@ -305,6 +305,13 @@
         #kehrseite .ks-menue { position:absolute; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(2,3,1,0.85); }
         #kehrseite .ks-menue .ks-karte { width:min(86%, 340px); max-height:84%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
         #kehrseite .ks-menue .ks-karte > * { flex-shrink:0; }
+        #kehrseite .ks-hilfe { position:relative; flex-shrink:0; }
+        #kehrseite .ks-hilfe button { width:26px; height:26px; margin:0; padding:0; border:1px solid #e8c860; border-radius:50%; background:#10130c; box-shadow:0 0 8px rgba(232,200,96,0.35); color:#ffe9a8; font:700 13px Orbitron, monospace; cursor:pointer; }
+        #kehrseite .ks-hilfe-pfeil { position:absolute; top:31px; left:50%; width:22px; height:26px; margin-left:-11px; pointer-events:none; z-index:40; filter:drop-shadow(0 0 5px rgba(255,210,63,0.9)); animation:ks-blink 0.9s steps(1) infinite; }
+        #kehrseite .ks-hilfe-pfeil svg { display:block; width:100%; height:100%; }
+        @keyframes ks-blink { 50% { opacity:0; } }
+        #kehrseite .ks-anleitung h5 { margin:6px 0 -4px; font-family:Orbitron, monospace; font-size:11px; letter-spacing:2px; color:#e8c860; }
+        #kehrseite .ks-anleitung p { margin:0; font-size:12px; line-height:1.55; color:#c7d6ae; }
         #kehrseite .ks-strom.lang i { width:3px; }
         #kehrseite .ks-strom.lang { gap:1px; }
         #kehrseite .ks-kopf { display:flex; align-items:center; gap:8px; padding:10px 12px calc(8px); border-bottom:1px solid #2a3022; }
@@ -315,6 +322,7 @@
         #kehrseite .ks-strom b { margin-left:5px; font-size:11px; color:#e8c860; }
         #kehrseite .ks-zu { width:34px; height:34px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#7a8468; font-size:17px; cursor:pointer; }
         #kehrseite .ks-mitte { flex:1; overflow-y:auto; padding:10px 10px 24px; }
+        @media (max-width:430px) { #kehrseite .ks-kopf { gap:5px; padding-left:9px; padding-right:5px; } #kehrseite .ks-titel { min-width:0; overflow:hidden; font-size:12px; letter-spacing:2px; } #kehrseite .ks-strom.lang i { width:2px; } #kehrseite .ks-zu { width:30px; flex-shrink:0; } }
         #kehrseite .ks-spalte { max-width:480px; margin:0 auto; display:flex; flex-direction:column; gap:8px; }
         #kehrseite .ks-knopf { display:block; box-sizing:border-box; width:100%; margin:0; padding:12px; border:1px solid #56613f; border-radius:4px; background:#10130c; box-shadow:none; color:#c7d6ae; font-family:monospace; font-size:13px; text-transform:none; text-align:center; cursor:pointer; }
         #kehrseite .ks-knopf.leise { border-color:#2a3022; color:#707a5e; }
@@ -464,7 +472,13 @@
         menueKnopf.setAttribute('aria-label', 'Test-Menü');
         menueKnopf.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2"/></svg>';
         menueKnopf.onclick = adminMenue;
-        kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), menueKnopf, stromAnzeige, zu);
+        const hilfeKnopf = el('button', '', '?');
+        hilfeKnopf.type = 'button';
+        hilfeKnopf.setAttribute('aria-label', 'Anleitung');
+        hilfeKnopf.onclick = () => { hilfePfeilWeg(); ton(700, 0.06); anleitung(); };
+        hilfe = el('span', 'ks-hilfe');
+        hilfe.appendChild(hilfeKnopf);
+        kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), menueKnopf, stromAnzeige, hilfe, zu);
         mitte = el('div', 'ks-mitte');
         ['pointerdown', 'touchstart', 'touchmove', 'touchend', 'wheel'].forEach(art => mitte.addEventListener(art, () => { beruehrt = Date.now(); }, { passive: true }));
         meldung = el('div', 'ks-meldung');
@@ -1190,6 +1204,52 @@
         menue.appendChild(karte);
         fenster.appendChild(menue);
     }
+    // Das Fragezeichen: was hier drüben zu tun ist und wie. Nur Spielweise, nichts aus der Geschichte.
+    const ANLEITUNG = [
+        ['', 'Hinter dem Tor liegt deine eigene Basis, hundert Jahre später. Alles ist verfallen. Ganz unten ist ein Raum, den es bei dir nie gab: Raum 0.'],
+        ['DEINE AUFGABE', 'Richte Raum 0 ein, baue die Räume darüber wieder auf und finde mit deinem Starter-Agent heraus, was hier passiert ist.'],
+        ['SO BEGINNST DU', '1. In Raum 0 den Agentur-Ausbau öffnen und alles aufstellen, zuerst die Werklampe. Das kostet Credits, Materie- und Chronos-Zellen aus deiner Basis.',
+            '2. Die Werkbank antippen und Material suchen lassen.',
+            '3. Helfer herüberholen. Jedes Feldbett ist ein Platz.'],
+        ['BEWEGEN', 'Agent antippen, dann das Stockwerk. Jede Fahrt in einen Raum kostet 1 Strom, zurück zu Raum 0 ist frei. Sobald das Notstromgerät steht, lädt der Strom von selbst nach.',
+            'Die Tür in Raum 0 führt zum Aufzug. Auch er lässt sich reparieren.'],
+        ['EINEN RAUM AUFBAUEN', '1. Schutt räumen: Agent hinschicken und im Raum den Auftrag starten.',
+            '2. Strom legen: Am Sicherungskasten die Leitungen drehen. Das macht nur dein Starter-Agent.',
+            '3. Reparieren: Kaputtes flicken oder neu kaufen.',
+            'Jeder fertige Raum bringt dir einen Vorteil.'],
+        ['VORRÄTE', 'Baumaterial: Werkbank und Schutt.', 'Energiezellen: Schutt und Flux-Reaktor.',
+            'Flux-Zellen: selten im Schutt, sicher aus der Temporal Time Forge und dem Renaissance-Generator.'],
+        ['FORSCHEN', 'Die Akte liest du am Holo-Projektor in Raum 0. Sie nennt die nächste Spur. Steht der Raum wieder, kann dein Starter-Agent ihn untersuchen.',
+            'Beweisstücke tauchen beim Räumen und Suchen auf.'],
+        ['ABHOLEN', 'Helfer bringen ihre Arbeit selbst mit. Was dein Starter-Agent gemacht hat, holst du mit ABHOLEN dort ab, wo der Auftrag lief.']
+    ];
+    function anleitung() {
+        menueZu();
+        menue = el('div', 'ks-menue');
+        const karte = el('div', 'ks-karte ks-holo ks-anleitung');
+        karte.appendChild(el('h4', '', 'EINSATZ-ANLEITUNG'));
+        ANLEITUNG.forEach(([titel, ...absaetze]) => {
+            if (titel) karte.appendChild(el('h5', '', titel));
+            absaetze.forEach(a => karte.appendChild(el('p', '', a)));
+        });
+        karte.appendChild(knopf('VERSTANDEN', 'warm', menueZu));
+        menue.appendChild(karte);
+        menue.onclick = e => { if (e.target === menue) menueZu(); };
+        fenster.appendChild(menue);
+    }
+    // Beim allerersten Öffnen blinkt ein Pfeil auf das Fragezeichen.
+    let hilfe = null;
+    const hilfePfeilWeg = () => { const p = hilfe && hilfe.querySelector('.ks-hilfe-pfeil'); if (p) p.remove(); };
+    function hilfePfeil() {
+        try {
+            if (localStorage.getItem('kehrseite_hilfe_gesehen')) return;
+            localStorage.setItem('kehrseite_hilfe_gesehen', '1');
+        } catch (e) { return; }
+        const p = el('span', 'ks-hilfe-pfeil');
+        p.setAttribute('aria-hidden', 'true');
+        p.innerHTML = '<svg viewBox="0 0 22 26"><path d="M7 24h8V13h5L11 2 2 13h5z" fill="#ffd23f" stroke="#3a2c00" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+        hilfe.appendChild(p);
+    }
     // Was Helfer von selbst mitbringen, unterbricht nichts: Unten liegt nur ein Zettel, gelesen wird auf Wunsch.
     const zettel = [];
     let zettelFeld = null;
@@ -1251,6 +1311,7 @@
         clearInterval(stromUhr);
         stromUhr = setInterval(kopfStrom, 5000);
         prueft317();
+        hilfePfeil();
         clearInterval(nachtUhr);
         nachtUhr = setInterval(prueft317, 1000);
     };
@@ -1267,6 +1328,7 @@
         clearInterval(nachtUhr);
         testBis = 0;
         stoppeUhren();
+        hilfePfeilWeg();
         if (fenster) fenster.style.display = 'none';
         if (bunkerActive && document.getElementById('view-aktive-basis').style.display !== 'none') renderBunkerView();
     };
