@@ -514,7 +514,7 @@
         zu.type = 'button';
         zu.setAttribute('aria-label', 'Schließen');
         // Aus der Übersicht führt das Kreuz direkt ins Haupt-Terminal, aus einem Raum erst zur Übersicht.
-        zu.onclick = () => inUebersicht ? zumTerminal(zu) : hoch();
+        zu.onclick = () => inUebersicht ? zumTerminal(zu) : zurUebersicht();
         stromAnzeige = el('div', 'ks-strom');
         menueKnopf = el('button', 'ks-menue-knopf');
         menueKnopf.type = 'button';
@@ -771,6 +771,8 @@
     }
     let zurueckZurEtage = false;
     const hoch = () => { zurueckZurEtage = true; zeige(uebersicht); };
+    // Selbst angetippt (Übersicht-Knopf oder Kreuz): mit Klick.
+    const zurUebersicht = () => { ton(700, 0.05); hoch(); };
 
     // ---------- Ein Aufzug für alle ----------
     const spaeter = (ms, tat) => uhren.push(setTimeout(tat, ms));
@@ -1168,7 +1170,7 @@
             box.appendChild(knopf(agentName() + ' zurückschicken', 'leise', () => window.schickeStarterZurueck()));
         } else if (!mitBegleiter()) box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
         else if (reise()) box.appendChild(unterwegs());
-        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
+        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', zurUebersicht));
     }
 
     // ---------- Raum 0: einrichten und nachlesen ----------
@@ -1254,7 +1256,7 @@
             });
         }
         if (!ausbauOffen) bau.nullZusatz(box);
-        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
+        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', zurUebersicht));
     }
     function werkbankBlick(box) {
         neuZeichnen = () => zeige(werkbankBlick);
@@ -1374,7 +1376,7 @@
     }
     const telefon = window.baueTelefon({ stand, anzahl, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
     const bau = window.kehrseiteBau({
-        el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
+        el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, zurUebersicht, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,
         starter, agentHier, mitBegleiter, raumNull, verbrauche, fahrtStrom: FAHRT_STROM, auffrischen, blatt, holo, holoZu: menueZu, holoNeu: () => holoFuellen(), stromJetzt: () => strom(), notiz, text, spaeter, unterwegs, fahre, helferFahren, helferFahrt, schickeSuchen, sucheVorbei,
         wanderOrt: (id, zurueck) => zurueck ? wanderOrt[id] || 'r0' : ortVon(id),
         vergissOrt: id => { delete wanderOrt[id]; }, versatz, weicheAus,

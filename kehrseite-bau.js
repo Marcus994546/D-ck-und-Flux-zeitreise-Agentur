@@ -2,7 +2,7 @@
 // Strom legen (Leitungen drehen), reparieren (flicken oder neu aufbauen). Fertige Räume bringen drüben einen Vorteil und
 // sind die Voraussetzung dafür, dass der Starter-Agent sie erforschen und die Akte weiterschreiben kann. Wird von kehrseite.js eingebunden (window.kehrseiteBau).
 window.kehrseiteBau = function (K) {
-    const { el, knopf, stand, sichern, melde, zeige, hoch, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
+    const { el, knopf, stand, sichern, melde, zeige, hoch, zurUebersicht, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahlText, ton, surren } = K;
     const STD = 3600000;
     const DAUER = { schutt: 4 * STD, flick: 3 * STD, truemmer: 3 * STD, forge: 8 * STD, ruhe: STD, forschen: STD, schacht: STD, antrieb: 3 * STD, kabine: 3 * STD };
     // Aufzug: erst untersucht ihn der Starter-Agent, dann wird in zwei Schritten repariert.
@@ -906,7 +906,7 @@ window.kehrseiteBau = function (K) {
         if (!eingerichtet()) {
             box.appendChild(el('p', 'ks-satz', begonnen() && !K.anzahl('telefon') ? 'Hier geht es erst weiter, wenn in Raum 0 das Telefon repariert ist.'
                 : 'Hier liegt alles in Trümmern. Ohne Raum 0 lässt sich nichts aufbauen.'));
-            box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
+            box.appendChild(knopf('◂ ÜBERSICHT', 'leise', zurUebersicht));
             return;
         }
         if (!K.agentHier(raum.id) && (!K.mitBegleiter() || K.reist())) box.appendChild(K.mitBegleiter() ? K.unterwegs() : el('p', 'ks-satz', 'Dein Starter-Agent ist nicht hier drüben.'));
@@ -925,7 +925,7 @@ window.kehrseiteBau = function (K) {
             else reparatur(k3, raum);
             box.append(k1, k2, k3);
         }
-        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', hoch));
+        box.appendChild(knopf('◂ ÜBERSICHT', 'leise', zurUebersicht));
         naechstesAuffrischen();
     }
     function reparatur(k, raum) {
