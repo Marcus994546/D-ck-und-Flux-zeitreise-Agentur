@@ -263,7 +263,7 @@ setInterval(() => {
     if (zfLampeBelegt) return; // platz7.js benutzt die Lampe gerade
     const an = zfVorfuehrung || zfWartet();
     if (an) zfTakt = (zfTakt + 1) % ZF_BLINK.length;
-    document.querySelectorAll('.item-lampe').forEach(el => el.classList.toggle('zf-dunkel', an && ZF_BLINK[zfTakt] === '0'));
+    document.querySelectorAll('.item-lampe').forEach(el => el.classList.toggle('zf-dunkel', an && ZF_BLINK[zfTakt] === '0' && !el.closest('#kehrseite')));
     if (zfVorfuehrung && zfTakt === ZF_BLINK.length - 1) zfVorfuehrung = false;
 }, ZF_TAKT_MS);
 function zfLampeAntippen() {
@@ -287,7 +287,7 @@ function zfMarkiere() {
     if (!basisGeladen) return;
     zfAuffuellen();
     const wartet = zfWartet();
-    document.querySelectorAll('.item-desk').forEach(el => el.classList.toggle('zf-wartet', wartet));
+    document.querySelectorAll('.item-desk').forEach(el => el.classList.toggle('zf-wartet', wartet && !el.closest('#kehrseite')));
 
     const idx = gameState.baseData.some(r => r.type === 'ZENTRALE') ? 0 : -1; // ZENTRALE ist immer oben
     const raum = idx === 0 ? document.getElementById('bunker-room-0') : null;

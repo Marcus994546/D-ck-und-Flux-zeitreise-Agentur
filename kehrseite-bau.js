@@ -114,22 +114,70 @@ window.kehrseiteBau = function (K) {
         if (bm && s.bm < bm) return melde('Dafür reicht das Baumaterial nicht.');
         // Ein Helfer muss erst hingehen, das kostet Strom wie eine Fahrt. Der Starter-Agent steht schon dort.
         if (!robot && !wer.isStarter && raum !== 'r0' && !K.verbrauche(1)) return;
-        s.bm -= bm || 0;
-        const wach = art !== 'ruhe' && s.ausgeruht.includes(id); // ausgeruht: dieser Auftrag geht doppelt so schnell
-        if (wach) s.ausgeruht = s.ausgeruht.filter(x => x !== id);
-        s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
+        const von = platzVon(id);
+        neuerAuftrag(id, raum, art, bm);
         sichern();
         ton(520, 0.12);
         if (art === 'truemmer') { // zum Suchen geht es durch die Räume
             K.schickeSuchen(wer);
             melde(nameVon(wer) + ' durchsucht die Räume.');
-        } else if (!robot && !wer.isStarter && raum !== 'r0') { // der Helfer fährt sichtbar mit dem Aufzug hin
-            K.helferFahren(id, 'r0', raum, raum);
+        } else if (!robot && !wer.isStarter && raum !== von) { // der Helfer fährt sichtbar mit dem Aufzug hin
+            K.helferFahren(id, von, raum, raum);
             melde(nameVon(wer) + ' fährt los.');
         } else {
             K.auffrischen();
             melde(nameVon(wer) + ' ist an der Arbeit.');
         }
+    }
+
+    // Wo ein Helfer steht, wenn er nichts zu tun hat (ohne Eintrag: in Raum 0).
+    const eintrag = id => bauStand().mannschaft.find(m => m.id === id);
+    const platzVon = id => (eintrag(id) && eintrag(id).platz) || 'r0';
+    function neuerAuftrag(id, raum, art, bm) {
+        const s = bauStand(), m = eintrag(id);
+        s.bm -= bm || 0;
+        const wach = art !== 'ruhe' && s.ausgeruht.includes(id); // ausgeruht: dieser Auftrag geht doppelt so schnell
+        if (wach) s.ausgeruht = s.ausgeruht.filter(x => x !== id);
+        s.jobs = s.jobs.concat({ a: id, r: raum, t: art, s: Date.now(), e: Math.round(Date.now() + dauer(art) * (wach ? 0.5 : 1)) });
+        if (m) m.platz = art === 'truemmer' ? 'r0' : raum;
+    }
+    // Was in einem Raum auf einen Helfer wartet.
+    function wartetArbeit(ort, id) {
+        const raum = raeume().find(r => r.id === ort);
+        if (!raum) return '';
+        const b = baustelle(ort), laeuft = art => jobsIn(ort, art).length;
+        if (!fertig(ort)) {
+            if (!b.schutt) return laeuft('schutt') ? '' : 'schutt';
+            return b.strom && !b.flick && plan(raum).flickbar.length && !laeuft('flick') ? 'flick' : '';
+        }
+        if (ort === 'o') return !laeuft('ruhe') && !bauStand().ausgeruht.includes(id) ? 'ruhe' : '';
+        return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
+    }
+    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus' };
+    function taetigkeit(id) {
+        const j = bauStand().jobs.find(x => x.a === id);
+        return j ? (reif(j) ? 'Erst abholen' : TUT[j.t] || 'Arbeitet gerade') : '';
+    }
+    // In der Übersicht angetippt und einem Raum zugewiesen: hinfahren und anpacken, was dort ansteht.
+    function zuweisen(id, ort) {
+        const a = helfer().find(x => x.id === id), m = eintrag(id);
+        if (!a || !m || beschaeftigt(id)) return false;
+        if (ort === 'tor') { melde('Zurück in deine Basis schickst du Helfer in Raum 0, bei „Mannschaft“.'); return false; }
+        if (ort !== 'r0' && !eingerichtet()) { melde('Erst muss Raum 0 stehen.'); return false; }
+        const von = platzVon(id);
+        if (ort !== von && ort !== 'r0' && !K.verbrauche(1)) return false;
+        let art = wartetArbeit(ort, id);
+        const bm = art === 'flick' ? flickPreis(plan(raeume().find(r => r.id === ort))) : 0;
+        const zuTeuer = bm > bauStand().bm;
+        if (zuTeuer) art = '';
+        if (art) neuerAuftrag(id, ort, art, bm);
+        else m.platz = ort;
+        sichern();
+        ton(520, 0.12);
+        if (ort !== von) K.helferFahren(id, von, ort, 'hier');
+        else K.auffrischen();
+        melde(nameVon(a) + (zuTeuer ? ': Zum Flicken fehlt Baumaterial.' : art ? ' packt an.' : ort === von ? ' ist schon da.' : ' geht hin.'));
+        return true;
     }
 
     function ausbeute(art) {
@@ -170,6 +218,7 @@ window.kehrseiteBau = function (K) {
             if (!s.jobs.includes(j)) return;
             s.jobs = s.jobs.filter(x => x !== j);
             const wer = agentMit(j.a);
+            if (wer && !wer.isStarter && eintrag(j.a)) eintrag(j.a).platz = 'r0';
             if (wer && j.t === 'truemmer') K.sucheVorbei(wer);
             else if (wer && !wer.isStarter && j.r !== 'r0') K.helferFahren(j.a, j.r, 'r0'); // und zurück zu Raum 0
             const b = ausbeute(j.t);
@@ -677,7 +726,7 @@ window.kehrseiteBau = function (K) {
             const j = bauStand().jobs.find(x => x.a === a.id);
             const raum = j && raeume().find(r => r.id === j.r);
             const zeile = el('div', 'ks-leute');
-            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : (j.t === 'ruhe' ? ' · ruht' : j.t === 'truemmer' ? ' · sucht Material' : ' · arbeitet') + (raum ? ' in ' + anzeigeName(raum.typ) : '')) : bauStand().ausgeruht.includes(a.id) ? ' · ausgeruht' : ' · frei')));
+            zeile.appendChild(el('span', '', nameVon(a) + ' · Lvl ' + (a.level || 1) + (j ? (reif(j) ? ' · fertig' : (j.t === 'ruhe' ? ' · ruht' : j.t === 'truemmer' ? ' · sucht Material' : ' · arbeitet') + (raum ? ' in ' + anzeigeName(raum.typ) : '')) : (bauStand().ausgeruht.includes(a.id) ? ' · ausgeruht' : ' · frei') + (platzVon(a.id) !== 'r0' ? ' in ' + anzeigeName((raeume().find(r => r.id === platzVon(a.id)) || {}).typ) : ''))));
             if (!j) zeile.appendChild(K.agentHier('r0') ? knopf('zurück', 'leise', () => zurueck(a)) : sperrKnopf('zurück'));
             m.appendChild(zeile);
         });
@@ -710,7 +759,7 @@ window.kehrseiteBau = function (K) {
             const f = K.helferFahrt(a.id);
             if (f) return f.start ? '' : f.von;
             const j = bauStand().jobs.find(x => x.a === a.id);
-            if (!j) return 'r0';
+            if (!j) return platzVon(a.id);
             return j.t === 'truemmer' ? K.wanderOrt(a.id, reif(j)) : j.r; // wer Material sucht, stöbert irgendwo
         };
         const leute = helfer().filter(a => wo(a) === ort).slice(0, 6);
@@ -792,7 +841,7 @@ window.kehrseiteBau = function (K) {
             Object.keys(plaene).forEach(k => delete plaene[k]); // inzwischen gekaufte Möbel zählen mit
             if ((gameState.agents || []).filter(a => window.kehrseiteHelfer.durchsTor(a)).length) sichern(); // wer noch vor dem Tor wartet
         },
-        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
+        NUTZEN, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, mannschaft, platzVon, zuweisen, taetigkeit, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, chronikText, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length

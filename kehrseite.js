@@ -350,6 +350,10 @@
         #kehrseite .ks-agent::after { content:''; position:absolute; inset:-30px -55px -10px; }
         #kehrseite .ks-bunker > .bunker-laeufer { font-family:Orbitron, monospace; }
         #kehrseite .ks-gehilfe .bunker-figure { filter:hue-rotate(140deg); }
+        body.vip-post #kehrseite .item-sn-holoprojektor { animation:none !important; }
+        #kehrseite .ks-helfer { pointer-events:auto; cursor:pointer; }
+        #kehrseite .ks-helfer::after { content:''; position:absolute; inset:-22px -2px -8px; }
+        #kehrseite .ks-helfer.bunker-agent-figure-selected .bunker-figure { filter:hue-rotate(140deg) brightness(1.5) drop-shadow(0 0 6px #fff); }
         #kehrseite .ks-aufzug .bunker-laeufer { font-family:Orbitron, monospace; }
         #kehrseite .ks-wahl { position:sticky; bottom:-14px; z-index:40; margin:0; padding:10px; border:1px solid #ff8800; border-radius:5px; background:#1a1206; text-align:center; font-size:12px; line-height:1.5; color:#ffb866; }
         #kehrseite .ks-torszene { cursor:pointer; }
@@ -420,7 +424,7 @@
         menueKnopf.onclick = adminMenue;
         kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), menueKnopf, stromAnzeige, zu);
         mitte = el('div', 'ks-mitte');
-        ['pointerdown', 'wheel'].forEach(art => mitte.addEventListener(art, () => { if (gehilfen[0]) gehilfen[0].schauen = false; }, { passive: true }));
+        ['pointerdown', 'wheel'].forEach(art => mitte.addEventListener(art, () => { beruehrt = Date.now(); }, { passive: true }));
         meldung = el('div', 'ks-meldung');
         meldung.style.display = 'none';
         fenster.append(kopf, mitte, meldung);
@@ -507,13 +511,13 @@
     function uebersicht(box) {
         inUebersicht = true;
         if (!reise) helferPlanen();
-        let gewaehlt = false;
+        let gewaehlt = false, helferWahl = null;
         const hinweis = el('p', 'ks-wahl', agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen');
         const s = stand(), liste = raeume(), dabei = mitBegleiter(), fertig = eingerichtet();
         box.appendChild(el('p', 'ks-satz', !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
             : fertig ? (bau.aufgebautZahl() ? 'Stockwerk für Stockwerk wird die Agentur wieder heil.' : 'Raum 0 steht. Oben wartet die Agentur auf den Wiederaufbau.')
             : 'Am Tor zeigt ein Kreidepfeil nach oben: „Zuerst hier.“'));
-        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Starter-Agent antippen, „Agent zuweisen“, dann das Stockwerk. Nach oben kostet 1 Strom, zu Raum 0 und zum Tor nichts.'));
+        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: Agent antippen, „Agent zuweisen“, dann das Stockwerk. Nach oben kostet 1 Strom, zu Raum 0 und zum Tor nichts.'));
 
         bau.uebersichtKopf(box);
 
@@ -540,6 +544,7 @@
             if (merke) info.appendChild(el('em', '', merke));
             e.append(bild, info);
             e.onclick = () => {
+                if (helferWahl) return schickeHelfer(helferWahl, ort);
                 if (gewaehlt && (wandert() || s.platz !== ort)) return fahre(ort, true);
                 tat();
             };
@@ -574,6 +579,9 @@
             const figur = bunker.querySelector('.ks-agent'); // er kann inzwischen weitergezogen sein
             if (!figur) return;
             gewaehlt = true;
+            helferWahl = null;
+            bunker.querySelectorAll('.ks-helfer').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
+            hinweis.textContent = agentName() + ' ausgewählt (Lvl ' + ((starter() || {}).level || 1) + '). Ziel-Stockwerk antippen';
             figur.classList.add('bunker-agent-figure-selected');
             box.appendChild(hinweis);
             // Solange Raum 0 nicht steht, rückt er gleich ins Bild.
@@ -581,6 +589,22 @@
         };
         ruesteFigur = f => { if (f) f.onclick = e => { e.stopPropagation(); agentMenue(waehle); }; };
         ruesteFigur(figur);
+        const waehleHelfer = id => {
+            const ding = bunker.querySelector('.ks-helfer[data-wer="' + id + '"]'), a = (gameState.agents || []).find(x => x.id === id);
+            if (!a) return;
+            gewaehlt = false;
+            helferWahl = id;
+            bunker.querySelectorAll('.bunker-agent-figure-selected').forEach(n => n.classList.remove('bunker-agent-figure-selected'));
+            if (ding) ding.classList.add('bunker-agent-figure-selected');
+            hinweis.textContent = (a.name || 'Helfer') + ' ausgewählt (Lvl ' + (a.level || 1) + '). Ziel-Stockwerk antippen';
+            box.appendChild(hinweis);
+        };
+        bunker.addEventListener('click', e => { // gilt auch für Figuren, die erst später dazukommen
+            const ding = e.target.closest('.ks-helfer');
+            if (!ding) return;
+            e.stopPropagation();
+            helferMenue(ding.dataset.wer, waehleHelfer);
+        }, true);
         spaeter(2500, wanderSchritt);
         const gleichWaehlen = vorgewaehlt && !!figur;
         vorgewaehlt = false;
@@ -672,7 +696,7 @@
     const unterwegs = () => el('p', 'ks-satz', agentName() + ' ist noch unterwegs …');
     const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + (stromfrei(ziel) ? '' : ' (1 Strom)'), 'warm', () => fahre(ziel));
     // ---------- Helfer fahren mit demselben Aufzug ----------
-    let gehilfen = [], gehilfeUhr = 0; // die vorderste Fahrt läuft, sobald die Übersicht zu sehen ist
+    let gehilfen = [], gehilfeUhr = 0, beruehrt = 0; // die vorderste Fahrt läuft, sobald die Übersicht zu sehen ist
     const helferFahrt = id => gehilfen.find(f => f.id === id);
     function helferStopp() {
         clearTimeout(gehilfeUhr);
@@ -738,7 +762,9 @@
         if (!f.leise && lief < f.an) spaeter(f.an - lief, () => ton(880, 0.12));
         const folge = () => {
             if (!kabine.isConnected || gehilfen[0] !== f || Date.now() - f.start > f.ende) return;
-            if (f.schauen && !stand().lampeAus) mitteAuf(kabine);
+            const t = Date.now() - f.start;
+            const beladen = t <= f.an && (f.schauen || t >= f.ab); // selbst geschickt: schon die Anfahrt mitverfolgen
+            if (beladen && !stand().lampeAus && beruehrt < f.start && (f.schauen || Date.now() - beruehrt > 8000)) mitteAuf(kabine);
             requestAnimationFrame(folge);
         };
         requestAnimationFrame(folge);
@@ -785,7 +811,7 @@
     }
     function schickeSuchen(a) {
         const s = stand(), liste = raeume(), erstes = liste[liste.length - 1 - Math.floor(Math.random() * 3)].id;
-        let von = 'r0';
+        let von = bau.platzVon(a.id);
         if (a.isStarter) {
             von = s.platz === 'tor' ? 'r0' : s.platz;
             Object.assign(s, { platz: 'r0', ort: 'r0', gerufen: false }); // danach steht er wieder in Raum 0
@@ -826,6 +852,25 @@
         const kabine = bunker.querySelector('.ks-aufzug');
         kabine.getAnimations().forEach(x => x.cancel());
         spieleHelfer(bunker, kabine);
+    }
+    // Das Agentenprofil eines Helfers, wie in der Basis. Wer zu tun hat, lässt sich nicht umleiten.
+    function helferMenue(id, waehle) {
+        if (typeof window.showAgentInfoPopup !== 'function') return;
+        ton(1200, 0.05);
+        window.showAgentInfoPopup(id);
+        const menue = document.getElementById('agent-info-popup'), knopfZu = document.getElementById('agent-info-assign-btn');
+        if (!menue || !knopfZu) return;
+        menue.style.zIndex = '61000';
+        const chef = document.getElementById('agent-info-chef-btn');
+        if (chef) chef.style.display = 'none'; // befördert wird nur in der Basis
+        const tut = bau.taetigkeit(id);
+        if (tut) { knopfZu.disabled = true; knopfZu.innerText = tut; knopfZu.onclick = null; }
+        else knopfZu.onclick = () => { window.closeAgentInfoPopup(); waehle(id); };
+    }
+    function schickeHelfer(id, ort) {
+        const hoehe = mitte.scrollTop;
+        if (!bau.zuweisen(id, ort)) return;
+        mitte.scrollTop = hoehe;
     }
     // Auch vor dem Tor in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
     const antippbar = szene => {

@@ -6621,7 +6621,7 @@ function updateRohrpostVisual() {
     // Aktive-Basis-Vorschau als auch in der vollen Raum-Detailansicht korrekt aktualisiert,
     // nicht nur in Letzterer.
     document.querySelectorAll('.item-sn-rohrpost').forEach(item => {
-        item.classList.toggle('sn-rohrpost-pending', !!gameState.pendingDrop);
+        item.classList.toggle('sn-rohrpost-pending', !!gameState.pendingDrop && !item.closest('#kehrseite'));
     });
 }
 function renderRohrpostStatus() { updateRohrpostVisual(); }

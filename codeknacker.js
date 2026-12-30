@@ -305,7 +305,7 @@ function ckKlickbar(item, titel, aktion) {
 // Blinkendes Briefsymbol am Terminal, solange die Nachricht des Tages offen ist.
 function ckMarkiere() {
     const neu = ckHatNeue();
-    document.querySelectorAll('.item-hub-terminal').forEach(el => el.classList.toggle('ck-neu', neu));
+    document.querySelectorAll('.item-hub-terminal').forEach(el => el.classList.toggle('ck-neu', neu && !el.closest('#kehrseite')));
 }
 function ckZeigeSchalter() {
     const room = document.getElementById(window._roomAreaTargetId || 'room-area');
