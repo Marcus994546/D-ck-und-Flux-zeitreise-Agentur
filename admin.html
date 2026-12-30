@@ -60,33 +60,6 @@
   .panel h2 { margin: 0 0 14px 0; font-size: 0.9em; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 8px; }
   #status-line { font-size: 0.7em; opacity: 0.6; margin-bottom: 14px; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.75em; }
-  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid rgba(0,255,204,0.12); white-space: nowrap; }
-  th { color: var(--neon); opacity: 0.8; font-weight: bold; text-transform: uppercase; font-size: 0.85em; }
-  td input {
-    width: 80px; background: #000; border: 1px solid rgba(0,255,204,0.4); color: var(--neon);
-    font-family: monospace; padding: 5px; border-radius: 3px; outline: none;
-  }
-  td input:focus { border-color: var(--neon); box-shadow: 0 0 6px rgba(0,255,204,0.5); }
-  th.col-credits { color: var(--credits-color); opacity: 1; }
-  th.col-mz { color: var(--mz-color); opacity: 1; }
-  td input.input-credits { color: var(--credits-color); border-color: rgba(255,204,0,0.4); }
-  td input.input-credits:focus { border-color: var(--credits-color); box-shadow: 0 0 6px rgba(255,204,0,0.5); }
-  td input.input-mz { color: var(--mz-color); border-color: rgba(187,0,255,0.4); }
-  td input.input-mz:focus { border-color: var(--mz-color); box-shadow: 0 0 6px rgba(187,0,255,0.5); }
-  th.col-chronos { color: var(--chronos-color); opacity: 1; }
-  td input.input-chronos { color: var(--chronos-color); border-color: rgba(77,208,255,0.4); }
-  td input.input-chronos:focus { border-color: var(--chronos-color); box-shadow: 0 0 6px rgba(77,208,255,0.5); }
-  tr.admin-row td { color: var(--warn); }
-  .row-btns { display: flex; gap: 6px; }
-  .row-btn {
-    background: transparent; border: 1px solid var(--neon); color: var(--neon); padding: 5px 8px;
-    font-size: 0.9em; cursor: pointer; border-radius: 3px;
-  }
-  .row-btn:hover { background: rgba(0,255,204,0.15); }
-  .save-flash { animation: flashOk 0.6s ease-out; }
-  @keyframes flashOk { 0% { background: rgba(0,255,102,0.35); } 100% { background: transparent; } }
-
   #map { height: 420px; border-radius: 6px; border: 1px solid rgba(0,255,204,0.3); }
   .map-tiles-dark {
     filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(1.05) saturate(0.85);
@@ -96,13 +69,30 @@
   .leaflet-popup-content-wrapper { background: #0b0e14; color: var(--neon); border: 1px solid var(--neon); }
   .leaflet-popup-tip { background: #0b0e14; }
 
-  #table-wrap { overflow-x: auto; }
   .table-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
   #search-box {
-    background: #000; border: 1px solid var(--neon); color: var(--neon); padding: 8px 10px;
-    font-family: monospace; border-radius: 4px; outline: none; min-width: 220px;
+    width: 100%; background: #000; border: 1px solid var(--neon); color: var(--neon); padding: 10px;
+    font-family: monospace; border-radius: 4px; outline: none; margin-bottom: 10px;
   }
-
+  #spieler-liste { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .spieler {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; flex-shrink: 0;
+    background: #000; border: 1px solid rgba(0,255,204,0.3); border-radius: 4px; color: var(--neon); cursor: pointer;
+    font-family: 'Orbitron', monospace; font-size: 0.8em; text-align: left;
+  }
+  .spieler:hover { border-color: var(--neon); background: rgba(0,255,204,0.1); }
+  .spieler small { opacity: 0.65; white-space: nowrap; }
+  .spieler.admin { color: var(--warn); }
+  .spieler.gesperrt { color: var(--crit); border-color: rgba(255,68,68,0.5); }
+  .profil-teil { font-size: 0.75em; margin: 16px 0 8px; opacity: 0.8; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 5px; }
+  .profil-werte { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .profil-werte label { font-size: 0.7em; display: flex; flex-direction: column; gap: 4px; }
+  .profil-werte input {
+    width: 100%; min-width: 0; background: #000; border: 1px solid currentColor; color: inherit;
+    font-family: monospace; font-size: 1.35em; padding: 9px; border-radius: 4px; outline: none;
+  }
+  .profil-werte input:focus { box-shadow: 0 0 8px currentColor; }
+  .profil-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .note {
     font-size: 0.7em; color: #aaa; background: rgba(255,136,0,0.06); border-left: 2px solid var(--warn);
     padding: 8px 10px; margin-top: 10px; line-height: 1.5;
@@ -116,7 +106,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261228b</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261230zi</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -201,20 +191,6 @@
     </div>
 
     <div class="panel">
-      <div class="table-actions"><h2 style="border:none;margin:0;">KEHRSEITE: WÄHRUNG</h2></div>
-      <div style="font-size:0.75em; color:#aaa; margin-bottom:10px; line-height:1.5;">Menge eintragen, dann gutschreiben oder abziehen. Kommt sofort an, wenn der Spieler in der Basis ist, sonst beim nächsten Besuch.</div>
-      <select id="kw-spieler" style="background:#000; color:var(--neon); border-color:var(--neon); padding:10px; font-family:monospace; margin-bottom:8px; max-width:100%;"></select>
-      <div id="kw-stand" style="font-size:0.85em; line-height:1.7; margin-bottom:8px;"></div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:0.8em;">
-        <label>Baumaterial<br><input type="number" id="kw-bm" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
-        <label>Energiezellen<br><input type="number" id="kw-ez" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
-        <label>Flux-Zellen<br><input type="number" id="kw-fz" min="0" step="1" inputmode="numeric" style="width:110px; box-sizing:border-box; margin-top:4px; padding:9px; background:#000; color:var(--neon); border:1px solid var(--neon); border-radius:4px; font-family:monospace;"></label>
-      </div>
-      <button class="btn" id="kw-plus">+ GUTSCHREIBEN</button>
-      <button class="btn btn-crit" id="kw-minus">− ABZIEHEN</button>
-    </div>
-
-    <div class="panel">
       <div class="table-actions"><h2 style="border:none;margin:0;">ALTLASTEN AUFRÄUMEN</h2></div>
       <div style="font-size:0.75em; color:#aaa; margin-bottom:10px; line-height:1.5;">Findet Reste von Konten, die es nicht mehr gibt. Wer in der Spielerliste steht, wird nicht angefasst. Suchen löscht noch nichts.</div>
       <button class="btn" id="alt-suchen">NACH ALTLASTEN SUCHEN</button>
@@ -225,26 +201,15 @@
       <div id="status-line">Angemeldet als Administrator: <span id="whoami"></span></div>
 
       <div class="table-actions">
-        <h2 style="border:none;margin:0;">RESSOURCEN-KONTROLLE</h2>
-        <input type="text" id="search-box" placeholder="Agent suchen..." oninput="renderTable()">
+        <h2 style="border:none;margin:0;">SPIELERAUSWAHL</h2>
         <button class="btn" onclick="loadAllAgents()">↻ NEU LADEN</button>
       </div>
 
-      <div id="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Agent</th><th>Admin</th><th>XP</th><th>Level</th>
-              <th class="col-credits">💰 Credits</th><th class="col-mz">🧬 Materiezellen</th>
-              <th class="col-chronos">⏳ Chronos-Zellen</th>
-              <th>Letzter Login</th><th>Aktion</th>
-            </tr>
-          </thead>
-          <tbody id="agent-table-body">
-            <tr><td colspan="9" style="opacity:.5;">Lade Agenten...</td></tr>
-          </tbody>
-        </table>
+      <div id="spieler-wahl">
+        <input type="text" id="search-box" placeholder="Spieler suchen..." oninput="zeigeListe()" autocomplete="off">
+        <div id="spieler-liste"><div style="opacity:.5; font-size:0.8em;">Lade Spieler...</div></div>
       </div>
+      <div id="spieler-profil" style="display:none;"></div>
     </div>
 
     <div class="panel">
@@ -499,8 +464,6 @@
   };
 
   window.loadAllAgents = async function() {
-    const tbody = document.getElementById('agent-table-body');
-    tbody.innerHTML = '<tr><td colspan="9" style="opacity:.5;">Lade Agenten...</td></tr>';
     try {
       const agentSnap = await window.getDocs(window.collection(window.db, "agenten"));
 
@@ -508,12 +471,11 @@
       agentSnap.forEach(d => agentsCache.push({ id: d.id, ...d.data() }));
       agentsCache.sort((a, b) => a.id.localeCompare(b.id));
       fuelleSpielerwahl();
-      fuelleKehrwahl();
 
-      renderTable();
+      zeigeSpielerBereich();
       plotMap();
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="9" style="color:var(--crit);">Fehler beim Laden: ${escapeHtml(e.message)}</td></tr>`;
+      document.getElementById('spieler-liste').replaceChildren(element('div', 'Fehler beim Laden: ' + e.message, 'color:var(--crit); font-size:0.8em;'));
     }
   };
 
@@ -521,86 +483,146 @@
     return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
 
-  function renderTable() {
+  // --- Spielerauswahl: erst die Liste, ein Tipp öffnet das Profil ---
+  let offenesProfil = '';
+  const istGesperrt = a => (a.gesperrtBis || 0) > Date.now();
+  function zeigeSpielerBereich() {
+    if (offenesProfil && agentsCache.some(a => a.id === offenesProfil)) return oeffneProfil(offenesProfil);
+    zurListe();
+  }
+  function zurListe() {
+    offenesProfil = '';
+    document.getElementById('spieler-profil').style.display = 'none';
+    document.getElementById('spieler-wahl').style.display = '';
+    zeigeListe();
+  }
+  function zeigeListe() {
     const filter = (document.getElementById('search-box').value || '').toLowerCase();
-    const tbody = document.getElementById('agent-table-body');
-    tbody.innerHTML = '';
+    const liste = document.getElementById('spieler-liste');
+    const treffer = agentsCache.filter(a => a.id.toLowerCase().includes(filter));
+    if (!treffer.length) { liste.replaceChildren(element('div', 'Keine Treffer.', 'opacity:.5; font-size:0.8em;')); return; }
+    liste.replaceChildren(...treffer.map(a => {
+      const b = element('button');
+      b.type = 'button';
+      b.className = 'spieler' + (a.isAdmin ? ' admin' : '') + (istGesperrt(a) ? ' gesperrt' : '');
+      b.append(element('span', (istGesperrt(a) ? '⛔ ' : '') + a.id), element('small', 'Level ' + (a.lvl ?? 1) + (a.isAdmin ? ' · Admin' : '')));
+      b.addEventListener('click', () => oeffneProfil(a.id));
+      return b;
+    }));
+  }
 
-    const rows = agentsCache.filter(a => a.id.toLowerCase().includes(filter));
-    if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="opacity:.5;">Keine Treffer.</td></tr>';
+  const PROFIL_WERTE = [['lvl', 'Level', 'var(--neon)'], ['xp', 'XP (0–99)', 'var(--neon)'], ['credits', '💰 Credits', 'var(--credits-color)'],
+    ['materiezellen', '🧬 Materiezellen', 'var(--mz-color)'], ['chronoszellen', '⏳ Chronos-Zellen', 'var(--chronos-color)']];
+  const KW = [['bm', 'Baumaterial', '#d8c48a'], ['ez', 'Energiezellen', '#8fd070'], ['fz', 'Flux-Zellen', '#8fe8dc']];
+  const zahlVon = (profil, feld) => Number(feld === 'materiezellen' ? profil.materiezellen ?? profil.materialzellen : profil[feld]) || (feld === 'lvl' ? 1 : 0);
+  // Kehrseite: Stand beim Spieler plus das, was noch nicht verbucht ist.
+  async function leseSpieler(slug) {
+    const [basis, profilDoc] = await Promise.all([window.getDoc(window.doc(window.db, 'Agent - Base', slug)), window.getDoc(window.doc(window.db, 'agenten', slug))]);
+    const basisDaten = basis.exists() ? basis.data() : null, profil = profilDoc.exists() ? profilDoc.data() : {};
+    const k = (basisDaten && basisDaten.kehrseite) || {}, gabe = profil.kehrGabe || {};
+    const kehr = { warDort: !!k.warDrueben, wartet: false };
+    KW.forEach(([w]) => {
+      const offen = (Number(gabe[w]) || 0) - ((k.gabe && k.gabe[w]) || 0);
+      if (offen) kehr.wartet = true;
+      kehr[w] = Math.max(0, (Number(k[w]) || 0) + offen);
+    });
+    return { profil, basis: basisDaten, kehr };
+  }
+
+  let profilNr = 0;
+  async function oeffneProfil(slug) {
+    offenesProfil = slug;
+    const nr = ++profilNr, box = document.getElementById('spieler-profil');
+    document.getElementById('spieler-wahl').style.display = 'none';
+    box.style.display = '';
+    box.replaceChildren(element('div', 'Lade ' + slug + '...', 'opacity:.5; font-size:0.8em;'));
+    const knopf = (text, klick, klasse) => {
+      const b = element('button', text);
+      b.type = 'button';
+      b.className = 'btn' + (klasse ? ' ' + klasse : '');
+      b.addEventListener('click', klick);
+      return b;
+    };
+    const zurueck = knopf('◂ ANDEREN SPIELER WÄHLEN', zurListe);
+    let daten;
+    try { daten = await leseSpieler(slug); }
+    catch (e) {
+      console.error(e);
+      if (nr === profilNr) box.replaceChildren(zurueck, element('div', 'Fehler beim Laden: ' + e.message, 'color:var(--crit); font-size:0.8em; margin-top:10px;'));
       return;
     }
+    if (nr !== profilNr || offenesProfil !== slug) return;
+    const a = Object.assign({ id: slug }, daten.profil), gesperrt = istGesperrt(a);
+    const felder = {};
+    const werte = (liste, wertVon) => {
+      const gitter = element('div');
+      gitter.className = 'profil-werte';
+      liste.forEach(([name, titel, farbe]) => {
+        const label = element('label', titel, 'color:' + farbe + ';'), input = element('input');
+        input.type = 'number';
+        input.inputMode = 'numeric';
+        input.min = name === 'lvl' ? '1' : '0';
+        input.value = wertVon(name);
+        felder[name] = { input, vorher: input.value };
+        label.appendChild(input);
+        gitter.appendChild(label);
+      });
+      return gitter;
+    };
+    const teil = text => { const d = element('div', text); d.className = 'profil-teil'; return d; };
+    const reihe = (...knoepfe) => { const d = element('div'); d.className = 'profil-knoepfe'; d.append(...knoepfe); return d; };
 
-    rows.forEach(a => {
-      const tr = document.createElement('tr');
-      if (a.isAdmin) tr.classList.add('admin-row');
-      tr.dataset.agentId = a.id;
+    box.replaceChildren(zurueck,
+      element('div', slug + (a.isAdmin ? ' · ADMIN' : ''), 'font-size:1.15em; margin:14px 0 4px; overflow-wrap:anywhere;' + (a.isAdmin ? 'color:var(--warn);' : '')),
+      element('div', 'Letzter Login: ' + (a.lastSeen || '—') + (a.agentOrigin ? ' · ' + a.agentOrigin : ''), 'font-size:0.7em; opacity:.65;'));
+    if (gesperrt) box.appendChild(element('div', '⛔ Gesperrt bis ' + new Date(a.gesperrtBis).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }), 'color:var(--crit); font-size:0.8em; margin-top:6px;'));
+    box.append(teil('NORMALE BASIS'), werte(PROFIL_WERTE, feld => zahlVon(daten.profil, feld)), teil('KEHRSEITE'), werte(KW, w => daten.kehr[w]));
+    if (!daten.kehr.warDort) box.appendChild(element('div', 'War noch nicht auf der Kehrseite.', 'font-size:0.7em; color:#aaa; margin-top:6px;'));
+    if (daten.kehr.wartet) box.appendChild(element('div', 'Kehrseite: Eine Änderung ist noch nicht verbucht. Das passiert, sobald der Spieler in der Basis ist.', 'font-size:0.7em; color:#aaa; margin-top:6px;'));
+    box.appendChild(reihe(knopf('💾 SPEICHERN', () => speichereProfil(slug, felder))));
+    box.appendChild(teil('KONTO'));
+    const konto = [knopf('🔑 PASSWORT ÄNDERN', () => window.resetAgentPassword(slug))];
+    if (!a.isAdmin) konto.push(knopf(gesperrt ? 'ENTBANNEN' : '⛔ BANNEN', () => gesperrt ? window.entbanneAgent(slug) : window.banneAgent(slug), 'btn-crit'));
+    konto.push(knopf('🗑 LÖSCHEN', () => window.deleteAgentRow(slug), 'btn-crit'));
+    box.appendChild(reihe(...konto));
+  }
 
-      const nameTd = document.createElement('td');
-      nameTd.textContent = a.id;
-      tr.appendChild(nameTd);
-
-      const adminTd = document.createElement('td');
-      adminTd.textContent = a.isAdmin ? '✓' : '—';
-      tr.appendChild(adminTd);
-
-      tr.appendChild(numberCell('xp', a.xp ?? 0));
-      tr.appendChild(numberCell('lvl', a.lvl ?? 1));
-      // Abwärtskompatibel: alte Dokumente hatten das Feld "materialzellen" (Tippfehler).
-      const mzValue = (a.materiezellen !== undefined) ? a.materiezellen : (a.materialzellen ?? 0);
-      tr.appendChild(numberCell('credits', a.credits ?? 0, 'input-credits'));
-      tr.appendChild(numberCell('materiezellen', mzValue, 'input-mz'));
-      tr.appendChild(numberCell('chronoszellen', a.chronoszellen ?? 0, 'input-chronos'));
-
-      const lastSeenTd = document.createElement('td');
-      lastSeenTd.textContent = a.lastSeen || '—';
-      lastSeenTd.style.fontSize = '0.85em';
-      lastSeenTd.style.opacity = '0.7';
-      tr.appendChild(lastSeenTd);
-
-      const actionTd = document.createElement('td');
-      const btnWrap = document.createElement('div');
-      btnWrap.className = 'row-btns';
-      const saveBtn = document.createElement('button');
-      saveBtn.className = 'row-btn';
-      saveBtn.textContent = '💾';
-      saveBtn.title = 'Speichern';
-      saveBtn.onclick = () => saveRow(a.id, tr);
-      btnWrap.appendChild(saveBtn);
-
-      const pwBtn = document.createElement('button');
-      pwBtn.className = 'row-btn';
-      pwBtn.textContent = '🔑';
-      pwBtn.title = 'Passwort zurücksetzen';
-      pwBtn.onclick = () => resetAgentPassword(a.id);
-      btnWrap.appendChild(pwBtn);
-
-      const delBtn = document.createElement('button');
-      delBtn.className = 'row-btn btn-crit';
-      delBtn.textContent = '🗑';
-      delBtn.title = 'Profil löschen';
-      delBtn.onclick = () => deleteAgentRow(a.id);
-      btnWrap.appendChild(delBtn);
-
-      if (!a.isAdmin) {
-        const gesperrt = (a.gesperrtBis || 0) > Date.now();
-        const banBtn = document.createElement('button');
-        banBtn.className = 'row-btn btn-crit';
-        banBtn.textContent = gesperrt ? 'ENTBANNEN' : '⛔ BANNEN';
-        banBtn.onclick = () => gesperrt ? entbanneAgent(a.id) : banneAgent(a.id);
-        btnWrap.appendChild(banBtn);
-        if (gesperrt) {
-          nameTd.textContent = a.id + ' ⛔ noch ' + Math.ceil((a.gesperrtBis - Date.now()) / 86400000) + ' T';
-          nameTd.style.color = 'var(--crit)';
-        }
+  // Gespeichert wird nur, was im Formular geändert wurde. Zusätzlich zum neuen Wert steht der Unterschied im
+  // Profil (adminGabe, kehrGabe): Daran erkennt ein gerade laufendes Spiel die Änderung und überschreibt sie nicht.
+  async function speichereProfil(slug, felder) {
+    const neu = {};
+    for (const [name, f] of Object.entries(felder)) {
+      if (f.input.value === f.vorher) continue;
+      if (f.input.value.trim() === '' || !Number.isFinite(Number(f.input.value))) { zeigeMeldung('fehler', '✗ KEINE ZAHL', 'Ein geändertes Feld ist leer oder keine Zahl.'); return; }
+      neu[name] = Math.max(name === 'lvl' ? 1 : 0, Math.floor(Number(f.input.value)));
+    }
+    if ('xp' in neu) neu.xp = Math.min(99, neu.xp);
+    if (!Object.keys(neu).length) { zeigeMeldung('fehler', '✗ NICHTS GEÄNDERT', 'Ändere zuerst einen Wert.'); return; }
+    zeigeMeldung('warten', 'SPEICHERE...', slug);
+    const ok = await fuehreAus(async () => {
+      const jetzt = await leseSpieler(slug), aenderung = {}, gabe = {}, kehrGabe = {}, altFelder = {};
+      ['credits', 'materiezellen', 'chronoszellen'].forEach(feld => {
+        if (!(feld in neu)) return;
+        aenderung[feld] = neu[feld];
+        gabe[feld] = window.increment(neu[feld] - zahlVon(jetzt.profil, feld));
+      });
+      if (Object.keys(gabe).length) aenderung.adminGabe = gabe;
+      if ('lvl' in neu || 'xp' in neu) {
+        aenderung.lvl = neu.lvl ?? zahlVon(jetzt.profil, 'lvl');
+        aenderung.xp = neu.xp ?? zahlVon(jetzt.profil, 'xp');
+        aenderung.adminLvlAm = Date.now();
       }
-
-      actionTd.appendChild(btnWrap);
-      tr.appendChild(actionTd);
-
-      tbody.appendChild(tr);
-    });
+      KW.forEach(([w]) => { if (w in neu && neu[w] !== jetzt.kehr[w]) kehrGabe[w] = window.increment(neu[w] - jetzt.kehr[w]); });
+      if (Object.keys(kehrGabe).length) aenderung.kehrGabe = kehrGabe;
+      if (Object.keys(aenderung).length) await window.setDoc(window.doc(window.db, 'agenten', slug), aenderung, { merge: true });
+      // Sehr alte Konten haben Credits noch zusätzlich bei der Basis stehen; beim Laden gewänne der höhere Wert.
+      if (jetzt.basis && 'credits' in neu && jetzt.basis.credits !== undefined) altFelder.credits = neu.credits;
+      if (jetzt.basis && 'materiezellen' in neu && jetzt.basis.mz !== undefined) altFelder.mz = neu.materiezellen;
+      if (Object.keys(altFelder).length) await window.setDoc(window.doc(window.db, 'Agent - Base', slug), altFelder, { merge: true });
+      const eintrag = agentsCache.find(x => x.id === slug);
+      if (eintrag) ['lvl', 'xp', 'credits', 'materiezellen', 'chronoszellen'].forEach(f => { if (f in neu) eintrag[f] = neu[f]; });
+    }, slug + ': gespeichert.');
+    if (ok && offenesProfil === slug) oeffneProfil(slug);
   }
 
   window.resetAgentPassword = function(agentId) {
@@ -674,7 +696,7 @@
       const antwort = await window.callFunction('adminSperren', { targetAgentName: agentId, tage: tage });
       const a = agentsCache.find(x => x.id === agentId);
       if (a) a.gesperrtBis = antwort.data.bis;
-      renderTable();
+      zeigeSpielerBereich();
       zeigeMeldung('erfolg', tage ? '✓ GEBANNT' : '✓ ENTBANNT', tage
         ? '"' + agentId + '" ist gesperrt bis ' + new Date(antwort.data.bis).toLocaleString('de-DE') + '.'
         : '"' + agentId + '" kann sich wieder anmelden.');
@@ -707,7 +729,7 @@
     // Ab hier ist gelöscht - ein Fehler beim Neuzeichnen darf nicht als "fehlgeschlagen" erscheinen.
     zeigeMeldung('erfolg', '✓ GELÖSCHT', 'Profil "' + agentId + '" wurde vollständig gelöscht.');
     agentsCache = agentsCache.filter(a => a.id !== agentId);
-    renderTable();
+    zeigeSpielerBereich();
     plotMap();
   };
 
@@ -862,67 +884,6 @@
     fuelle('wh-minute', Array.from({ length: 12 }, (_, i) => [String(i * 5), zwei(i * 5) + ' Min']));
   }
 
-  // --- Kehrseite: Baumaterial und Zellen ---
-  const KW = [['bm', 'Baumaterial'], ['ez', 'Energiezellen'], ['fz', 'Flux-Zellen']];
-  function fuelleKehrwahl() {
-    const sel = document.getElementById('kw-spieler');
-    const bisher = sel.value;
-    sel.textContent = '';
-    agentsCache.map(a => a.id).sort().forEach(id => { const o = element('option', id); o.value = id; sel.appendChild(o); });
-    if (agentsCache.some(a => a.id === bisher)) sel.value = bisher;
-    zeigeKehrStand();
-  }
-  // Stand beim Spieler plus das, was noch nicht verbucht ist.
-  async function leseKehrStand(slug) {
-    const [basis, profil] = await Promise.all([window.getDoc(window.doc(window.db, 'Agent - Base', slug)), window.getDoc(window.doc(window.db, 'agenten', slug))]);
-    const k = (basis.exists() && basis.data().kehrseite) || {}, gabe = (profil.exists() && profil.data().kehrGabe) || {};
-    const stand = { warDort: !!k.warDrueben, offen: false };
-    KW.forEach(([w]) => {
-      const wartet = (Number(gabe[w]) || 0) - ((k.gabe && k.gabe[w]) || 0);
-      if (wartet) stand.offen = true;
-      stand[w] = Math.max(0, (Number(k[w]) || 0) + wartet);
-    });
-    return stand;
-  }
-  async function zeigeKehrStand() {
-    const slug = document.getElementById('kw-spieler').value, box = document.getElementById('kw-stand');
-    if (!slug) { box.textContent = ''; return; }
-    box.textContent = 'Lese Stand...';
-    try {
-      const s = await leseKehrStand(slug);
-      if (document.getElementById('kw-spieler').value !== slug) return; // inzwischen jemand anderes gewählt
-      box.textContent = '';
-      box.appendChild(element('div', KW.map(([w, name]) => name + ': ' + s[w]).join(' · '), 'color:var(--neon);'));
-      if (s.offen) box.appendChild(element('div', 'Noch nicht verbucht. Das passiert, sobald der Spieler in der Basis ist.', 'color:#aaa;'));
-      if (!s.warDort) box.appendChild(element('div', 'War noch nicht auf der Kehrseite.', 'color:#aaa;'));
-    } catch (e) {
-      console.error(e);
-      box.textContent = e.message;
-    }
-  }
-  document.getElementById('kw-spieler').addEventListener('change', zeigeKehrStand);
-  async function aendereKehrWaehrung(richtung) {
-    const slug = document.getElementById('kw-spieler').value;
-    const mengen = KW.map(([w, name]) => ({ w, name, n: Math.max(0, Math.floor(Number(document.getElementById('kw-' + w).value) || 0)) }));
-    if (!slug || !mengen.some(m => m.n)) { zeigeMeldung('fehler', '✗ NICHTS EINGETRAGEN', 'Trag bei mindestens einer Währung eine Menge ein.'); return; }
-    await fuehreAus(async () => {
-      const stand = await leseKehrStand(slug), aenderung = {}, texte = [];
-      mengen.forEach(m => {
-        const n = richtung > 0 ? m.n : Math.min(m.n, stand[m.w]); // weg geht nur, was da ist
-        if (!n) return;
-        aenderung[m.w] = window.increment(richtung * n);
-        texte.push((richtung > 0 ? '+' : '−') + n + ' ' + m.name);
-      });
-      if (!texte.length) throw new Error('Davon hat "' + slug + '" nichts.');
-      await window.setDoc(window.doc(window.db, 'agenten', slug), { kehrGabe: aenderung }, { merge: true });
-      KW.forEach(([w]) => { document.getElementById('kw-' + w).value = ''; });
-      zeigeMeldung('erfolg', '✓ ERLEDIGT', slug + ': ' + texte.join(', '));
-    });
-    zeigeKehrStand();
-  }
-  document.getElementById('kw-plus').addEventListener('click', () => aendereKehrWaehrung(1));
-  document.getElementById('kw-minus').addEventListener('click', () => aendereKehrWaehrung(-1));
-
   function fuelleSpielerwahl() {
     const sel = document.getElementById('wh-spieler');
     const bisher = sel.value;
@@ -989,40 +950,6 @@
     const name = await zeigeMeldung('eingabe', 'ALLIANZ UMBENENNEN', 'Neuer Name für "' + m.allianzName + '":', 'UMBENENNEN');
     if (!name) return;
     await fuehreAus(() => window.setDoc(window.doc(window.db, 'allianzen', m.allianzId), { name: name.slice(0, 40) }, { merge: true }), 'Die Allianz heißt jetzt "' + name.slice(0, 40) + '".');
-  }
-
-  function numberCell(field, value, extraClass) {
-    const td = document.createElement('td');
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.value = value;
-    input.dataset.field = field;
-    if (extraClass) input.classList.add(extraClass);
-    td.appendChild(input);
-    return td;
-  }
-
-  async function saveRow(agentId, tr) {
-    const getVal = (field) => Number(tr.querySelector(`input[data-field="${field}"]`).value) || 0;
-    const xp = getVal('xp'), lvl = getVal('lvl'), credits = getVal('credits'), materiezellen = getVal('materiezellen'), chronoszellen = getVal('chronoszellen');
-
-    try {
-      // Credits/Materiezellen/Chronos-Zellen sind fusioniert: es gibt nur noch EINEN Wert pro
-      // Agent, gespeichert im kanonischen Profil-Dokument "agenten" (nicht mehr zusätzlich in
-      // "Agent - Base" - das enthält nur noch Raum-/Grid-Daten).
-      await window.setDoc(window.doc(window.db, "agenten", agentId), {
-        xp, lvl, credits, materiezellen, chronoszellen
-      }, { merge: true });
-
-      tr.classList.remove('save-flash');
-      void tr.offsetWidth; // reflow, damit die Animation erneut abspielt
-      tr.classList.add('save-flash');
-    } catch (e) {
-      console.error('Speicherfehler (agenten/' + agentId + '):', e);
-      zeigeMeldung('fehler', '✗ SPEICHERN FEHLGESCHLAGEN', '"' + agentId + '": ' + e.message +
-        '\n\nHäufigste Ursache: Dein eigenes Admin-Profil-Dokument (agenten/' + (currentAdminName ? window.agentSlug(currentAdminName) : '<dein-name>') +
-        ') hat "isAdmin" nicht auf true gesetzt, oder die Firestore-Regeln wurden noch nicht (neu) veröffentlicht.');
-    }
   }
 
   // --- Karte ---

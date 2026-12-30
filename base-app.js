@@ -1559,7 +1559,8 @@
 
 
                 if (snap1 && snap1.exists() && snap1.data().lvl) maxLevel = Math.max(maxLevel, snap1.data().lvl);
-                if (snap2 && snap2.exists() && snap2.data().lvl) maxLevel = Math.max(maxLevel, snap2.data().lvl);
+                // Hat die Spielleitung das Level gesetzt, gilt nur noch das Profil.
+                if (!(snap1 && snap1.exists() && snap1.data().adminLvlAm) && snap2 && snap2.exists() && snap2.data().lvl) maxLevel = Math.max(maxLevel, snap2.data().lvl);
 
                 gameState.userLevel = maxLevel;
 
@@ -1612,10 +1613,11 @@
                 basisGeladen = true; // ab hier darf gespeichert werden
                 // Stellt die Spielleitung den Stand wieder her, sofort neu laden statt darüberzuspeichern.
                 const marke = (snap1 && snap1.exists() && snap1.data().wiederhergestelltAm) || 0;
+                merkeAdminStand(snap1 && snap1.exists() ? snap1.data() : {});
                 if (window.onSnapshot) window.onSnapshot(window.doc(window.db, "agenten", window.agentSlug(currentAgentName)), (s) => {
                     if (s.exists()) testTempo = !s.data().testTempoAus;
                     if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { basisGeladen = false; window.location.reload(); }
-                    else if (s.exists()) uebernimmKehrGabe(s.data().kehrGabe);
+                    else if (s.exists()) { uebernimmKehrGabe(s.data().kehrGabe); uebernimmAdminStand(s.data()); }
                 });
                 // Reale, seit dem letzten Speichern vergangene Zeit sofort nachholen (auch wenn
                 // die Seite zwischenzeitlich Stunden geschlossen war). Ein ungewolltes Herumspringen
@@ -1663,6 +1665,33 @@
         gameState.kehrseite = k;
         saveGameState();
         if (window.kehrseiteAuffrischen) window.kehrseiteAuffrischen();
+    }
+
+    // Ändert die Spielleitung Credits, Zellen oder das Level, während die Basis offen ist, wird genau der Unterschied
+    // übernommen. Sonst schriebe das nächste Speichern den alten Wert wieder darüber.
+    let adminVerbucht = null, adminLvlAm = 0;
+    function merkeAdminStand(profil) {
+        adminVerbucht = Object.assign({}, profil.adminGabe);
+        adminLvlAm = profil.adminLvlAm || 0;
+    }
+    function uebernimmAdminStand(profil) {
+        if (!basisGeladen || !adminVerbucht) return;
+        let neu = false;
+        [['credits', 'credits'], ['materiezellen', 'materieZellen'], ['chronoszellen', 'chronosZellen']].forEach(([feld, name]) => {
+            const summe = Number(profil.adminGabe && profil.adminGabe[feld]) || 0, dazu = summe - (adminVerbucht[feld] || 0);
+            if (!dazu) return;
+            adminVerbucht[feld] = summe;
+            gameState[name] = Math.max(0, (gameState[name] || 0) + dazu);
+            neu = true;
+        });
+        if ((profil.adminLvlAm || 0) > adminLvlAm) {
+            adminLvlAm = profil.adminLvlAm;
+            gameState.userLevel = profil.lvl || 1;
+            neu = true;
+        }
+        if (!neu) return;
+        updateUI();
+        saveGameState();
     }
 
     async function saveGameState() {

@@ -694,6 +694,28 @@ window.startGlobalNotification = function() {
     // Solange das so ist, stehen Level und Highscores noch auf den Startwerten.
     window.fortschrittFehlt = () => !!window.agentName && fortschrittVon !== window.agentName;
     let wiederherstellungBeobachtet = false;
+    // Ändert die Spielleitung Credits, Zellen oder das Level, während das Terminal offen ist, wird das übernommen.
+    // Sonst schriebe das nächste Speichern den alten Wert wieder darüber.
+    let adminVerbucht = {}, adminLvlAm = 0;
+    function uebernimmAdminStand(profil) {
+        let neu = false;
+        [['credits', 'playerCredits'], ['materiezellen', 'playerMateriezellen']].forEach(([feld, name]) => {
+            const summe = Number(profil.adminGabe && profil.adminGabe[feld]) || 0, dazu = summe - (adminVerbucht[feld] || 0);
+            if (!dazu) return;
+            adminVerbucht[feld] = summe;
+            window[name] = Math.max(0, (window[name] || 0) + dazu);
+            neu = true;
+        });
+        if ((profil.adminLvlAm || 0) > adminLvlAm) {
+            adminLvlAm = profil.adminLvlAm;
+            window.playerLevel = gespeichertesLevel = profil.lvl || 1;
+            window.playerXP = profil.xp || 0;
+            neu = true;
+        }
+        if (!neu) return;
+        window.updateUI();
+        window.saveProgress();
+    }
 
     // Zuletzt gespeichertes Level. Die Datenbank lässt kein Level sinken und höchstens 3 auf einmal steigen.
     let gespeichertesLevel = 1;
@@ -900,11 +922,16 @@ window.startGlobalNotification = function() {
                 }
             }
             fortschrittVon = window.agentName;
+            const profil = docSnap.exists() ? docSnap.data() : {};
+            adminVerbucht = Object.assign({}, profil.adminGabe);
+            adminLvlAm = profil.adminLvlAm || 0;
             if (!wiederherstellungBeobachtet && window.onSnapshot) {
+                const beobachtet = window.agentSlug(window.agentName);
                 wiederherstellungBeobachtet = true;
                 const marke = (docSnap.exists() && docSnap.data().wiederhergestelltAm) || 0;
                 window.onSnapshot(agentRef, (s) => {
                     if (s.exists() && (s.data().wiederhergestelltAm || 0) > marke) { fortschrittVon = ''; window.location.reload(); }
+                    else if (s.exists() && fortschrittVon && window.agentSlug(fortschrittVon) === beobachtet) uebernimmAdminStand(s.data());
                 });
             }
             if (offeneXP) { const xp = offeneXP; offeneXP = 0; window.updateXP(xp); }
@@ -991,7 +1018,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261230zh'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261230zi'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
