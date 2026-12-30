@@ -236,7 +236,11 @@
         #kehrseite .ks-dunkel { position:absolute; inset:0; z-index:20; background:radial-gradient(circle at 50% 30%, rgba(0,4,10,0.6), rgba(0,0,4,0.88)); transition:opacity 0.6s; pointer-events:none; }
         #kehrseite .ks-szene.hell .ks-dunkel { opacity:0; }
         #kehrseite .ks-szene.nacht:not(.hell) .ks-dunkel { background:radial-gradient(circle at 50% 30%, rgba(30,10,60,0.55), rgba(8,0,24,0.88)); }
-        #kehrseite .ks-begleiter { position:absolute; left:3%; bottom:10px; z-index:25; width:30px; height:66px; pointer-events:none; }
+        #kehrseite .ks-begleiter { position:absolute; left:3%; bottom:10px; z-index:25; width:30px; height:66px; pointer-events:auto; cursor:pointer; }
+        #kehrseite .ks-begleiter::after { content:''; position:absolute; inset:-30px -30px -14px; }
+        #kehrseite .ks-begleiter.gewaehlt .bunker-figure::before { background:#ff8800; box-shadow:0 0 12px #ff8800; }
+        #kehrseite .ks-begleiter.gewaehlt .bunker-figure::after { background:#cc6600; }
+        #kehrseite .ks-wahl { position:sticky; bottom:-14px; z-index:40; margin:0; padding:10px; border:1px solid #ff8800; border-radius:5px; background:#1a1206; text-align:center; font-size:12px; line-height:1.5; color:#ffb866; }
         #kehrseite .ks-begleiter .bunker-figure { position:absolute; left:8px; bottom:0; transform:scale(2); transform-origin:bottom center; }
         #kehrseite .ks-klein .ks-begleiter { left:30px; bottom:8px; transform:scale(0.55); transform-origin:bottom left; }
         #kehrseite .ks-ding { position:absolute; z-index:30; width:42px; height:42px; margin:-21px 0 0 -21px; padding:0; border:0; background:none; box-shadow:none; cursor:pointer; }
@@ -283,7 +287,7 @@
     document.head.appendChild(stil);
 
     // ---------- Fenster ----------
-    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0;
+    let fenster = null, mitte = null, stromAnzeige = null, meldung = null, meldungUhr = 0, inUebersicht = true;
     let uhren = [];
     const stoppeUhren = () => { uhren.forEach(u => { clearInterval(u); clearTimeout(u); }); uhren = []; };
 
@@ -307,6 +311,7 @@
         const spalte = el('div', 'ks-spalte');
         mitte.appendChild(spalte);
         fenster.classList.toggle('hell', erhellt());
+        inUebersicht = false;
         neu(spalte);
         kopfStrom();
         mitte.scrollTop = 0;
@@ -319,7 +324,7 @@
         const zu = el('button', 'ks-zu', '✕');
         zu.type = 'button';
         zu.setAttribute('aria-label', 'Schließen');
-        zu.onclick = () => window.closeKehrseite();
+        zu.onclick = () => inUebersicht ? window.closeKehrseite() : hoch();
         stromAnzeige = el('div', 'ks-strom');
         kopf.append(el('div', 'ks-titel', 'KEHRSEITE'), stromAnzeige, zu);
         mitte = el('div', 'ks-mitte');
@@ -331,14 +336,20 @@
 
     // ---------- Übersicht: die eigene Basis, Etage für Etage, links der Aufzug ----------
     const stockwerk = ort => ort === 'tor' ? raeume().length : Math.max(0, raeume().findIndex(r => r.id === ort));
-    // fahrt: { von, nach } - dann steigt der Agent ein, fährt und geht am Ziel in den Raum.
+    let vorgewaehlt = false; // in einem Raum angetippt: in der Übersicht gleich ausgewählt
+    // fahrt: { von, nach, bleiben } - dann steigt der Agent ein, fährt und geht am Ziel in den Raum.
     function uebersicht(box, fahrt) {
+        inUebersicht = true;
+        let gewaehlt = false;
+        const hinweis = el('p', 'ks-wahl', 'Tippe den Raum an, in den ' + agentName() + ' fahren soll (1 Strom).');
         const s = stand(), liste = raeume(), alle = liste.flatMap(r => r.funde), bis = grenze(), dabei = mitBegleiter();
         box.appendChild(el('p', 'ks-satz', erhellt() ? 'Das Licht brennt. Es ist still, aber nicht mehr leer.'
             : !dabei ? 'Der Aufzug hängt fest. Ohne deinen Starter-Agent kannst du dich hier nur umsehen.'
             : istNacht() ? 'Es ist Nacht. Irgendwo weiter unten knarrt es.' : 'Der Aufzug läuft wieder. Hier war sehr lange niemand.'));
         box.appendChild(knopf('ERMITTLUNGSTAFEL · ' + s.erkenntnisse.length + ' / ' + daten().erkenntnisse.length, '', () => zeige(tafel)));
         box.appendChild(el('p', 'ks-satz', 'Funde: ' + alle.filter(gefunden).length + ' / ' + alle.length));
+
+        if (dabei) box.appendChild(el('p', 'ks-satz', 'Losschicken: erst den Starter-Agent antippen, dann den Raum. Jede Fahrt kostet 1 Strom.'));
 
         const bunker = el('div', 'ks-bunker'), schacht = el('div', 'ks-schacht'), stockwerke = el('div', 'ks-stockwerke');
         const kabine = el('div', 'ks-aufzug' + (!dabei ? ' tot' : s.lampeAus ? '' : ' an'));
@@ -374,7 +385,13 @@
             if (raetsel) info.appendChild(el('em', '', 'Etwas versperrt den Weg'));
             else if (neu) info.appendChild(el('em', '', 'Neu zugänglich'));
             etage.append(bild, info);
-            if (offen) etage.onclick = () => { ton(700, 0.05); betrete(raum); };
+            etage.onclick = () => {
+                if (gewaehlt && !offen) return melde('Dort ist noch alles verschüttet.');
+                if (!offen) return;
+                if (gewaehlt && s.platz !== raum.id) return fahre(raum.id, true);
+                ton(700, 0.05);
+                betrete(raum);
+            };
             stockwerke.appendChild(etage);
             vorschauen.push([vor, raum.typ]);
             if ((dabei ? s.platz : s.ort) === raum.id) ziel = etage;
@@ -383,11 +400,29 @@
         bild.innerHTML = torBild(erhellt()) + (figurHier('tor') ? begleiterFigur() : '');
         info.append(el('b', '', 'DAS TOR'), el('span', '', 'Zurück'));
         tor.append(bild, info);
-        tor.onclick = () => { ton(400, 0.08); zeige(torAnsicht); };
+        tor.onclick = () => {
+            if (gewaehlt && s.platz !== 'tor') return fahre('tor', true);
+            ton(400, 0.08);
+            zeige(torAnsicht);
+        };
         stockwerke.appendChild(tor);
         if (dabei && s.platz === 'tor') ziel = tor;
         box.appendChild(bunker);
         vorschauen.forEach(([vor, typ]) => moebliere(vor, typ));
+        const figur = bunker.querySelector('.ks-begleiter');
+        const waehle = an => {
+            gewaehlt = an;
+            figur.classList.toggle('gewaehlt', an);
+            if (an) box.appendChild(hinweis); else hinweis.remove();
+            ton(an ? 800 : 300, 0.05);
+            // Steht er noch nicht beim offenen Raum, rückt der gleich ins Bild.
+            const offen = raeume()[grenze()];
+            if (an && !erhellt() && s.platz !== offen.id) bunker.querySelector('.ks-etage[data-raum="' + offen.id + '"]').scrollIntoView({ block: 'center', behavior: 'smooth' });
+        };
+        if (figur) figur.onclick = e => { e.stopPropagation(); waehle(!gewaehlt); };
+        const gleichWaehlen = vorgewaehlt && !!figur;
+        vorgewaehlt = false;
+        if (gleichWaehlen) setTimeout(() => { if (figur.isConnected) waehle(true); }, 60);
         if (fahrt) spieleFahrt(bunker, kabine, fahrt);
         else if (ziel && zurueckZurEtage) setTimeout(() => ziel.scrollIntoView({ block: 'center' }), 0);
         zurueckZurEtage = false;
@@ -432,24 +467,35 @@
             gehe(imKorb(nach), imRaum(nach));
             ton(880, 0.12);
         });
-        spaeter(1700 + dauer, () => ankunft(fahrt.nach));
+        spaeter(1700 + dauer, () => {
+            if (!fahrt.bleiben) return ankunft(fahrt.nach);
+            const hoehe = mitte.scrollTop;
+            zeige(uebersicht);
+            mitte.scrollTop = hoehe;
+        });
     }
     function ankunft(ort) {
         const raum = raeume().find(r => r.id === ort);
         if (raum) betrete(raum); else zeige(torAnsicht);
     }
     // Schickt den Starter-Agent ins Stockwerk "ziel" (Raum-Kürzel oder 'tor').
-    function fahre(ziel) {
+    function fahre(ziel, bleiben) {
         const s = stand(), von = s.platz;
         if (!mitBegleiter()) return;
         if (von === ziel) return ankunft(ziel);
+        if (!verbrauche(1)) return;
         s.platz = ziel; // gilt sofort, auch wenn man die Fahrt nicht zu Ende ansieht
         if (ziel !== 'tor') s.ort = ziel;
         sichern();
         zurueckZurEtage = false;
-        zeige(b => uebersicht(b, { von, nach: ziel }));
+        zeige(b => uebersicht(b, { von, nach: ziel, bleiben }));
     }
-    const fahrKnopf = (ziel, beschriftung) => knopf(beschriftung || '▼ ' + agentName() + ' hierher schicken', 'warm', () => fahre(ziel));
+    const fahrKnopf = (ziel, beschriftung) => knopf((beschriftung || '▼ ' + agentName() + ' hierher schicken') + ' (1 Strom)', 'warm', () => fahre(ziel));
+    // Auch in der großen Ansicht: den Agenten antippen, dann in der Übersicht den Raum.
+    const antippbar = szene => {
+        const figur = szene.querySelector('.ks-begleiter');
+        if (figur) figur.onclick = e => { e.stopPropagation(); vorgewaehlt = true; hoch(); };
+    };
 
     function betrete(raum) {
         const s = stand();
@@ -480,6 +526,7 @@
         szene.setAttribute('role', 'button');
         szene.onclick = () => window.torDurchgang({ zurueck: true }, () => window.closeKehrseite());
         box.appendChild(szene);
+        antippbar(szene);
         if (agentHier('tor')) box.appendChild(knopf(agentName() + ' zurückschicken', 'warm', () => window.schickeStarterZurueck()));
         else if (mitBegleiter()) box.appendChild(fahrKnopf('tor'));
         else box.appendChild(el('p', 'ks-satz', 'Dein Starter-Agent ist in der Basis. Steht er dort vor dem Tor, nimmst du ihn mit.'));
@@ -510,6 +557,7 @@
             szene.appendChild(p);
         });
         box.appendChild(szene);
+        antippbar(szene);
         moebliere(innen, raum.typ);
 
         if (!da) {
@@ -860,6 +908,13 @@
         stromUhr = setInterval(kopfStrom, 5000);
     };
     window.closeKehrseite = function () {
+        // Zurück-Taste (backnav.js hat den Eintrag dann schon entnommen): erst aus dem Raum zur Übersicht.
+        const stapel = window._backStack || [];
+        if (fenster && fenster.style.display !== 'none' && !inUebersicht && stapel[stapel.length - 1] !== 'closeKehrseite') {
+            hoch();
+            setTimeout(() => { stapel.push('closeKehrseite'); history.pushState({ zurueckTiefe: stapel.length }, '', location.href); }, 0);
+            return;
+        }
         clearInterval(stromUhr);
         stoppeUhren();
         if (fenster) fenster.style.display = 'none';
