@@ -2618,9 +2618,35 @@
             assignBtn.disabled = false;
             assignBtn.innerText = 'AGENT ZUWEISEN';
         }
+        window.zeigeAgentTat(assignBtn, agentTat(agent));
 
         zeigeChefKnopf(agent, assignBtn);
         overlay.style.display = 'flex';
+    };
+
+    // Was ein Agent gerade macht, steht klein im Zuweisen-Knopf. Am Zuweisen selbst ändert das nichts.
+    function agentTat(agent) {
+        const rest = formatAgentCountdown(agent), noch = rest ? ' · noch ' + rest : '';
+        const was = {
+            waiting_in_quartiere: 'Wartet in den Quartieren',
+            spur_rueckweg: 'Bringt einen Fund zurück',
+            working: agent.spurArtefakt ? 'Erforscht eine Spur' : 'Arbeitet: ' + agent.location,
+            forge_ready: 'Bereit für die Zeitreise',
+            journey_mission: 'Auf Zeitreise',
+            journey_forge_return: 'Zurück von der Zeitreise',
+            journey_dekontam: 'In der Dekontamination',
+            journey_archiv: 'Archiviert Funde'
+        }[agent.state];
+        return was ? was + noch : '';
+    }
+    window.zeigeAgentTat = function(knopf, text) {
+        const alt = knopf.querySelector('.agent-tat');
+        if (alt) alt.remove();
+        if (!text) return;
+        const zeile = document.createElement('span');
+        zeile.className = 'agent-tat';
+        zeile.textContent = text;
+        knopf.appendChild(zeile);
     };
 
     // Sobald der Starter-Agent einmal auf der Kehrseite war, darf ein anderer Agent zum Chef werden - genau einmal.

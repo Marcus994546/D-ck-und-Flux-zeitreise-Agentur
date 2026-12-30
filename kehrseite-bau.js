@@ -173,8 +173,13 @@ window.kehrseiteBau = function (K) {
         if (ort === 'o') return !laeuft('ruhe') && !bauStand().ausgeruht.includes(id) ? 'ruhe' : '';
         return ort === 'fg' && !laeuft('forge') ? 'forge' : '';
     }
-    const TUT = { truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht', schacht: 'Untersucht den Aufzug', antrieb: 'Repariert den Aufzug', kabine: 'Repariert den Aufzug' };
+    const TUT = { schutt: 'Räumt Schutt', flick: 'Repariert', forge: 'In der Time Forge', truemmer: 'Sucht Material', ruhe: 'Ruht sich aus', forschen: 'Forscht', schacht: 'Untersucht den Aufzug', antrieb: 'Repariert den Aufzug', kabine: 'Repariert den Aufzug' };
     const auftragVon = id => bauStand().jobs.find(x => x.a === id);
+    function tat(id) { // fürs Agentenprofil: was, wo, wie lange noch
+        const j = auftragVon(id);
+        if (!j) return '';
+        return (TUT[j.t] || 'Arbeitet') + (j.t === 'truemmer' ? '' : ' · ' + raumName(j.r)) + (reif(j) ? ' · fertig, noch abholen' : ' · noch ' + restText(j.e - Date.now()));
+    }
     function taetigkeit(id) {
         const j = bauStand().jobs.find(x => x.a === id);
         return j ? (reif(j) ? 'Erst abholen' : TUT[j.t] || 'Arbeitet gerade') : '';
@@ -1195,7 +1200,7 @@ window.kehrseiteBau = function (K) {
             return j ? (reif(j) ? 'Aufzug: fertig, abholen' : 'Aufzug: noch ' + restText(j.e - Date.now()))
                 : liftStufe() >= 3 ? 'Aufzug ansehen' : liftStufe() ? 'Aufzug reparieren' : 'Aufzug untersuchen';
         },
-        NUTZEN, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
+        NUTZEN, tat, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom: () => fertig('tr') ? 30 : 20,
         taktMinuten: () => fertig('h') ? 20 : 30,
         aufgebautZahl: () => bauStand().aufgebaut.length

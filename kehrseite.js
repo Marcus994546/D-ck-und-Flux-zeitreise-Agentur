@@ -274,6 +274,7 @@
         const menue = document.getElementById('agent-info-popup'), knopfZu = document.getElementById('agent-info-assign-btn');
         if (!menue || !knopfZu) return;
         menue.style.zIndex = '61000';
+        window.zeigeAgentTat(knopfZu, bau.tat(a.id));
         knopfZu.onclick = () => { window.closeAgentInfoPopup(); zuweisen(); };
     }
 
@@ -1076,8 +1077,9 @@
         const chef = document.getElementById('agent-info-chef-btn');
         if (chef) chef.style.display = 'none'; // befördert wird nur in der Basis
         const tut = bau.taetigkeit(id);
-        if (tut && !bau.suchtNoch(id)) { knopfZu.disabled = true; knopfZu.innerText = tut; knopfZu.onclick = null; }
+        if (tut && !bau.suchtNoch(id)) { knopfZu.disabled = true; knopfZu.innerText = 'Beschäftigt'; knopfZu.onclick = null; }
         else knopfZu.onclick = () => { window.closeAgentInfoPopup(); waehle(id); };
+        window.zeigeAgentTat(knopfZu, bau.tat(id));
     }
     function schickeHelfer(id, ort) {
         abwaehlen();
