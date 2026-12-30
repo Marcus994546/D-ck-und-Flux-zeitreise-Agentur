@@ -656,6 +656,7 @@
     const GANG_MS = Math.round((RAUM_X - TUER_X + Math.hypot(TUER_X - KORB_X, FUSS_Y - KORB_Y)) * MS_PRO_PIXEL);
     const TUER_MS = Math.round((RAUM_X - TUER_X) * MS_PRO_PIXEL); // davon der Weg bis zur Aufzugtür
     const SANFT = 'cubic-bezier(0.4, 0, 0.2, 1)'; // wie der Aufzug der Basis
+    const AUSSTEIGEN_MS = 200 + GANG_MS - TUER_MS + 150; // so lange steht er nach der Ankunft, bis der Schacht frei ist
     // Jede Fahrt hat feste Zeitpunkte und läuft weiter, auch wenn gerade ein Raum offen ist. Neue Fahrten
     // reihen sich hinten ein: Der Aufzug fährt erst zu Ende und springt nie.
     let fahrtUhr = 0, korbEtage = null, beruehrt = 0;
@@ -689,7 +690,7 @@
         const jetzt = Date.now(), eigene = fahrten.filter(f => f.id === id).pop(), letzte = fahrten[fahrten.length - 1];
         if (eigene) von = eigene.nach; // er ist noch unterwegs: erst ankommen, dann weiter
         const start = eigene ? Math.max(jetzt, eigene.ende) : jetzt;
-        const korbStart = letzte ? Math.max(jetzt, letzte.an + 200) : jetzt, korbVon = letzte ? letzte.etNach : korbEtage;
+        const korbStart = letzte ? Math.max(jetzt, letzte.an + AUSSTEIGEN_MS) : jetzt, korbVon = letzte ? letzte.etNach : korbEtage;
         const etVon = stockwerk(von), etNach = stockwerk(nach);
         const da = korbStart + (korbVon === etVon ? 0 : 600 + 200 * Math.abs(korbVon - etVon)); // leer fährt er flotter
         const los = Math.max(da, start); // bis der Aufzug da ist, wird in der Raummitte gewartet
