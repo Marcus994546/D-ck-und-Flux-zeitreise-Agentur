@@ -1028,7 +1028,53 @@ window.kehrseiteBau = function (K) {
         box.appendChild(absatz('Eine Stunde Pause. Der nächste Auftrag geht danach doppelt so schnell.'));
         auftrag(box, 'ruhe', 'o', 'ausruhen lassen', 0);
     }
+    // Das Funkgerät im Funk-Relais: Die Nachricht ist vorgeschrieben, abschicken, Antwort, Kiste. Bezahlt und geliefert wird sofort
+    // beim Antippen; danach wird nur noch gezeigt, was ankommt. Ein Neuzeichnen mittendrin setzt an derselben Stelle fort.
+    const FUNK_ENDE = 3900;
+    let funkStart = 0;
+    function funk(box) {
+        const s = bauStand(), geliefert = s.funkTag === heute(), weg = Date.now() - funkStart, laeuft = geliefert && weg < FUNK_ENDE;
+        const feld = el('div', 'ks-funk' + (laeuft ? ' laeuft' : ''));
+        const spaet = (teil, ms) => {
+            if (laeuft) { teil.classList.add('ks-spaet'); teil.style.animationDelay = Math.round(ms - weg) + 'ms'; }
+            return teil;
+        };
+        const zeile = (klasse, wer, satz) => { const z = el('div', 'ks-funk-zeile ' + klasse); z.append(el('b', '', wer), el('span', '', satz)); return z; };
+        const welle = el('div', 'ks-funk-welle');
+        welle.innerHTML = '<svg viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 15h18l5-9 7 20 8-24 8 22 6-9h16l5-7 7 15 8-21 9 25 7-12h18l5-8 7 17 8-19 8 16 6-6h19"/></svg>';
+        feld.append(welle, zeile('raus', geliefert ? 'HORIZONT · gesendet ✓' : 'HORIZONT · Entwurf', 'Hier Horizont. Unser Baumaterial wird knapp. Wir erbitten eine Kiste Nachschub.'));
+        if (geliefert) {
+            const kiste = el('div', 'ks-funk-kiste');
+            kiste.innerHTML = '<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M4 10h40v26H4z" fill="#6b4f22" stroke="#e8c860" stroke-width="2"/><path d="M4 18h40M14 10v26M34 10v26" stroke="#e8c860" stroke-width="1.5"/><path d="M8 10l4-7h24l4 7" fill="none" stroke="#e8c860" stroke-width="2"/></svg>';
+            kiste.appendChild(el('span', '', '+' + NACHSCHUB_BM + ' Baumaterial · −' + K.zahlText(NACHSCHUB_CREDITS) + ' Credits'));
+            feld.append(spaet(zeile('rein', 'BASIS', 'Verstanden, Horizont. Die Kiste ist unterwegs.'), 1600), spaet(kiste, 3000));
+        }
+        box.appendChild(feld);
+        const fehlt = NACHSCHUB_CREDITS - (gameState.credits || 0);
+        if (!geliefert) box.appendChild(el('p', 'ks-preis', NACHSCHUB_BM + ' Baumaterial für ' + K.zahlText(NACHSCHUB_CREDITS) + ' Credits · einmal am Tag'));
+        box.appendChild(laeuft ? sperrKnopf('Funkverbindung steht …') : geliefert ? sperrKnopf('Heute schon geliefert')
+            : fehlt > 0 ? sperrKnopf('Dafür fehlen ' + K.zahlText(fehlt) + ' Credits') : knopf('NACHSCHUB ANFORDERN', 'warm', funken));
+    }
+    function funken() {
+        const s = bauStand();
+        if (s.funkTag === heute() || (gameState.credits || 0) < NACHSCHUB_CREDITS) return;
+        gameState.credits -= NACHSCHUB_CREDITS;
+        s.funkTag = heute();
+        s.bm += NACHSCHUB_BM;
+        funkStart = Date.now();
+        sichern();
+        if (typeof updateUI === 'function') updateUI();
+        K.holoNeu();
+        const piep = (ms, hoehe, lang) => setTimeout(() => ton(hoehe, lang), ms);
+        [700, 700, 1050].forEach((f, n) => piep(n * 130, f, 0.08)); // senden
+        [880, 660, 880].forEach((f, n) => piep(1600 + n * 140, f, 0.08)); // Antwort
+        piep(3000, 1200, 0.25); // die Kiste
+        setTimeout(() => surren([30, 40, 60]), 3000);
+        setTimeout(() => K.auffrischen(), FUNK_ENDE);
+        surren(40);
+    }
     const GERAETE = {
+        w: { teil: '.item-parabol-antenne', name: 'Parabolantenne', titel: 'FUNKGERÄT', fuellen: funk, hinweis: () => bauStand().funkTag === heute() ? 'Heute schon geliefert' : 'Nachschub anfordern' },
         o: { teil: '.item-offiziers-desk', name: 'Schreibtisch', titel: 'AUSRUHEN', fuellen: ausruhen, hinweis: () => {
             const j = jobsIn('o', 'ruhe')[0];
             return !j ? 'Jemanden ausruhen lassen' : reif(j) ? 'Ausgeruht, abholen' : 'Jemand ruht, noch ' + restText(j.e - Date.now());
@@ -1051,22 +1097,9 @@ window.kehrseiteBau = function (K) {
     function extras(box, raum, amGeraet) {
         const s = bauStand();
         if (raum.id === 'i' && !amGeraet) ladung(box);
-        if (raum.id === 'w') {
-            const fehlt = NACHSCHUB_CREDITS - (gameState.credits || 0);
-            const k = karte('NACHSCHUB AUS DER BASIS', absatz('Eine Kiste mit ' + NACHSCHUB_BM + ' Baumaterial für ' + K.zahlText(NACHSCHUB_CREDITS) + ' Credits. Einmal am Tag.'));
-            k.appendChild(s.funkTag === heute() ? sperrKnopf('Heute schon geliefert') : fehlt > 0 ? sperrKnopf('Dafür fehlen ' + K.zahlText(fehlt) + ' Credits')
-                : knopf('NACHSCHUB ANFUNKEN', 'warm', () => {
-                    if (s.funkTag === heute() || (gameState.credits || 0) < NACHSCHUB_CREDITS) return;
-                    gameState.credits -= NACHSCHUB_CREDITS;
-                    s.funkTag = heute();
-                    s.bm += NACHSCHUB_BM;
-                    sichern();
-                    if (typeof updateUI === 'function') updateUI();
-                    [700, 700, 1050].forEach((f, n) => setTimeout(() => ton(f, 0.08), n * 130));
-                    surren([30, 40, 60]);
-                    K.auffrischen();
-                    melde('Die Kiste ist da: +' + NACHSCHUB_BM + ' Baumaterial.');
-                }));
+        if (raum.id === 'w' && !amGeraet) {
+            const k = karte('NACHSCHUB AUS DER BASIS');
+            funk(k);
             box.appendChild(k);
         }
         if (raum.id === 'g' && !amGeraet) tausch(box);
@@ -1265,6 +1298,23 @@ window.kehrseiteBau = function (K) {
         @keyframes ks-strich { 0% { background:#fff; box-shadow:0 0 14px #fff3c0; transform:scaleY(1.4); } 100% { background:#e8c860; box-shadow:0 0 5px #e8c860; transform:scaleY(1); } }
         @keyframes ks-kern-laden { from { fill:#123a35; filter:none; transform:scale(0.85); } to { fill:#9fe8dc; filter:drop-shadow(0 0 14px #5fd0c0); transform:scale(1.12); } }
         @keyframes ks-kern-knall { 0% { fill:#fff; filter:drop-shadow(0 0 40px #fff); transform:scale(1.7); } 100% { fill:#e8c860; filter:drop-shadow(0 0 9px #e8c860); transform:scale(1); } }
+        #kehrseite .ks-funk { display:flex; flex-direction:column; gap:8px; margin:4px 0 8px; text-align:left; }
+        #kehrseite .ks-funk-welle { padding:4px 8px; border:1px solid #2f6f66; border-radius:4px; background:#06100d; }
+        #kehrseite .ks-funk-welle svg { display:block; width:100%; height:34px; }
+        #kehrseite .ks-funk-welle path { fill:none; stroke:#2f6f66; stroke-width:1.5; vector-effect:non-scaling-stroke; }
+        #kehrseite .ks-funk.laeuft .ks-funk-welle path { stroke:#8fe8dc; stroke-dasharray:40 14; animation:ks-funkwelle 0.6s linear infinite; }
+        #kehrseite .ks-funk-zeile { max-width:88%; padding:8px 10px; border:1px solid #3a422c; border-radius:6px; background:#10130c; font-size:12px; line-height:1.5; }
+        #kehrseite .ks-funk-zeile b { display:block; font-size:10px; letter-spacing:2px; color:#8fe8dc; margin-bottom:2px; }
+        #kehrseite .ks-funk-zeile.raus { align-self:flex-start; }
+        #kehrseite .ks-funk-zeile.rein { align-self:flex-end; border-color:#e8c860; }
+        #kehrseite .ks-funk-zeile.rein b { color:#e8c860; }
+        #kehrseite .ks-funk-kiste { display:flex; align-items:center; justify-content:center; gap:10px; font-size:12px; color:#ffe9a8; }
+        #kehrseite .ks-funk-kiste svg { width:48px; height:40px; flex-shrink:0; }
+        #kehrseite .ks-funk-zeile.ks-spaet { opacity:0; animation:ks-erscheinen 0.35s ease-out forwards; }
+        #kehrseite .ks-funk-kiste.ks-spaet { opacity:0; animation:ks-liefern 0.7s ease-in forwards; }
+        @keyframes ks-funkwelle { to { stroke-dashoffset:-54; } }
+        @keyframes ks-erscheinen { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+        @keyframes ks-liefern { 0% { opacity:0; transform:translateY(-34px); } 55% { opacity:1; transform:translateY(0); } 72% { transform:translateY(-7px); } 100% { opacity:1; transform:none; } }
         #kehrseite .ks-robo { position:absolute; right:14px; bottom:6px; z-index:20; width:18px; height:24px; pointer-events:auto; cursor:pointer; }
         #kehrseite .ks-robo::after { content:''; position:absolute; inset:-20px -8px -8px; }
         #kehrseite .ks-robo svg { display:block; width:100%; height:100%; overflow:visible; }
