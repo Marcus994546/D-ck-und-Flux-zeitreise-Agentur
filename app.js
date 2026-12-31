@@ -1018,7 +1018,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261231za'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261231zb'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2236,7 +2236,8 @@ document.addEventListener('click', () => {
                     } else if (r < 0.35) { 
                         objects.push({ type: 'deadly_penalty', x: Math.random() * (canvas.width - 40), y: -20, w: 40, h: 20 });
                     } else if (r < probGood) { 
-                        objects.push({ type: 'good', x: Math.random() * (canvas.width - 25), y: -20, w: 25, h: 25 });
+                        // Nur drei von vier grünen Feldern erscheinen; an ihrer Stelle bleibt es sonst frei.
+                        if (Math.random() < 0.75) objects.push({ type: 'good', x: Math.random() * (canvas.width - 25), y: -20, w: 25, h: 25 });
                     } else { 
                         objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -20, w: 35, h: 25 });
                     }
