@@ -86,7 +86,8 @@
             '> starte Sprungrechner ....... OK',
             '> lade Zeitlinie ............. OK'
         ];
-        for (const s of schritte) { zeile(s); await warte(550); if (!feld.isConnected) return; }
+        const PAUSE = 2000; // zwischen zwei Zeilen
+        for (const s of schritte) { zeile(s); await warte(PAUSE); if (!feld.isConnected) return; }
         const scan = zeile('');
         for (let i = 0; i <= 8; i++) {
             scan.textContent = '> scanne Zielsektor  ' + '█'.repeat(i) + '░'.repeat(10 - i) + '  ' + i * 10 + ' %';
@@ -94,11 +95,11 @@
             if (!feld.isConnected) return;
         }
         for (const [s, farbe] of [['> prüfe Paradoxon-Risiko ..... 0,4 %'], ['> WARNUNG: Signatur am Zielort erkannt', '#ffcc00'], ['> entschlüssele Antwort ......']]) {
-            await warte(550);
+            await warte(PAUSE);
             if (!feld.isConnected) return;
-            zeile(s, farbe);
+            zeile(s, farbe).scrollIntoView({ block: 'nearest' });
         }
-        await warte(1100);
+        await warte(PAUSE);
         if (!feld.isConnected) return;
         const antwort = zeile(ANTWORTEN[n % ANTWORTEN.length], '#fff');
         antwort.style.cssText += 'margin-top:14px; border:1px solid #0f8; border-radius:6px; padding:12px; font-size:1.15em; line-height:1.5; box-shadow:0 0 10px rgba(0,255,136,0.3);';
