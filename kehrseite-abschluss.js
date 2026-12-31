@@ -191,7 +191,9 @@
         function zeiten() {
             const meta = window.auth && window.auth.currentUser && window.auth.currentUser.metadata;
             const ende = new Date(K.stand().abschlussTag || Date.now());
-            const anfang = meta && meta.creationTime ? new Date(meta.creationTime) : null;
+            // Beim Admin zählt der erste Commit (Dienstag, 14.04.2026, 21:21 Uhr): Da fing das Spiel richtig an, lange vor dem Konto.
+            const anfang = window.istAdminKonto && window.istAdminKonto() ? new Date(2026, 3, 14, 21, 21)
+                : meta && meta.creationTime ? new Date(meta.creationTime) : null;
             const datum = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
             const tagNr = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
             const tage = anfang ? Math.max(1, tagNr(ende) - tagNr(anfang) + 1) : 0;
