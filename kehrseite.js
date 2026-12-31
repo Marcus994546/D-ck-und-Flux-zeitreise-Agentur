@@ -598,6 +598,11 @@
             menueZu();
             auffrischen();
             melde('Alle Beweisstücke liegen im Artefakt-Archiv.');
+        }), knopf('Protokoll „Durchgespielt“ testen', '', () => {
+            if (!istAdmin()) return;
+            menueZu();
+            abschluss.protokolliere(true);
+            melde('Steht jetzt im Protokoll.');
         }), wiederaufbauWeg, leeren, knopf('Schließen', 'leise', menueZu));
         menue.appendChild(karte);
         menue.onclick = e => { if (e.target === menue) menueZu(); };

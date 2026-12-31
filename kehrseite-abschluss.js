@@ -175,9 +175,18 @@
     window.baueAbschluss = K => {
         const erreicht = () => window.kehrseiteDurchgespielt();
 
+        // Einmal ins Protokoll der Agentur, sobald die Medaille auftaucht (nochmal: Testknopf im Admin-Menü).
+        function protokolliere(nochmal) {
+            if (typeof window.logEreignis !== 'function' || (K.stand().imProtokoll && !nochmal)) return;
+            K.stand().imProtokoll = true;
+            K.sichern();
+            window.logEreignis('★ DURCHGESPIELT: Der Abschlussbericht liegt in der Akte. Du hast alles geschafft – in Raum 0 hängt deine Medaille.');
+        }
+
         // Die Medaille an der Wand, links neben der Tür
         function bild() {
             if (!erreicht()) return '';
+            protokolliere();
             return '<g class="ks-medaille"><g transform="translate(112 74)">'
                 + '<circle cy="6" r="26" fill="#ffe08a" opacity="0.14"><animate attributeName="opacity" values="0.08;0.24;0.08" dur="2.8s" repeatCount="indefinite"/></circle>'
                 + '<path d="M-11 -22h9l5 22-8 3z" fill="#7a1f3a"/><path d="M11 -22h-9l-5 22 8 3z" fill="#1f3f7a"/><path d="M-12 -22h24" stroke="#f0c95a" stroke-width="2"/>'
@@ -260,6 +269,6 @@
             K.surren([40, 60, 40, 60, 120]);
             K.holo('GLÜCKWUNSCH', fuellen);
         }
-        return { erreicht, bild, oeffnen };
+        return { erreicht, bild, oeffnen, protokolliere };
     };
 })();
