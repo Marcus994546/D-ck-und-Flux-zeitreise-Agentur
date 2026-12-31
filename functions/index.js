@@ -394,13 +394,13 @@ const MISSION_LOOT_TABLES = {
 
 // Muss exakt zu BELOHNUNGS_TABELLE in dailyanomaly.js passen.
 const TAEGLICH_BELOHNUNGS_TABELLE = {
-  1: { credits: 600,  materiezellen: 1 },
-  2: { credits: 750,  materiezellen: 1 },
-  3: { credits: 900,  materiezellen: 2 },
-  4: { credits: 1050,  materiezellen: 2 },
-  5: { credits: 1200,  materiezellen: 3 },
-  6: { credits: 1350,  materiezellen: 4 },
-  7: { credits: 1500, materiezellen: 5 }
+  1: { credits: 600,  materiezellen: 3 },
+  2: { credits: 750,  materiezellen: 3 },
+  3: { credits: 900,  materiezellen: 4 },
+  4: { credits: 1050,  materiezellen: 4 },
+  5: { credits: 1200,  materiezellen: 5 },
+  6: { credits: 1350,  materiezellen: 6 },
+  7: { credits: 1500, materiezellen: 7 }
 };
 
 // Müssen exakt zu den gleichnamigen Formeln in app.js/base-app.js passen.
