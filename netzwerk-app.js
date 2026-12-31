@@ -305,7 +305,7 @@
                     if (Array.isArray(d.data().mitglieder) && d.data().mitglieder.includes(slug)) allianzName = d.data().name;
                 });
             } catch (e) {}
-            const mz = (data.materiezellen !== undefined) ? data.materiezellen : (data.materialzellen || 0);
+            const mz = Number((data.materiezellen !== undefined) ? data.materiezellen : data.materialzellen) || 0;
             const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender, durchgespielt });
             const missionStatsHtml = renderMissionStatsHtml(data);
             const bioText = (data.bioText || '').trim();
@@ -319,7 +319,7 @@
                 '<div>Level: <b>' + (data.lvl || 1) + '</b></div>' +
                 '<div>Credits: <b>' + (data.credits || 0).toLocaleString('de-DE') + '</b></div>' +
                 '<div>Materiezellen: <b>' + mz + '</b></div>' +
-                '<div>Chronos-Zellen: <b>' + (data.chronoszellen || 0) + '</b></div>' +
+                '<div>Chronos-Zellen: <b>' + (Number(data.chronoszellen) || 0) + '</b></div>' +
                 '<div>Artefakte: <b>' + artifactCount + '/40</b></div>' +
                 '<div>Agenten: <b>' + agentCount + '</b></div>' +
                 '<div style="margin-top:14px;"><div style="font-size:0.75em; color:#0ff; margin-bottom:6px; text-transform:uppercase; letter-spacing:1px;">Missionsstatistik</div>' + missionStatsHtml + '</div>' +
@@ -438,7 +438,18 @@
         }
     }
 
-    function renderRanglisteHTML(content, entries, berechnetAm) {
+    // Den Zwischenspeicher darf jeder angemeldete Spieler beschreiben: Nichts daraus kommt ungeprüft auf die
+    // Seite. Namen nur in der Form, die agentSlug erzeugt, Zahlen nur als Zahlen, Titel nur aus der Liste.
+    function pruefeRangliste(entries) {
+        const zahl = v => Number.isFinite(v) ? v : 0;
+        const bekannt = TITLE_TIERS.map(t => t.label);
+        return entries
+            .filter(e => e && typeof e.slug === 'string' && /^[a-z0-9_-]+$/.test(e.slug))
+            .map(e => ({ slug: e.slug, lvl: zahl(e.lvl), artifactCount: zahl(e.artifactCount), score: zahl(e.score), title: bekannt.includes(e.title) ? e.title : '' }));
+    }
+
+    function renderRanglisteHTML(content, roh, berechnetAm) {
+        const entries = pruefeRangliste(roh);
         const myName = window.agentSlug(window.agentName);
         const myRank = entries.findIndex(e => e.slug === myName) + 1;
 
