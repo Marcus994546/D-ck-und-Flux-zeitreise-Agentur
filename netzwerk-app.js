@@ -150,7 +150,11 @@
     // Rein clientseitig aus bereits vorhandenen Werten berechnet, kein eigenes Firestore-Feld
     // nötig. Absteigend nach Prestige sortiert - es wird immer nur der EINE höchste zutreffende
     // Titel angezeigt, um die Anzeige nicht zu überladen.
+    // Durchgespielt: der Abschlussbericht (der 28. auf der Kehrseite) liegt in der Akte.
+    const istDurchgespielt = bd => !!(bd && bd.kehrseite && (bd.kehrseite.abschlussTag > 0 || bd.kehrseite.berichte >= 27));
+
     const TITLE_TIERS = [
+        { check: (s) => s.durchgespielt, label: '👑 Durchgespielt' },
         { check: (s) => s.artifactCount >= 40, label: '🏆 Archiv-Vollender' },
         { check: (s) => s.isAllianzGruender, label: '👑 Allianz-Gründer' },
         { check: (s) => s.artifactCount >= 25, label: '💎 Artefakt-Meister' },
@@ -176,7 +180,7 @@
         try {
             const snap = await window.getDoc(window.doc(window.db, "agenten", mySlug));
             const data = snap.exists() ? snap.data() : {};
-            let artifactCount = 0, maxRoomLevel = 0, agentCount = 0;
+            let artifactCount = 0, maxRoomLevel = 0, agentCount = 0, durchgespielt = false;
             try {
                 const baseSnap = await window.getDoc(window.doc(window.db, "Agent - Base", mySlug));
                 if (baseSnap.exists()) {
@@ -184,6 +188,7 @@
                     if (Array.isArray(bd.collectedArtifacts)) artifactCount = bd.collectedArtifacts.length;
                     if (Array.isArray(bd.baseData)) maxRoomLevel = Math.max(0, ...bd.baseData.map(r => r.lvl || 1));
                     if (Array.isArray(bd.agents)) agentCount = bd.agents.length;
+                    durchgespielt = istDurchgespielt(bd);
                 }
             } catch (e) {}
             let isAllianzGruender = false;
@@ -192,7 +197,7 @@
                 allianzSnap.forEach(d => { if (d.data().ownerSlug === mySlug) isAllianzGruender = true; });
             } catch (e) {}
             const mz = (data.materiezellen !== undefined) ? data.materiezellen : (data.materialzellen || 0);
-            const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender });
+            const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender, durchgespielt });
             const missionStatsHtml = renderMissionStatsHtml(data);
             const bioText = data.bioText || '';
 
@@ -281,7 +286,7 @@
                 return;
             }
             const data = snap.data();
-            let artifactCount = 0, maxRoomLevel = 0, agentCount = 0;
+            let artifactCount = 0, maxRoomLevel = 0, agentCount = 0, durchgespielt = false;
             try {
                 const baseSnap = await window.getDoc(window.doc(window.db, "Agent - Base", slug));
                 if (baseSnap.exists()) {
@@ -289,6 +294,7 @@
                     if (Array.isArray(bd.collectedArtifacts)) artifactCount = bd.collectedArtifacts.length;
                     if (Array.isArray(bd.baseData)) maxRoomLevel = Math.max(0, ...bd.baseData.map(r => r.lvl || 1));
                     if (Array.isArray(bd.agents)) agentCount = bd.agents.length;
+                    durchgespielt = istDurchgespielt(bd);
                 }
             } catch (e) {}
             let isAllianzGruender = false, allianzName = '';
@@ -300,7 +306,7 @@
                 });
             } catch (e) {}
             const mz = (data.materiezellen !== undefined) ? data.materiezellen : (data.materialzellen || 0);
-            const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender });
+            const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender, durchgespielt });
             const missionStatsHtml = renderMissionStatsHtml(data);
             const bioText = (data.bioText || '').trim();
 
@@ -378,8 +384,10 @@
             const artifactCounts = {};
             const maxRoomLevels = {};
             const agentCounts = {};
+            const fertige = {};
             baseSnap.forEach(d => {
                 const bd = d.data();
+                fertige[d.id] = istDurchgespielt(bd);
                 const arr = bd.collectedArtifacts;
                 artifactCounts[d.id] = Array.isArray(arr) ? arr.length : 0;
                 maxRoomLevels[d.id] = Array.isArray(bd.baseData) ? Math.max(0, ...bd.baseData.map(r => r.lvl || 1)) : 0;
@@ -404,7 +412,8 @@
                     artifactCount: artifactCounts[d.id] || 0,
                     maxRoomLevel: maxRoomLevels[d.id] || 0,
                     agentCount: agentCounts[d.id] || 0,
-                    isAllianzGruender: !!allianzGruender[d.id]
+                    isAllianzGruender: !!allianzGruender[d.id],
+                    durchgespielt: !!fertige[d.id]
                 };
                 entries.push({ ...stats, score: computeAgenturScore(stats), title: computeBestTitle(stats) });
             });
@@ -545,7 +554,7 @@
                 const snap = await window.getDoc(window.doc(window.db, "agenten", slug));
                 const d = snap.exists() ? snap.data() : {};
                 if (d.isAdmin) continue; // Admin soll auch in Allianz-Mitgliederlisten unsichtbar sein
-                let artifactCount = 0, maxRoomLevel = 0, agentCount = 0;
+                let artifactCount = 0, maxRoomLevel = 0, agentCount = 0, durchgespielt = false;
                 try {
                     const baseSnap = await window.getDoc(window.doc(window.db, "Agent - Base", slug));
                     if (baseSnap.exists()) {
@@ -553,9 +562,10 @@
                         if (Array.isArray(bd.collectedArtifacts)) artifactCount = bd.collectedArtifacts.length;
                         if (Array.isArray(bd.baseData)) maxRoomLevel = Math.max(0, ...bd.baseData.map(r => r.lvl || 1));
                         if (Array.isArray(bd.agents)) agentCount = bd.agents.length;
+                        durchgespielt = istDurchgespielt(bd);
                     }
                 } catch (e) {}
-                const title = computeBestTitle({ lvl: d.lvl || 1, credits: d.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender: slug === allianz.ownerSlug });
+                const title = computeBestTitle({ lvl: d.lvl || 1, credits: d.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender: slug === allianz.ownerSlug, durchgespielt });
                 memberRows += '<tr style="border-bottom:1px solid rgba(0,255,255,0.15);">' +
                     '<td style="padding:4px; text-align:left;"><span style="cursor:pointer; text-decoration:underline dotted;" onclick="window.zeigeSpielerProfil(\'' + slug + '\')">' + window.escHtml(slug) + '</span>' + (slug === allianz.ownerSlug ? ' 👑' : '') + (slug === mySlug ? ' (Du)' : '') + (title ? '<br><span style="font-size:0.85em; opacity:0.75;">' + title + '</span>' : '') + '</td>' +
                     '<td style="padding:4px;">' + (d.lvl || 1) + '</td>' +
