@@ -10,6 +10,11 @@
         return div.innerHTML;
     };
 
+    // Was andere Spieler in die Datenbank schreiben, ist ungeprüft. Namen und Kennungen landen in onclick-Attributen:
+    // nur in der Form, die das Spiel selbst erzeugt. Zahlen kommen nur als Zahlen auf die Seite.
+    const sauber = s => typeof s === 'string' && /^[A-Za-z0-9_-]+$/.test(s);
+    const zahl = v => Number(v) || 0;
+
     window.zeigeBestaetigung = function(text, onJa) {
         const modal = document.getElementById('bestaetigungs-modal');
         const textEl = document.getElementById('bestaetigungs-modal-text');
@@ -253,8 +258,8 @@
         const missionFarben = { normal: '#0f8', fortgeschritten: '#ffaa00', weit: '#ff8800', taeglich: '#ffe066', dual: '#b0f' };
         const missionStats = missionTypenReihenfolge.map(typ => ({
             typ, label: missionLabels[typ], farbe: missionFarben[typ],
-            gestartet: data['missionen_' + typ + '_gestartet'] || 0,
-            erfolgreich: data['missionen_' + typ + '_erfolgreich'] || 0
+            gestartet: zahl(data['missionen_' + typ + '_gestartet']),
+            erfolgreich: zahl(data['missionen_' + typ + '_erfolgreich'])
         }));
         const maxGestartet = Math.max(1, ...missionStats.map(m => m.gestartet));
         return missionStats.map(m => {
@@ -305,7 +310,7 @@
                     if (Array.isArray(d.data().mitglieder) && d.data().mitglieder.includes(slug)) allianzName = d.data().name;
                 });
             } catch (e) {}
-            const mz = Number((data.materiezellen !== undefined) ? data.materiezellen : data.materialzellen) || 0;
+            const mz = zahl((data.materiezellen !== undefined) ? data.materiezellen : data.materialzellen);
             const title = computeBestTitle({ lvl: data.lvl || 1, credits: data.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender, durchgespielt });
             const missionStatsHtml = renderMissionStatsHtml(data);
             const bioText = (data.bioText || '').trim();
@@ -316,10 +321,10 @@
                 (allianzName ? '<div style="font-size:0.8em; color:#aaa; margin-bottom:10px;">Allianz: <b style="color:#0ff;">' + window.escHtml(allianzName) + '</b></div>' : '') +
                 (bioText ? '<div style="font-size:0.85em; color:#7ff5ff; font-style:italic; border-left:2px solid #0ff; padding-left:8px; margin-bottom:12px; text-align:left;">„' + window.escHtml(bioText) + '"</div>' : '') +
                 '<div style="text-align:left;">' +
-                '<div>Level: <b>' + (data.lvl || 1) + '</b></div>' +
-                '<div>Credits: <b>' + (data.credits || 0).toLocaleString('de-DE') + '</b></div>' +
+                '<div>Level: <b>' + (zahl(data.lvl) || 1) + '</b></div>' +
+                '<div>Credits: <b>' + zahl(data.credits).toLocaleString('de-DE') + '</b></div>' +
                 '<div>Materiezellen: <b>' + mz + '</b></div>' +
-                '<div>Chronos-Zellen: <b>' + (Number(data.chronoszellen) || 0) + '</b></div>' +
+                '<div>Chronos-Zellen: <b>' + zahl(data.chronoszellen) + '</b></div>' +
                 '<div>Artefakte: <b>' + artifactCount + '/40</b></div>' +
                 '<div>Agenten: <b>' + agentCount + '</b></div>' +
                 '<div style="margin-top:14px;"><div style="font-size:0.75em; color:#0ff; margin-bottom:6px; text-transform:uppercase; letter-spacing:1px;">Missionsstatistik</div>' + missionStatsHtml + '</div>' +
@@ -441,10 +446,9 @@
     // Den Zwischenspeicher darf jeder angemeldete Spieler beschreiben: Nichts daraus kommt ungeprüft auf die
     // Seite. Namen nur in der Form, die agentSlug erzeugt, Zahlen nur als Zahlen, Titel nur aus der Liste.
     function pruefeRangliste(entries) {
-        const zahl = v => Number.isFinite(v) ? v : 0;
         const bekannt = TITLE_TIERS.map(t => t.label);
         return entries
-            .filter(e => e && typeof e.slug === 'string' && /^[a-z0-9_-]+$/.test(e.slug))
+            .filter(e => e && sauber(e.slug))
             .map(e => ({ slug: e.slug, lvl: zahl(e.lvl), artifactCount: zahl(e.artifactCount), score: zahl(e.score), title: bekannt.includes(e.title) ? e.title : '' }));
     }
 
@@ -535,9 +539,10 @@
             let myAllianz = null;
             const alleAllianzen = [];
             allSnap.forEach(d => {
+                if (!sauber(d.id)) return;
                 const data = d.data();
-                alleAllianzen.push({ id: d.id, ...data });
-                if (Array.isArray(data.mitglieder) && data.mitglieder.includes(mySlug)) myAllianz = { id: d.id, ...data };
+                alleAllianzen.push({ ...data, id: d.id });
+                if (Array.isArray(data.mitglieder) && data.mitglieder.includes(mySlug)) myAllianz = { ...data, id: d.id };
             });
 
             if (myAllianz) {
@@ -556,11 +561,12 @@
         if (!content) return;
         const mySlug = window.agentSlug(window.agentName);
         const isOwner = (allianz.ownerSlug === mySlug);
-        const otherMembers = allianz.mitglieder.filter(s => s !== mySlug);
+        const mitglieder = allianz.mitglieder.filter(sauber);
+        const otherMembers = mitglieder.filter(s => s !== mySlug);
 
         // Für jedes Mitglied die Basisdaten für eine kleine Mitgliederliste nachladen.
         let memberRows = '';
-        for (const slug of allianz.mitglieder) {
+        for (const slug of mitglieder) {
             try {
                 const snap = await window.getDoc(window.doc(window.db, "agenten", slug));
                 const d = snap.exists() ? snap.data() : {};
@@ -579,7 +585,7 @@
                 const title = computeBestTitle({ lvl: d.lvl || 1, credits: d.credits || 0, artifactCount, maxRoomLevel, agentCount, isAllianzGruender: slug === allianz.ownerSlug, durchgespielt });
                 memberRows += '<tr style="border-bottom:1px solid rgba(0,255,255,0.15);">' +
                     '<td style="padding:4px; text-align:left;"><span style="cursor:pointer; text-decoration:underline dotted;" onclick="window.zeigeSpielerProfil(\'' + slug + '\')">' + window.escHtml(slug) + '</span>' + (slug === allianz.ownerSlug ? ' 👑' : '') + (slug === mySlug ? ' (Du)' : '') + (title ? '<br><span style="font-size:0.85em; opacity:0.75;">' + title + '</span>' : '') + '</td>' +
-                    '<td style="padding:4px;">' + (d.lvl || 1) + '</td>' +
+                    '<td style="padding:4px;">' + (zahl(d.lvl) || 1) + '</td>' +
                 '</tr>';
             } catch (e) {}
         }
@@ -597,7 +603,7 @@
         content.innerHTML =
             '<div style="border:1px solid #0ff; padding:15px; text-align:left;">' +
                 '<h4 style="color:#0ff; margin-top:0;">' + window.escHtml(allianz.name) + '</h4>' +
-                '<p style="font-size:0.8em; color:#aaa;">' + allianz.mitglieder.length + ' Mitglied' + (allianz.mitglieder.length === 1 ? '' : 'er') + '</p>' +
+                '<p style="font-size:0.8em; color:#aaa;">' + mitglieder.length + ' Mitglied' + (mitglieder.length === 1 ? '' : 'er') + '</p>' +
                 '<table style="width:100%; border-collapse:collapse; font-size:0.8em; margin-bottom:15px;">' +
                     '<tr style="color:#0ff; border-bottom:1px solid #0ff;"><th style="text-align:left; padding:4px;">Agent</th><th style="padding:4px;">Lvl</th></tr>' +
                     memberRows +
@@ -1087,7 +1093,9 @@
             }
             let html = "";
             sichtbareDocs.forEach(data => {
+                if (!Array.isArray(data.teilnehmer)) return;
                 const other = data.teilnehmer.find(n => n !== mySlug) || mySlug;
+                if (!sauber(other)) return;
                 const style = (data.ungelesen_fuer === mySlug) ? "color: #ffcc00; text-shadow: 0 0 10px #ffcc00;" : "color: #0f8;";
                 const vipMarker = ((window.istAdminNz && data.viaVip) ? ' <span style="color:#ffd700;" title="Über VIP-Raum-Holoprojektor">👑 VIP</span>' : '')
                     + (blockierte.has(other) ? ' <span style="color:#f66;">⛔ blockiert</span>' : '');
@@ -1142,7 +1150,7 @@
         const mySlug = window.agentSlug(window.agentName);
         const eintraege = [];
         nzLatestMessages.forEach(m => eintraege.push({ art: 'nachricht', ts: m.ts, data: m }));
-        nzLatestTrades.forEach(t => eintraege.push({ art: 'handel', ts: t.createdAt || 0, data: t }));
+        nzLatestTrades.filter(t => sauber(t.id)).forEach(t => eintraege.push({ art: 'handel', ts: t.createdAt || 0, data: t }));
         eintraege.sort((a, b) => a.ts - b.ts);
 
         win.innerHTML = '';
@@ -1165,7 +1173,7 @@
                 const kartenDiv = document.createElement('div');
                 kartenDiv.style.cssText = 'align-self:center; width:90%; border:1px solid #b0f; border-radius:6px; padding:8px; background:rgba(187,0,255,0.08); font-size:0.9em;';
                 let inhaltHtml = '💱 <b>Handelsangebot</b><br>' +
-                    window.escHtml(a.von) + ' will <b>' + a.willMenge + ' ' + HANDEL_LABEL[a.willTyp] + '</b>, bietet dafür <b>' + a.bietetMenge + ' ' + HANDEL_LABEL[a.bietetTyp] + '</b>.';
+                    window.escHtml(a.von) + ' will <b>' + zahl(a.willMenge) + ' ' + HANDEL_LABEL[a.willTyp] + '</b>, bietet dafür <b>' + zahl(a.bietetMenge) + ' ' + HANDEL_LABEL[a.bietetTyp] + '</b>.';
                 if (a.status === 'offen' && istEmpfaenger) {
                     inhaltHtml += '<div style="display:flex; gap:5px; margin-top:6px;">' +
                         '<button class="modell-btn" style="flex:1; border-color:#0f8; color:#0f8;" onclick="window.handelAnnehmen(\'' + a.id + '\')">ANNEHMEN</button>' +
@@ -1337,8 +1345,8 @@
             const mergeTrades = () => { nzLatestTrades = [...nzTradesAusgehend, ...nzTradesEingehend]; renderMergedChat(); };
             const qAusgehend = window.query(window.collection(window.db, "handelsangebote"), window.where('von', '==', myName), window.where('an', '==', targetName));
             const qEingehend = window.query(window.collection(window.db, "handelsangebote"), window.where('von', '==', targetName), window.where('an', '==', myName));
-            const unsub1 = window.onSnapshot(qAusgehend, (snapshot) => { nzTradesAusgehend = snapshot.docs.map(d => ({ id: d.id, ...d.data() })); mergeTrades(); });
-            const unsub2 = window.onSnapshot(qEingehend, (snapshot) => { nzTradesEingehend = snapshot.docs.map(d => ({ id: d.id, ...d.data() })); mergeTrades(); });
+            const unsub1 = window.onSnapshot(qAusgehend, (snapshot) => { nzTradesAusgehend = snapshot.docs.map(d => ({ ...d.data(), id: d.id })); mergeTrades(); });
+            const unsub2 = window.onSnapshot(qEingehend, (snapshot) => { nzTradesEingehend = snapshot.docs.map(d => ({ ...d.data(), id: d.id })); mergeTrades(); });
             nzTradeListener = () => { unsub1(); unsub2(); };
         }
         window.currentChatListener = nzCurrentChatListener;
@@ -1467,7 +1475,7 @@
                 snapshot.forEach((doc) => {
                     const data = doc.data();
                     if (data.isAdmin) return; // Admin soll im Radar komplett unsichtbar sein
-                    if (data.last_ping && (now - data.last_ping < 120000) && doc.id !== mySlug) {
+                    if (data.last_ping && (now - data.last_ping < 120000) && doc.id !== mySlug && sauber(doc.id)) {
                         // Entfernung nur berechnen, wenn für BEIDE Seiten eine ungefähre Position
                         // bekannt ist (0/0 bedeutet: IP-Standortermittlung ist fehlgeschlagen oder
                         // noch nie gelaufen) - solche Kandidaten ans Ende sortieren, statt sie
@@ -1514,9 +1522,8 @@
         const qAlsMentor = window.query(window.collection(window.db, "mentorships"), window.where('mentorSlug', '==', mySlug), window.where('status', 'in', ['offen', 'aktiv']));
         const qAlsMentee = window.query(window.collection(window.db, "mentorships"), window.where('menteeSlug', '==', mySlug), window.where('status', 'in', ['offen', 'aktiv']));
         const [snapMentor, snapMentee] = await Promise.all([window.getDocs(qAlsMentor), window.getDocs(qAlsMentee)]);
-        const alsMentor = snapMentor.empty ? null : { id: snapMentor.docs[0].id, ...snapMentor.docs[0].data() };
-        const alsMentee = snapMentee.empty ? null : { id: snapMentee.docs[0].id, ...snapMentee.docs[0].data() };
-        return { alsMentor, alsMentee };
+        const erste = snap => { const d = snap.docs.find(x => sauber(x.id)); return d ? { ...d.data(), id: d.id } : null; };
+        return { alsMentor: erste(snapMentor), alsMentee: erste(snapMentee) };
     }
 
     const MENTOR_COOLDOWN_MS = 90 * 86400000; // ca. drei Monate zwischen zwei Mentorschaften
@@ -1615,12 +1622,12 @@
         let menteeLevel = 1, menteeName = m.menteeSlug;
         try {
             const snap = await window.getDoc(window.doc(window.db, "agenten", m.menteeSlug));
-            if (snap.exists()) menteeLevel = snap.data().lvl || 1;
+            if (snap.exists()) menteeLevel = zahl(snap.data().lvl) || 1;
         } catch (e) {}
 
         const tageVergangen = Math.floor((Date.now() - (m.erstelltAm || Date.now())) / 86400000);
         const tageUebrig = Math.max(0, MENTORSHIP_TAGE - tageVergangen);
-        const missionen = m.missionsAbgeschlossen || 0;
+        const missionen = zahl(m.missionsAbgeschlossen);
         const verdient = missionen * MENTOR_TRICKLE_CREDITS;
 
         content.innerHTML = `
