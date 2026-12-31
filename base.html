@@ -12,7 +12,7 @@
     <style>html { background:#000; }</style>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
-    <link rel="stylesheet" href="base-style.css?v=20261231o">
+    <link rel="stylesheet" href="base-style.css?v=20261231p">
 </head>
 <body>
 
@@ -332,7 +332,7 @@
 <div id="holoprojektor-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.85); align-items:center; justify-content:center;">
     <div style="background:#001a1a; border:1px solid #0ff; box-shadow:0 0 30px rgba(0,255,255,0.5); border-radius:6px; padding:20px; width:min(420px, 90vw); font-family:'Orbitron', monospace;">
         <h3 style="color:#0ff; text-shadow:0 0 10px #0ff; margin-top:0;">[ HOLOPROJEKTOR · DIREKTKANAL ADMINISTRATION ]</h3>
-        <p style="font-size:0.65em; color:#aaa; margin-top:0;">Jede gesendete Nachricht kostet 1 Chronos-Zelle.</p>
+        <p id="holo-kosten" style="font-size:0.65em; color:#aaa; margin-top:0;">Jede gesendete Nachricht kostet 1 Chronos-Zelle.</p>
         <div id="holo-chat-window" style="height:220px; border:1px solid #0ff; background:rgba(0,0,0,0.8); margin-bottom:10px; padding:10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; text-align:left; font-size:0.8em; font-family:sans-serif;"></div>
         <div style="display:flex; gap:5px;">
             <div class="schreibfeld" id="holo-msg-input" contenteditable="plaintext-only" role="textbox" aria-label="Nachricht an die Administration..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="Nachricht an die Administration..." style="flex-grow:1; background:#000; border:1px solid #0ff; color:#0ff; padding:8px; font-family:sans-serif; outline:none;"></div>
@@ -537,31 +537,32 @@
 <script src="protokoll.js?v=20261228a"></script>
 <script src="musik.js?v=20261229v"></script>
 <script src="vollbild.js?v=20261229zg"></script>
-<script src="presence.js?v=20261231o"></script>
+<script src="presence.js?v=20261231p"></script>
 <script src="sperre.js?v=20261228a"></script>
 <script src="sharecard.js?v=20261228c"></script>
 <script src="schreibfeld.js?v=20261229e"></script>
 <script src="auswahl.js?v=20261227b"></script>
 <script src="moderation.js?v=20261228a"></script>
 <script src="spuren.js?v=20261229j"></script>
-<script src="base-app.js?v=20261231o"></script>
-<script src="codeknacker.js?v=20261231o"></script>
+<script src="base-app.js?v=20261231p"></script>
+<script src="codeknacker.js?v=20261231p"></script>
 <script src="zeitfunk-texte.js?v=20261227b"></script>
-<script src="zeitfunk.js?v=20261231o"></script>
+<script src="zeitfunk.js?v=20261231p"></script>
 <script src="platz7.js?v=20261229zi"></script>
 <script src="stimme.js?v=20261229zj"></script>
 <script src="notizbuch.js?v=20261229zk"></script>
-<script src="wurmloch.js?v=20261231o"></script>
-<script src="tor.js?v=20261231o"></script>
-<script src="kehrseite-texte.js?v=20261231o"></script>
-<script src="kehrseite-telefon.js?v=20261231o"></script>
-<script src="kehrseite-bau.js?v=20261231o"></script>
-<script src="kehrseite.js?v=20261231o"></script>
+<script src="wurmloch.js?v=20261231p"></script>
+<script src="tor.js?v=20261231p"></script>
+<script src="kehrseite-texte.js?v=20261231p"></script>
+<script src="kehrseite-telefon.js?v=20261231p"></script>
+<script src="kehrseite-abschluss.js?v=20261231p"></script>
+<script src="kehrseite-bau.js?v=20261231p"></script>
+<script src="kehrseite.js?v=20261231p"></script>
 <script src="backnav.js?v=20260828e"></script>
-<script src="echo.js?v=20261231o"></script>
-<script src="suite.js?v=20261231o"></script>
-<script src="impuls.js?v=20261231o"></script>
-<script src="pfeile.js?v=20261231o"></script>
+<script src="echo.js?v=20261231p"></script>
+<script src="suite.js?v=20261231p"></script>
+<script src="impuls.js?v=20261231p"></script>
+<script src="pfeile.js?v=20261231p"></script>
 <script>
     // Zurück-Taste/-Geste (Android TWA): registriert alle Raum-/Popup-Paare der Basis.
     if (typeof window.registerBackable === 'function') {

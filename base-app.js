@@ -6910,6 +6910,9 @@ window.openHoloprojektor = async function() {
 
     const overlay = document.getElementById('holoprojektor-overlay');
     if (overlay) overlay.style.display = 'flex';
+    const preis = document.getElementById('holo-kosten');
+    if (preis) preis.textContent = window.kehrseiteDurchgespielt && window.kehrseiteDurchgespielt()
+        ? 'Du hast durchgespielt: Dieser Kanal ist für dich kostenlos.' : 'Jede gesendete Nachricht kostet 1 Chronos-Zelle.';
     vipAlsGelesen();
 
     if (holoChatListener) holoChatListener();
@@ -6946,8 +6949,8 @@ window.sendHoloMsg = async function() {
     const text = inp ? inp.value.trim() : '';
     if (text === '' || !holoChannelId) return;
 
-    const cost = 1;
-    if (gameState.chronosZellen < cost) {
+    const cost = window.kehrseiteDurchgespielt && window.kehrseiteDurchgespielt() ? 0 : 1; // durchgespielt: gratis
+    if (cost && gameState.chronosZellen < cost) {
         if (typeof showCustomAlert === 'function') showCustomAlert('System: Nicht genügend Chronos-Zellen (1 pro Nachricht benötigt).');
         return;
     }

@@ -280,7 +280,7 @@
             + (hat('werkbank') ? werkbank : '') + (hat('pult') ? pult : '') + (hat('notstrom') ? notstrom : '')
             + [20, 128, 236].slice(0, anzahl('feldbett')).map((x, i) => bett(x, KOJEN[i])).join('')
             + (hat('lampe') ? lampe : '<path d="M0 0h340v250H0z" fill="#000" opacity="0.65"/>' + schlitz)
-            + lift + telefon.bild() + '</svg>';
+            + lift + telefon.bild() + abschluss.bild() + '</svg>';
     }
 
     // Der eigene Starter-Agent: Figur mit Level-Schild wie in der Basis. Zu sehen in der Übersicht und groß vor dem Tor, nicht in den Räumen.
@@ -1214,6 +1214,7 @@
         antippen('.ks-lifttuer', 'Aufzug ansehen', bau.aufzugFenster);
         antippen('.ks-pult', 'Akte lesen', () => zeige(bau.akteAnsicht));
         antippen('.ks-werkbank', 'Werkbank öffnen', () => eingerichtet() ? zeige(werkbankBlick) : melde('Erst muss Raum 0 stehen.'));
+        antippen('.ks-medaille', 'Medaille ansehen', abschluss.oeffnen);
         const hoerer = szene.querySelector('.ks-telefon');
         if (hoerer) { // ohne Klickton: am Telefon hört man nur das Telefon
             hoerer.setAttribute('role', 'button');
@@ -1374,6 +1375,11 @@
         weg.onclick = () => { zettel.shift(); zeigeZettel(); };
         zettelFeld.append(lesen, weg);
     }
+    const abschluss = window.baueAbschluss({
+        el, knopf, ton, surren, holo, neu: () => holoFuellen(),
+        // Die drei Zahlen unten auf der Karte
+        zahlen: () => [[String(raeume().length), 'RÄUME'], [String(window.KEHRSEITE.berichte.length), 'BERICHTE'], [String(bau.fundZahl()), 'BEWEISSTÜCKE']]
+    });
     const telefon = window.baueTelefon({ stand, anzahl, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
     const bau = window.kehrseiteBau({
         el, knopf, stand, sichern, spaeterSichern, melde, zeige, hoch, zurUebersicht, anzahl, eingerichtet, raeume, anzeigeName, moebliere, moebelStuecke, WAENDE, zahl, zahlText, ton, surren,

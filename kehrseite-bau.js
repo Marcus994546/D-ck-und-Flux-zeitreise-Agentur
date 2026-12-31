@@ -1358,6 +1358,7 @@ window.kehrseiteBau = function (K) {
         NUTZEN, tat, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom,
         taktMinuten: () => fertig('h') ? 20 : 30,
-        aufgebautZahl: () => bauStand().aufgebaut.length
+        aufgebautZahl: () => bauStand().aufgebaut.length,
+        fundZahl: () => meineFunde().length
     };
 };
