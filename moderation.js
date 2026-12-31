@@ -29,6 +29,7 @@
         return b;
     }
 
+    window.baueEckKnopf = (text, farbe, klick) => baueEckKnopf(text, farbe, klick); // auch für den Unbekannten Kontakt
     // Unauffällige Variante für die Ecke oben rechts.
     function baueEckKnopf(text, farbe, klick) {
         const b = baueKnopf(text, farbe, klick);

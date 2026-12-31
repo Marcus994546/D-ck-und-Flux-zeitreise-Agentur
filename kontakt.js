@@ -221,12 +221,21 @@
         const signal = document.getElementById('kontakt-signal');
         if (signal) signal.style.visibility = (d.letzte || (d.offen && d.offen.faellig - Date.now() < 8000)) ? 'visible' : 'hidden';
         const zeile = document.getElementById('kontakt-zeile'), knopf = document.getElementById('kontakt-sperre'), hinweis = document.getElementById('kontakt-gesperrt');
-        if (!zeile || !knopf || !hinweis) return;
+        if (!zeile || !hinweis) return;
         zeile.style.display = d.blockiert ? 'none' : 'flex';
-        hinweis.hidden = !d.blockiert;
-        knopf.textContent = d.blockiert ? 'BLOCKIERUNG AUFHEBEN' : 'KENNUNG BLOCKIEREN';
+        hinweis.style.display = d.blockiert ? 'block' : 'none';
+        if (!knopf) return;
+        knopf.textContent = d.blockiert ? '✓ FREIGEBEN' : '⛔ BLOCKIEREN';
+        knopf.style.color = knopf.style.borderColor = d.blockiert ? '#0f8' : '#f66';
         knopf.disabled = !!d.letzte; // erst seine Nachricht abwarten
-        knopf.style.opacity = d.letzte ? '0.4' : '1';
+        knopf.style.opacity = d.letzte ? '0.4' : '0.85';
+    }
+
+    function sperreGetippt() {
+        const d = lade();
+        if (!d || d.letzte) return;
+        if (d.blockiert) return sperreUmschalten(); // freigeben ohne Rückfrage, wie bei Spielern
+        window.zeigeBestaetigung('Unbekannt blockieren?\n\nDiese Kennung kann dir dann keine Nachrichten mehr schicken.', sperreUmschalten);
     }
 
     function sperreUmschalten() {
@@ -279,17 +288,23 @@
         const d = lade();
         if (!inhalt || !d) return;
         inhalt.innerHTML = `
-            <h3 style="color:#c9b8ff; margin:0 0 10px; text-shadow:0 0 10px #8a6cff;">[ ${KENNUNG} ]</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                <h3 style="color:#c9b8ff; margin:0; min-width:0; overflow-wrap:anywhere; text-align:left; text-shadow:0 0 10px #8a6cff;">[ ${KENNUNG} ]</h3>
+                <div id="kontakt-moderation" style="flex:none;"></div>
+            </div>
             <div id="kontakt-fenster" style="height:280px; border:1px solid #8a6cff; background:rgba(8,4,20,0.85); padding:10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:0.85em; overflow-wrap:anywhere;"></div>
             <div id="kontakt-signal" style="visibility:hidden; color:#8a6cff; font-size:0.7em; padding:5px 0; text-align:left;">▒▒ Signal wird empfangen …</div>
-            <div id="kontakt-gesperrt" hidden style="color:#f66; font-size:0.8em; padding:8px; border:1px dashed #f66;">Du hast diese Kennung blockiert.</div>
+            <div id="kontakt-gesperrt" style="display:none; border:1px solid #f66; color:#f99; padding:8px; font-size:0.75em;">Du hast diese Kennung blockiert. Ihr könnt euch nichts schicken, solange die Blockierung besteht.</div>
             <div id="kontakt-zeile" style="display:flex; gap:5px;">
                 <div class="schreibfeld" id="kontakt-eingabe" contenteditable="plaintext-only" role="textbox" aria-label="Nachricht..." enterkeyhint="send" autocapitalize="sentences" data-platzhalter="Nachricht..." style="flex-grow:1; min-width:0; background:#000; border:1px solid #8a6cff; color:#c9b8ff; padding:8px; font-family:monospace; outline:none;"></div>
                 <button class="modell-btn" id="kontakt-senden" style="margin:0; width:auto; padding:0 15px; border-color:#8a6cff; color:#c9b8ff;">SENDEN</button>
             </div>
-            <button class="modell-btn" id="kontakt-sperre" style="margin-top:12px; width:100%; border-color:#f66; color:#f66; font-size:0.75em;"></button>
-            <button class="modell-btn" style="margin-top:8px; border-style:dashed; width:100%;" onclick="window.closeKontaktChat()">FUNK TRENNEN</button>`;
-        document.getElementById('kontakt-sperre').addEventListener('click', sperreUmschalten);
+            <button class="modell-btn" style="margin-top:15px; border-style:dashed; width:100%;" onclick="window.closeKontaktChat()">FUNK TRENNEN</button>`;
+        if (window.baueEckKnopf) {
+            const knopf = window.baueEckKnopf('⛔ BLOCKIEREN', '#f66', sperreGetippt);
+            knopf.id = 'kontakt-sperre';
+            document.getElementById('kontakt-moderation').appendChild(knopf);
+        }
         document.getElementById('kontakt-senden').addEventListener('click', senden);
         document.getElementById('kontakt-eingabe').addEventListener('keydown', e => { if (e.key === 'Enter') senden(); });
         window.currentChatTarget = null;
