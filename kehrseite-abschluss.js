@@ -162,16 +162,13 @@
             const x = 130 + i * 280;
             ctx.fillStyle = 'rgba(240,201,90,0.09)'; ctx.fillRect(x, 1098, 260, 108);
             ctx.strokeStyle = 'rgba(240,201,90,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(x, 1098, 260, 108);
-            ctx.fillStyle = '#ffe08a'; ctx.font = '700 42px ' + titel; ctx.fillText(zahl, x + 130, 1152);
+            ctx.fillStyle = '#ffe08a'; passend(ctx, zahl, x + 130, 1152, 232, 42, titel);
             ctx.fillStyle = '#c9b98a'; ctx.font = '400 19px ' + titel; ctx.fillText(wort, x + 130, 1188);
         });
 
-        ctx.fillStyle = '#9d94b8';
-        ctx.font = '400 25px sans-serif';
-        ctx.fillText(daten.datum, 540, 1244);
         ctx.fillStyle = '#c9b98a';
         ctx.font = '400 23px sans-serif';
-        ctx.fillText('marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur', 540, 1280);
+        ctx.fillText('marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur', 540, 1262);
         return c;
     }
 
@@ -190,14 +187,23 @@
                 + '</g><path d="M90 46h44v56h-44z" fill="transparent"/></g>';
         }
 
+        // Unten auf der Karte: von wann bis wann man dabei war. Der Beginn ist der Tag, an dem das Konto angelegt wurde.
+        function zeiten() {
+            const meta = window.auth && window.auth.currentUser && window.auth.currentUser.metadata;
+            const ende = new Date(K.stand().abschlussTag || Date.now());
+            const anfang = meta && meta.creationTime ? new Date(meta.creationTime) : null;
+            const datum = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const tagNr = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+            const tage = anfang ? Math.max(1, tagNr(ende) - tagNr(anfang) + 1) : 0;
+            return [[anfang ? datum(anfang) : '–', 'BEGONNEN'], [tage ? tage.toLocaleString('de-DE') : '–', tage === 1 ? 'TAG DABEI' : 'TAGE DABEI'], [datum(ende), 'GESCHAFFT']];
+        }
+
         let karte = null; // die fertige Karte, damit sie beim Neuzeichnen nicht flackert
         async function zeichne() {
-            const jetzt = new Date();
             try { await Promise.all([document.fonts.load('700 60px Orbitron'), document.fonts.load('400 24px Orbitron')]); } catch (e) { /* dann die Ersatzschrift */ }
             return male({
                 name: String(window.agentName || (typeof currentAgentName !== 'undefined' && currentAgentName) || 'Agent').toUpperCase(),
-                zahlen: K.zahlen(),
-                datum: jetzt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                zahlen: zeiten()
             });
         }
         function alsDatei(tun) { karte.toBlob(blob => blob && tun(blob), 'image/png'); }
@@ -243,7 +249,11 @@
         }
 
         function oeffnen() {
-            karte = null; // Datum und Zahlen können sich geändert haben
+            karte = null; // der Name kann sich geändert haben
+            if (!K.stand().abschlussTag) { // schon vorher durchgespielt: ab heute festgehalten
+                K.stand().abschlussTag = Date.now();
+                K.sichern();
+            }
             [523, 659, 784, 1047].forEach((f, n) => setTimeout(() => K.ton(f, n === 3 ? 0.35 : 0.12), n * 140));
             K.surren([40, 60, 40, 60, 120]);
             K.holo('GLÜCKWUNSCH', fuellen);

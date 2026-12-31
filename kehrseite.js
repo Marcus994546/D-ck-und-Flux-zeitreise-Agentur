@@ -1376,9 +1376,7 @@
         zettelFeld.append(lesen, weg);
     }
     const abschluss = window.baueAbschluss({
-        el, knopf, ton, surren, holo, neu: () => holoFuellen(),
-        // Die drei Zahlen unten auf der Karte
-        zahlen: () => [[String(raeume().length), 'RÄUME'], [String(window.KEHRSEITE.berichte.length), 'BERICHTE'], [String(bau.fundZahl()), 'BEWEISSTÜCKE']]
+        el, knopf, ton, surren, holo, neu: () => holoFuellen(), stand, sichern
     });
     const telefon = window.baueTelefon({ stand, anzahl, sichern, spaeterSichern, melde, auffrischen: () => auffrischen() });
     const bau = window.kehrseiteBau({

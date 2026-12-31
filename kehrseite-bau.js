@@ -502,6 +502,7 @@ window.kehrseiteBau = function (K) {
             geholt++;
         });
         if (!geholt) return;
+        if (neuerBericht && neuerBericht === berichte().length - 1) s.abschlussTag = Date.now(); // der Tag, an dem man es geschafft hat
         const fertige = raeumeGeflickt.map(id => raeume().find(r => r.id === id)).filter(r => r && pruefeFertig(r));
         sichern();
         if (punkte) xp(punkte);
@@ -1228,7 +1229,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], schachtBeweis: false, ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], schachtBeweis: false, abschlussTag: 0, ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
             sichern();
         }
     };
@@ -1358,7 +1359,6 @@ window.kehrseiteBau = function (K) {
         NUTZEN, tat, verlassen, brichtAb, akteAnsicht, roboterMenue, roboterSchicken, roboterStreift, roboterIn, stelleFundeAus, fertig, beschaeftigt, zustand, kachel, helferBild, helferFigur, suche, suchtNoch, sucheAbbrechen, mannschaft, platzVon, zuweisen, taetigkeit, auftragVon, heimkehr, uebersichtKopf, raumAnsicht, nullZusatz, werkStand, werkbankAnsicht, test,
         maxStrom,
         taktMinuten: () => fertig('h') ? 20 : 30,
-        aufgebautZahl: () => bauStand().aufgebaut.length,
-        fundZahl: () => meineFunde().length
+        aufgebautZahl: () => bauStand().aufgebaut.length
     };
 };
