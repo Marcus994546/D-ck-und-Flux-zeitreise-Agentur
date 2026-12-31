@@ -9,7 +9,7 @@
         '.s-fenster', '.s-uhr', '.s-gramo', '.s-katze',
         '.i-kammer', '.i-pult', '.i-chef', '.i-tafel', '.i-ente', '.i-eisen', '.item-supraleiter', '.item-decken-entlader', '.item-impuls-kern',
         '.tor-raum'];
-    const KEHR = ['.ks-lifttuer', '.ks-pult', '.ks-werkbank', '.ks-tippbar', '.ks-fund'];
+    const KEHR = ['.ks-lifttuer', '.ks-pult', '.ks-werkbank', '.ks-tippbar', '.ks-fund', '.ks-medaille'];
 
     const SPEICHER = 'pfeile_gesehen';
     let gesehen;

@@ -1229,7 +1229,7 @@ window.kehrseiteBau = function (K) {
             const s = bauStand();
             helfer().forEach(a => { const e = s.mannschaft.find(m => m.id === a.id); Object.assign(a, { state: 'idle', location: (e && e.von) || 'ZENTRALE' }); });
             Object.keys(s.bau).forEach(id => { s.bau[id] = leer(); });
-            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], schachtBeweis: false, abschlussTag: 0, ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
+            Object.assign(s, { aufgebaut: [], jobs: [], mannschaft: [], funde: [], schachtBeweis: false, abschlussTag: 0, medailleGezeigt: false, ausgeruht: [], berichte: 0, bm: 0, ez: 0, fz: 0, post: 0, postTag: '', impulsTag: '', funkTag: '', roboter: null, lift: { stufe: 0 } });
             sichern();
         }
     };

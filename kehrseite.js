@@ -1296,12 +1296,24 @@
         fuellen(karte);
         karte.appendChild(knopf('SCHLIESSEN', 'leise', menueZu));
     }
+    // Wird der Abschlussbericht zum ersten Mal geschlossen, geht es direkt nach Raum 0 zur Medaille.
+    let medailleFaellig = false;
+    function zurMedaille() {
+        if (!medailleFaellig || !abschluss.erreicht()) return;
+        medailleFaellig = false;
+        stand().medailleGezeigt = true;
+        sichern();
+        betrete('r0');
+        mitte.scrollTop = 0;
+    }
     // Ein Blatt über allem: Fundstücke, Nachrichten, ein fertiger Raum.
     function blatt(titel, inhalt, bild) {
         menueZu();
         menue = el('div', 'ks-menue');
         const karte = el('div', 'ks-karte ks-holo');
-        karte.append(el('h4', '', titel), ...(bild ? [bild] : []), el('p', '', inhalt), knopf('WEITER', 'warm', menueZu));
+        karte.append(el('h4', '', titel), ...(bild ? [bild] : []), el('p', '', inhalt), knopf('WEITER', 'warm', () => { menueZu(); zurMedaille(); }));
+        const berichte = (window.KEHRSEITE && window.KEHRSEITE.berichte) || [];
+        if (berichte.length && titel === berichte[berichte.length - 1].titel && !stand().medailleGezeigt) medailleFaellig = true;
         menue.appendChild(karte);
         fenster.appendChild(menue);
     }
@@ -1424,7 +1436,7 @@
         // Zurück-Taste (backnav.js hat den Eintrag dann schon entnommen): erst aus dem Raum zur Übersicht.
         const stapel = window._backStack || [];
         if (fenster && fenster.style.display !== 'none' && (menue || !inUebersicht) && stapel[stapel.length - 1] !== 'closeKehrseite') {
-            if (menue) menueZu(); else hoch();
+            if (menue) { menueZu(); zurMedaille(); } else hoch();
             setTimeout(() => { stapel.push('closeKehrseite'); history.pushState({ zurueckTiefe: stapel.length }, '', location.href); }, 0);
             return;
         }
