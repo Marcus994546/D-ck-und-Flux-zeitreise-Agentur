@@ -311,6 +311,30 @@
             '<hr><button onclick="f_start()">Abbrechen</button>';
     }
 
+    // Der lila Schmuggler: je Modul eine eigene Bauart, Spitze nach vorn wie das eigene Schiff.
+    window.zeichneSchmuggler = function(c, x, y, mode) {
+        const form = (punkte) => { c.beginPath(); punkte.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); };
+        c.save(); c.translate(x, y);
+        if (mode === 1) { // Vektor-Grafik: nur Linien
+            c.strokeStyle = '#a855f7'; c.lineWidth = 2;
+            form([[0,-15],[14,12],[5,7],[0,13],[-5,7],[-14,12]]); c.stroke();
+            c.strokeRect(-3, -3, 6, 6);
+        } else if (mode === 2) { // Neon-Gleiter
+            c.shadowBlur = 12; c.shadowColor = c.fillStyle = '#a855f7';
+            form([[0,-16],[5,-4],[15,10],[6,7],[3,12],[-3,12],[-6,7],[-15,10],[-5,-4]]); c.fill();
+            c.shadowBlur = 0; c.fillStyle = '#e9d5ff'; c.fillRect(-2, -6, 4, 7);
+            c.fillStyle = '#c084fc'; c.fillRect(-2, 12, 4, 4 + Math.random() * 8);
+        } else { // Warp-Jäger: Sichelflügel und langer Schweif
+            const schweif = c.createLinearGradient(0, 8, 0, 42);
+            schweif.addColorStop(0, 'rgba(168,85,247,0.85)'); schweif.addColorStop(1, 'rgba(168,85,247,0)');
+            c.fillStyle = schweif; c.fillRect(-10, 8, 4, 34); c.fillRect(6, 8, 4, 34);
+            c.shadowBlur = 18; c.shadowColor = c.fillStyle = '#a855f7';
+            form([[0,-18],[6,-2],[19,-9],[13,12],[5,6],[0,12],[-5,6],[-13,12],[-19,-9],[-6,-2]]); c.fill();
+            c.shadowBlur = 0; c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -3, 3, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+    };
+
     // Erklärbereich: die Blöcke so gezeichnet wie im Flug
     window.zeigeFluxHilfe = function() {
         triggerScan();
@@ -323,7 +347,8 @@
             eintrag('gut', 'Energie-Block', '#0f8', 'Einsammeln! Gibt XP: +1 / +10 / +20') +
             eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −15 / −30') +
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
-            eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP und Credits dieser Runde sind weg.') +
+            eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP, Credits und Materiezellen dieser Runde sind weg.') +
+            eintrag('schmuggler', 'Schmuggler', '#a855f7', 'Ein lila Flugkörper, der ab und zu vor dir auftaucht und ausweicht. Erwischst du ihn: +1 Materiezelle. Jedes Modul trifft auf eine andere Bauart.') +
             eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
             '<p><b>Pause:</b> Finger vom Spielfeld nehmen oder den Knopf drücken. 3 pro Flug.</p>' +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
@@ -344,6 +369,8 @@
                 c.moveTo(4, 10); c.lineTo(44, 30); c.moveTo(44, 10); c.lineTo(4, 30); c.stroke();
                 feld('#ffcc00', 52, 10, 40, 20);
                 [5, 15, 25].forEach(x => feld('#000', 52 + x, 10, 5, 20));
+            } else if (art === 'schmuggler') {
+                [1, 2, 3].forEach((m, i) => window.zeichneSchmuggler(c, 15 + i * 31, 19, m));
             } else if (art === 'anomalie') {
                 c.shadowBlur = 10; c.shadowColor = '#f0f'; feld('#f0f', 28, 10, 40, 20);
                 c.shadowBlur = 0; feld('#fff', 38, 15, 20, 10);
@@ -728,13 +755,17 @@ window.startGlobalNotification = function() {
 
     // Ein Flug wird gebündelt gespeichert statt nach jedem Block. "credits" ist, was seit dem letzten
     // Mal dazukam (nach einer Anomalie auch negativ). "mittendrin": App im Flug verlassen.
-    window.speichereFlug = function(credits, mittendrin) {
+    window.speichereFlug = function(credits, mittendrin, zellen) {
         if (!window.agentName || fortschrittVon !== window.agentName) return;
         const ref = window.doc(window.db, "agenten", window.agentSlug(window.agentName));
         const schreibe = (daten) => window.setDoc(ref, daten, { merge: true }).catch(e => console.error('Flug nicht gespeichert:', e));
         const daten = { hs1200: window.hs1200, hs3000: window.hs3000, hs4400: window.hs4400 };
         window.playerCredits += credits;
         if (credits) daten.credits = window.increment(credits); // dazuzählen, nicht überschreiben
+        if (zellen) {
+            window.playerMateriezellen = (Number(window.playerMateriezellen) || 0) + zellen;
+            daten.materiezellen = window.increment(zellen);
+        }
         if (!mittendrin) levelNichtSinken();
         // Mitten im Flug bleibt ein neues Level offen: nach einer Anomalie ließe es sich nicht zurücknehmen.
         if (!mittendrin || window.playerLevel === gespeichertesLevel) {
@@ -757,7 +788,7 @@ window.startGlobalNotification = function() {
             untertitel: b.modul + ' · Flug durch den Zeitstrom',
             icon: '🚀',
             boxLabel: 'BILANZ',
-            belohnungZeilen: ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)],
+            belohnungZeilen: ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : []),
             ortText: 'Im Zeitstrom',
             teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + zahlDe(b.score) + ' Punkte. Schaffst du mehr?',
             zeitpunkt: b.t,
@@ -800,7 +831,7 @@ window.startGlobalNotification = function() {
             eintrag.style.cssText = 'border:1px solid rgba(0,255,204,0.25); border-radius:4px; padding:10px; margin-bottom:8px; font-size:0.8em; line-height:1.6;';
             eintrag.innerHTML = `<div style="color:#ffcc00; font-weight:bold;">${window.escHtml(b.modul)}${b.hs ? ' · NEUER HIGHSCORE' : ''}</div>
                 <div>${zeitDe(b.t)}</div>
-                <div style="opacity:0.8;">Score ${zahlDe(b.score)} · Portale ${zahlDe(b.portale)}<br>Credits ${zahlDe(b.credits)} · XP ${zahlDe(b.xp)}<br>${window.escHtml(b.ende || '')}</div>`;
+                <div style="opacity:0.8;">Score ${zahlDe(b.score)} · Portale ${zahlDe(b.portale)}<br>Credits ${zahlDe(b.credits)} · XP ${zahlDe(b.xp)}${b.zellen ? ' · Materiezellen ' + zahlDe(b.zellen) : ''}<br>${window.escHtml(b.ende || '')}</div>`;
             const knopf = document.createElement('button');
             knopf.textContent = '📤 Karte öffnen';
             knopf.style.cssText = 'margin-top:6px; background:none; border:1px solid #0ff; color:#0ff; padding:8px 12px; font-size:0.95em; border-radius:3px; cursor:pointer;';
@@ -1018,7 +1049,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20261231zb'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20261231zc'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2014,19 +2045,23 @@ document.addEventListener('click', () => {
         let portale = 0; // durchquerte Portale in dieser Runde
         let rundenCredits = 0; // aus Portalen, die Anomalie nimmt sie wieder weg
         let gebuchteCredits = 0; // davon schon gespeichert
+        let rundenZellen = 0, gebuchteZellen = 0; // vom Schmuggler; die Anomalie nimmt auch sie
+        let schmuggler = null;
+        let schmugglerAb = 5000 + Math.random() * 1500; // Score, ab dem der nächste auftauchen darf
         let bericht = null;
         // Flug ist vorbei: Highscore, Beute und Bericht speichern.
         function schliesseFlugAb(ende) {
             const neuerHighscore = saveHighscore();
             sichereFlug(false);
-            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, hs: neuerHighscore, ende: ende };
+            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, zellen: rundenZellen, hs: neuerHighscore, ende: ende };
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
             return neuerHighscore;
         }
         function sichereFlug(mittendrin) {
             if (typeof window.speichereFlug !== 'function') return;
-            window.speichereFlug(rundenCredits - gebuchteCredits, mittendrin);
+            window.speichereFlug(rundenCredits - gebuchteCredits, mittendrin, rundenZellen - gebuchteZellen);
             gebuchteCredits = rundenCredits;
+            gebuchteZellen = rundenZellen;
         }
         const stand = () => window.playerLevel * 100 + window.playerXP;
         function gibXP(wert) {
@@ -2147,6 +2182,7 @@ document.addEventListener('click', () => {
                 zeile('Portale durchquert', portale) +
                 zeile('Credits erhalten', rundenCredits.toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
+                (rundenZellen ? zeile('Materiezellen erhalten', rundenZellen) : '') +
                 (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
                 '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
                 '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
@@ -2236,8 +2272,8 @@ document.addEventListener('click', () => {
                     } else if (r < 0.35) { 
                         objects.push({ type: 'deadly_penalty', x: Math.random() * (canvas.width - 40), y: -20, w: 40, h: 20 });
                     } else if (r < probGood) { 
-                        // Nur drei von vier grünen Feldern erscheinen; an ihrer Stelle bleibt es sonst frei.
-                        if (Math.random() < 0.75) objects.push({ type: 'good', x: Math.random() * (canvas.width - 25), y: -20, w: 25, h: 25 });
+                        // Grüne Felder: anfangs 3 von 4, ab dem 3. Portal 7 von 8, ab dem 6. alle. Sonst bleibt die Stelle frei.
+                        if (Math.random() < (portale >= 6 ? 1 : portale >= 3 ? 0.875 : 0.75)) objects.push({ type: 'good', x: Math.random() * (canvas.width - 25), y: -20, w: 25, h: 25 });
                     } else { 
                         objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -20, w: 35, h: 25 });
                     }
@@ -2315,8 +2351,9 @@ document.addEventListener('click', () => {
                             return;
                         } else if (obj.type === 'deadly_penalty') {
                             // Kein Abzug, aber die XP dieser Runde sind weg (+ Winzigkeit gegen Rundungsfehler).
-                            const verloren = rundenXP > 0.001 || rundenCredits > 0;
+                            const verloren = rundenXP > 0.001 || rundenCredits > 0 || rundenZellen > 0;
                             rundenCredits = 0;
+                            rundenZellen = 0;
                             if (rundenXP > 0.001) gibXP(1e-7 - rundenXP);
                             gameOver(verloren ? "Anomalie: Runden-Beute verloren!" : "Anomalie-Kollision");
                             return;
@@ -2338,7 +2375,39 @@ document.addEventListener('click', () => {
                 if (obj.y > canvas.height + 50) objects.splice(i, 1);
             }
 
-            drawShip(shipX, canvas.height - 40);
+            fliegeSchmuggler(shipBox);
+            if (gameActive) drawShip(shipX, canvas.height - 40);
+        }
+
+        // Er fliegt in dieselbe Richtung (du holst ihn nur langsam ein) und weicht seitlich aus.
+        function fliegeSchmuggler(shipBox) {
+            if (!schmuggler) {
+                // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
+                if (totalScore < schmugglerAb || distanceTraveled < 700 || distanceTraveled > 1800) return;
+                schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0 };
+            }
+            const s = schmuggler;
+            const vorsprung = (canvas.height - 40) - s.y, seitlich = s.x - shipX;
+            if (vorsprung > 0 && vorsprung < 220 && Math.abs(seitlich) < 90) s.vx = (seitlich >= 0 ? 1 : -1) * 2.2;
+            else s.vx *= 0.92;
+            s.x = Math.max(20, Math.min(canvas.width - 20, s.x + s.vx));
+            s.y += speed * 0.45;
+
+            const getroffen = s.x - 14 < shipBox.x + shipBox.w && s.x + 14 > shipBox.x && s.y - 14 < shipBox.y + shipBox.h && s.y + 14 > shipBox.y;
+            if (getroffen) {
+                rundenZellen++;
+                const statusEl = document.getElementById('mg-status');
+                statusEl.innerText = '+1 Materiezelle';
+                statusEl.style.color = '#c084fc';
+                vibriere([40, 30, 80]);
+                if (typeof playBeep === 'function') playBeep(1600, 0.15);
+            } else {
+                window.zeichneSchmuggler(ctx, s.x, s.y, mode);
+            }
+            if (getroffen || s.y > canvas.height + 50) {
+                schmuggler = null;
+                schmugglerAb = totalScore + 1500 + Math.random() * 2000;
+            }
         }
         
         bildAnfrage = requestAnimationFrame(loop);
