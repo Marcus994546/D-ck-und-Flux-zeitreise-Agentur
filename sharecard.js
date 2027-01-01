@@ -90,7 +90,9 @@
             ctx.fillStyle = 'rgba(0,255,204,0.08)';
             ctx.strokeStyle = 'rgba(0,255,204,0.5)';
             ctx.lineWidth = 2;
-            const boxY = 850, boxH = 60 + optionen.belohnungZeilen.length * 46;
+            // Ab fünf Zeilen rückt der Kasten höher und enger, damit Ort und Datum darunter frei bleiben.
+            const viele = optionen.belohnungZeilen.length > 4, boxY = viele ? 830 : 850, abstand = viele ? 43 : 46;
+            const boxH = 60 + optionen.belohnungZeilen.length * abstand;
             ctx.fillRect(190, boxY, 700, boxH);
             ctx.strokeRect(190, boxY, 700, boxH);
             ctx.fillStyle = '#0f8';
@@ -99,14 +101,15 @@
             ctx.font = '400 30px sans-serif';
             ctx.fillStyle = '#dfffef';
             optionen.belohnungZeilen.forEach((zeile, i) => {
-                ctx.fillText(zeile, 540, boxY + 90 + i * 46);
+                ctx.fillText(zeile, 540, boxY + 90 + i * abstand);
             });
         }
 
         ctx.fillStyle = '#88a';
         ctx.font = '400 26px sans-serif';
         const ortText = optionen.ort ? optionen.ort : 'Unbekannter Sektor';
-        ctx.fillText('📍 ' + ortText + '  ·  ' + optionen.datum, 540, 1140);
+        // Bei langem Kasten etwas tiefer, sonst klebt die Zeile an seinem Rand.
+        ctx.fillText('📍 ' + ortText + '  ·  ' + optionen.datum, 540, (optionen.belohnungZeilen || []).length > 4 ? 1160 : 1140);
 
         ctx.fillStyle = '#0ff';
         ctx.font = '700 30px Orbitron, sans-serif';
