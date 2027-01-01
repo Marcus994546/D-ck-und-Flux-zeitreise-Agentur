@@ -1990,6 +1990,7 @@
     // Agenten-Logik), bestimmt aber, ob die Ansicht der aktuellen Aufzug-Fahrt folgt: Lampe an ->
     // jede Aufzugbewegung scrollt mit, Lampe aus -> keine (siehe folgeAufzugScroll).
     window.toggleElevatorLamp = function() {
+        if (zugGezogen) { zugGezogen = false; return; } // das war Schieben, kein Antippen
         const lamp = document.getElementById('bunker-elevator-lamp');
         if (!lamp) return;
         lamp.classList.toggle('an');
@@ -2338,10 +2339,63 @@
     setInterval(() => {
         const car = document.getElementById('bunker-elevator-car'), anzeige = document.getElementById('bunker-elevator-anzeige');
         if (!car || !anzeige || !car.offsetParent) return;
+        car.classList.toggle('handbetrieb', vonHand());
         const etage = Math.round((car.offsetTop - 8) / BUNKER_FLOOR_HEIGHT);
         const text = etage <= 0 ? '0' : etage >= bunkerFloorsData.length ? '3:17' : '-' + etage;
         if (anzeige.textContent !== text) anzeige.textContent = text;
     }, 150);
+
+    // Solange es noch kein Agentensystem gibt, lässt sich der Korb zum Spaß von Hand verschieben.
+    let zug = null, zugGezogen = false;
+    const vonHand = () => basisGeladen && !gameState.agentSystemUnlocked;
+    const unterstesStockwerk = () => bunkerFloorsData.length - 1 + (window.torOffen() ? 1 : 0);
+
+    function zugSetzen() {
+        const schacht = zug.car.offsetParent.getBoundingClientRect();
+        const tiefstes = unterstesStockwerk() * BUNKER_FLOOR_HEIGHT + 8;
+        zug.car.style.top = Math.max(8, Math.min(tiefstes, zug.y - zug.griff - schacht.top)) + 'px';
+    }
+    // Wird der Korb an den oberen oder unteren Rand gezogen, rollt die Ansicht mit.
+    function zugRollen() {
+        if (!zug) return;
+        if (zug.bewegt) {
+            const halter = findeScrollbarenVorfahren(zug.car);
+            const r = (halter === document.scrollingElement || halter === document.documentElement)
+                ? { top: 0, bottom: window.innerHeight } : halter.getBoundingClientRect();
+            const schritt = zug.y < r.top + 60 ? -6 : (zug.y > r.bottom - 60 ? 6 : 0);
+            if (schritt) { halter.scrollTop += schritt; zugSetzen(); }
+        }
+        requestAnimationFrame(zugRollen);
+    }
+    document.addEventListener('pointerdown', e => {
+        zugGezogen = false;
+        const car = e.target.closest && e.target.closest('#bunker-elevator-car');
+        if (!car || zug || !e.isPrimary || !vonHand()) return;
+        zug = { car, id: e.pointerId, startY: e.clientY, y: e.clientY, griff: e.clientY - car.getBoundingClientRect().top, bewegt: false };
+        car.setPointerCapture(e.pointerId);
+        requestAnimationFrame(zugRollen);
+    });
+    document.addEventListener('pointermove', e => {
+        if (!zug || e.pointerId !== zug.id) return;
+        zug.y = e.clientY;
+        if (!zug.bewegt && Math.abs(e.clientY - zug.startY) < 5) return;
+        zug.bewegt = true;
+        zug.car.style.transitionDuration = '0s';
+        zugSetzen();
+    });
+    function zugLoslassen(e) {
+        if (!zug || e.pointerId !== zug.id) return;
+        const { car, bewegt } = zug;
+        zug = null;
+        if (!bewegt) return;
+        zugGezogen = true;
+        // Rastet im nächsten Stockwerk ein - von dort fährt später auch das Agentensystem weiter.
+        aufzugEtage = Math.max(0, Math.min(unterstesStockwerk(), Math.round((car.offsetTop - 8) / BUNKER_FLOOR_HEIGHT)));
+        car.style.transitionDuration = '0.3s';
+        car.style.top = (aufzugEtage * BUNKER_FLOOR_HEIGHT + 8) + 'px';
+    }
+    document.addEventListener('pointerup', zugLoslassen);
+    document.addEventListener('pointercancel', zugLoslassen);
 
     // Türen auf zum Aus- und Einsteigen, zu vor der Fahrt.
     function tueren(auf) {

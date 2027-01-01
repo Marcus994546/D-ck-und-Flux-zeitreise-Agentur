@@ -1333,6 +1333,8 @@
     transition: top 2.6s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 5; overflow: hidden; cursor: pointer;
 }
+/* Ohne Agentensystem von Hand verschiebbar: der Finger zieht dann den Korb, nicht die Seite. */
+#bunker-elevator-car.handbetrieb { touch-action: none; user-select: none; cursor: grab; }
 /* Kleine anklickbare Lampe im Aufzug - standardmäßig aus, leuchtet nach Klick auf */
 #bunker-elevator-lamp {
     position: absolute; bottom: 6px; left: 50%; width: 8px; height: 8px;
