@@ -6257,12 +6257,10 @@ window.spawnFurniture = (type, count) => {
     if (type === 'lampe_funk') {
         item.classList.add('item-lampe-funk');
         item.innerHTML = svg(44, 58, '0 0 44 58',
-            '<rect x="20.5" y="0" width="3" height="20" fill="#2a3347"/>' +
-            '<circle class="lf-schein" cx="22" cy="35" r="21"/>' +
-            '<path d="M13 27 L16 20 H28 L31 27 Z" fill="#1c2436" stroke="#55688c" stroke-width="1"/>' +
-            '<path class="lf-glas" d="M14 28 H30 C30 39 27 45 22 45 C17 45 14 39 14 28 Z"/>' +
-            '<path d="M18 31 C18 37 19 40 21 42" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>' +
-            '<rect x="12" y="26" width="20" height="3" rx="1.5" fill="#3a4866"/>');
+            '<rect x="20.5" y="0" width="3" height="24" fill="#333"/>' +
+            '<rect x="16" y="23" width="12" height="5" rx="2" fill="#2a3040"/>' +
+            '<circle class="lf-schein" cx="22" cy="34" r="14"/>' +
+            '<circle class="lf-glas" cx="22" cy="34" r="7"/>');
     } else if (type === 'parabol_antenne') {
         item.classList.add('item-parabol-antenne');
         if (window._roomAreaTargetId === 'room-area') {
@@ -6271,25 +6269,18 @@ window.spawnFurniture = (type, count) => {
             item.onclick = () => { playBeepBase(1200, 0.05); window.showHorizonBriefing(); };
         }
         item.innerHTML = svg(118, 148, '0 -8 120 148',
-            '<defs>' + verlauf('paFuss', '#42506e', '#101625') + verlauf('paBauch', '#34466b', '#0d1424') +
-            '<radialGradient id="paInnen' + nr + '" cx="0.5" cy="0.62" r="0.62"><stop offset="0" stop-color="#0c1830"/><stop offset="1" stop-color="#3f6aa6"/></radialGradient></defs>' +
-            '<ellipse cx="60" cy="134" rx="38" ry="6" fill="#000" opacity="0.55"/>' +
-            '<ellipse cx="60" cy="130" rx="28" ry="6" fill="#0c1322" stroke="#3b7fd0" stroke-width="1"/>' +
-            '<path d="M51 130 L56 94 H64 L69 130 Z" fill="' + fuell('paFuss') + '"/>' +
-            '<rect x="53.5" y="114" width="13" height="2" rx="1" fill="#4aa8ff"/>' +
+            '<defs>' + verlauf('paSchale', '#2c3d60', '#121a2c') + '</defs>' +
+            '<ellipse cx="60" cy="132" rx="26" ry="5" fill="#111726" stroke="#2c66ad" stroke-width="1"/>' +
+            '<path d="M54 132 L57 88 H63 L66 132 Z" fill="#1c2436"/>' +
             '<g class="pa-kopf">' +
-              '<path d="M10 54 C13 80 35 93 60 93 C85 93 107 80 110 54 Z" fill="' + fuell('paBauch') + '"/>' +
-              '<ellipse cx="60" cy="54" rx="50" ry="21" fill="url(#paInnen' + nr + ')" stroke="#8fd0ff" stroke-width="1.6"/>' +
-              '<ellipse cx="60" cy="57" rx="33" ry="13" fill="none" stroke="#8fd0ff" stroke-width="0.7" opacity="0.35"/>' +
-              '<ellipse cx="60" cy="60" rx="16" ry="6" fill="none" stroke="#8fd0ff" stroke-width="0.7" opacity="0.35"/>' +
-              '<path d="M18 61 L60 22 L102 61 M60 62 L60 22" fill="none" stroke="#9db6da" stroke-width="1.3" stroke-linecap="round"/>' +
-              '<circle class="pa-schein" cx="60" cy="21" r="11" fill="#4aa8ff"/>' +
-              '<circle cx="60" cy="21" r="4.5" fill="#eaf6ff"/>' +
-              '<path class="pa-funk" d="M51 12 Q60 5 69 12" fill="none" stroke="#7cc4ff" stroke-width="1.8" stroke-linecap="round"/>' +
-              '<path class="pa-funk" d="M45 7 Q60 -5 75 7" fill="none" stroke="#7cc4ff" stroke-width="1.6" stroke-linecap="round"/>' +
-              '<path class="pa-funk" d="M39 2 Q60 -15 81 2" fill="none" stroke="#7cc4ff" stroke-width="1.4" stroke-linecap="round"/>' +
-            '</g>' +
-            '<circle cx="60" cy="94" r="7" fill="#1a2438" stroke="#4aa8ff" stroke-width="1.4"/><circle cx="60" cy="94" r="2" fill="#bfe3ff"/>');
+              '<path d="M14 56 C18 80 38 91 60 91 C82 91 102 80 106 56 Z" fill="' + fuell('paSchale') + '"/>' +
+              '<ellipse cx="60" cy="56" rx="46" ry="17" fill="#16233c" stroke="#4aa8ff" stroke-width="1.5"/>' +
+              '<path d="M60 58 V28" stroke="#55688c" stroke-width="2"/>' +
+              '<circle class="pa-schein" cx="60" cy="26" r="9" fill="#4aa8ff"/>' +
+              '<circle cx="60" cy="26" r="4" fill="#cfe9ff"/>' +
+              '<path class="pa-funk" d="M50 16 Q60 8 70 16" fill="none" stroke="#4aa8ff" stroke-width="1.6" stroke-linecap="round"/>' +
+              '<path class="pa-funk" d="M43 9 Q60 -4 77 9" fill="none" stroke="#4aa8ff" stroke-width="1.3" stroke-linecap="round"/>' +
+            '</g>');
     } else if (type === 'subraum_modulator') {
         item.classList.add('item-subraum-modulator');
         const welle = (y, h) => { let d = 'M-22 ' + y + ' q5 ' + -h + ' 10 0'; for (let i = 0; i < 12; i++) d += ' t10 0'; return d; };
@@ -6310,17 +6301,11 @@ window.spawnFurniture = (type, count) => {
     } else if (type === 'frequenzverstaerker') {
         item.classList.add('item-frequenzverstaerker');
         item.innerHTML = svg(46, 128, '0 0 46 128',
-            '<defs>' + verlauf('fvFuss', '#2b3752', '#0a0f1b') + '</defs>' +
-            '<ellipse cx="23" cy="125" rx="22" ry="3.5" fill="#000" opacity="0.55"/>' +
-            '<path d="M6 124 L11 108 H35 L40 124 Z" fill="' + fuell('fvFuss') + '" stroke="#2c66ad" stroke-width="1"/>' +
-            '<circle class="sm-led" cx="23" cy="116" r="2.2" fill="#3dffb0"/>' +
-            '<path d="M14 108 L21 26 M32 108 L25 26" stroke="#6d82a8" stroke-width="1.6" fill="none"/>' +
-            '<path d="M15 96 L30 82 M31 96 L16 82 M17 74 L29 60 M29 74 L17 60 M19 52 L27 40 M27 52 L19 40" stroke="#3c4d70" stroke-width="1" fill="none"/>' +
-            '<g fill="none" stroke="#7cc4ff"><ellipse cx="23" cy="34" rx="12" ry="3.5" stroke-width="1.4"/><ellipse cx="23" cy="26" rx="8" ry="2.5" stroke-width="1.2" opacity="0.8"/></g>' +
-            '<rect x="21.5" y="15" width="3" height="12" fill="#6d82a8"/>' +
-            '<circle class="fv-puls" cx="23" cy="13" r="13" fill="none" stroke="#4aa8ff" stroke-width="1.4"/>' +
-            '<circle class="fv-puls p2" cx="23" cy="13" r="13" fill="none" stroke="#4aa8ff" stroke-width="1.4"/>' +
-            '<circle cx="23" cy="13" r="7" fill="#4aa8ff" opacity="0.3"/><circle cx="23" cy="13" r="3.8" fill="#eaf6ff"/>');
+            '<rect x="10" y="114" width="26" height="12" rx="3" fill="#1c2436" stroke="#2c66ad" stroke-width="1"/>' +
+            '<rect x="21.5" y="16" width="3" height="98" fill="#3a465e"/>' +
+            '<circle class="fv-puls" cx="23" cy="13" r="12" fill="none" stroke="#4aa8ff" stroke-width="1.4"/>' +
+            '<circle class="fv-puls p2" cx="23" cy="13" r="12" fill="none" stroke="#4aa8ff" stroke-width="1.4"/>' +
+            '<circle cx="23" cy="13" r="4" fill="#cfe9ff"/>');
     } else if (type === 'signal_decoder') {
         item.classList.add('item-signal-decoder');
         item.innerHTML = '<div class="sd-panel"><div class="sd-kopf">DECODER<i></i></div><div class="sd-text">7F·A3·0C·E9·41</div><div class="sd-text">19·B7·5D·02·CC</div><div class="sd-text sd-t2">▸ DECODIERT</div><div class="sd-strich"></div></div>';

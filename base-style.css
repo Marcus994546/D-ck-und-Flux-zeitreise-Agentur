@@ -1228,7 +1228,7 @@
 
 .item-parabol-antenne { width: 118px; height: 148px; position: absolute; z-index: 3; left: 50%; bottom: 24px; transform: translateX(-50%); }
 .pa-kopf { transform-origin: 60px 92px; animation: pa-schwenk 9s ease-in-out infinite; }
-@keyframes pa-schwenk { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } }
+@keyframes pa-schwenk { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
 .pa-schein { animation: pa-puls 1.8s ease-in-out infinite; }
 @keyframes pa-puls { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.65; } }
 .pa-funk { opacity: 0; animation: pa-funk 2.4s ease-out infinite; }
