@@ -354,15 +354,17 @@
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
             '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
+        // Gezeigt wird nur, wie es im höchsten freigeschalteten Modul aussieht.
+        const stufe = window.playerLevel >= 150 ? 3 : (window.playerLevel >= 50 ? 2 : 1);
         document.querySelectorAll('#content-body canvas[data-bild]').forEach(leinwand => {
             const c = leinwand.getContext('2d');
             const feld = (farbe, x, y, w, h) => { c.fillStyle = farbe; c.fillRect(x, y, w, h); };
             const art = leinwand.dataset.bild;
             if (art === 'gut' || art === 'schlecht') {
-                // links wie bei FLUX 1200 (Rahmen), rechts wie bei 3000 und 4400 (gefüllt)
+                // FLUX 1200 zeigt Rahmen, 3000 und 4400 gefüllte Felder
                 const farbe = art === 'gut' ? '#0f8' : '#f44', w = art === 'gut' ? 25 : 35;
-                c.strokeStyle = art === 'gut' ? '#0f0' : '#f44'; c.lineWidth = 2; c.strokeRect(24 - w / 2, 8, w, 25);
-                feld(farbe, 72 - w / 2, 8, w, 25);
+                if (stufe === 1) { c.strokeStyle = art === 'gut' ? '#0f0' : '#f44'; c.lineWidth = 2; c.strokeRect(48 - w / 2, 8, w, 25); }
+                else feld(farbe, 48 - w / 2, 8, w, 25);
             } else if (art === 'tod') {
                 feld('#fff', 4, 10, 40, 20);
                 c.strokeStyle = '#f00'; c.lineWidth = 3; c.beginPath();
@@ -370,7 +372,7 @@
                 feld('#ffcc00', 52, 10, 40, 20);
                 [5, 15, 25].forEach(x => feld('#000', 52 + x, 10, 5, 20));
             } else if (art === 'schmuggler') {
-                [1, 2, 3].forEach((m, i) => window.zeichneSchmuggler(c, 15 + i * 31, 19, m));
+                window.zeichneSchmuggler(c, 48, 19, stufe);
             } else if (art === 'anomalie') {
                 c.shadowBlur = 10; c.shadowColor = '#f0f'; feld('#f0f', 28, 10, 40, 20);
                 c.shadowBlur = 0; feld('#fff', 38, 15, 20, 10);
@@ -1049,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270101e'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270101f'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2047,7 +2049,7 @@ document.addEventListener('click', () => {
         let gebuchteCredits = 0; // davon schon gespeichert
         let rundenZellen = 0, gebuchteZellen = 0; // vom Schmuggler; die Anomalie nimmt auch sie
         let schmuggler = null;
-        let schmugglerAb = 5000 + Math.random() * 1500; // Score, ab dem der nächste auftauchen darf
+        let schmugglerAb = 4000 + Math.random() * 500; // Score, ab dem der nächste auftauchen darf
         let bericht = null;
         // Flug ist vorbei: Highscore, Beute und Bericht speichern.
         function schliesseFlugAb(ende) {
@@ -2390,7 +2392,24 @@ document.addEventListener('click', () => {
             const vorsprung = (canvas.height - 40) - s.y, seitlich = s.x - shipX;
             if (vorsprung > 0 && vorsprung < 220 && Math.abs(seitlich) < 90) s.vx = (seitlich >= 0 ? 1 : -1) * 2.2;
             else s.vx *= 0.92;
-            s.x = Math.max(20, Math.min(canvas.width - 20, s.x + s.vx));
+
+            // Sperr-Blöcke und Anomalien kommen schneller von oben: ihre Spalten meidet er.
+            const halb = 18, sperrt = o => o.type === 'deadly' || o.type === 'deadly_penalty';
+            if (s.y < 90) objects = objects.filter(o => !(sperrt(o) && o.y < 0 && s.x + halb > o.x && s.x - halb < o.x + o.w));
+            const belegt = objects.filter(o => sperrt(o) && o.y < s.y + 16 && o.y + o.h > s.y - 170)
+                .map(o => [o.x - halb, o.x + o.w + halb]).sort((a, b) => a[0] - b[0])
+                .reduce((liste, feld) => { const v = liste[liste.length - 1]; if (v && feld[0] <= v[1]) v[1] = Math.max(v[1], feld[1]); else liste.push(feld); return liste; }, []);
+            const spalte = x => belegt.find(([a, b]) => x > a && x < b);
+            const rand = x => Math.max(20, Math.min(canvas.width - 20, x));
+            let neuX = rand(s.x + s.vx);
+            const drin = spalte(s.x);
+            if (drin) { // raus zum näheren freien Rand
+                const links = drin[0] >= 20 ? drin[0] : -Infinity, rechts = drin[1] <= canvas.width - 20 ? drin[1] : Infinity;
+                const ziel = s.x - links <= rechts - s.x ? links : rechts, tempo = Math.max(3.5, speed * 0.8);
+                if (Number.isFinite(ziel)) neuX = rand(s.x + Math.max(-tempo, Math.min(tempo, ziel - s.x)));
+                s.vx = 0;
+            } else if (spalte(neuX)) { neuX = s.x; s.vx = 0; } // beim Ausweichen nicht hineinfliegen
+            s.x = neuX;
             s.y += speed * 0.45;
 
             const getroffen = s.x - 14 < shipBox.x + shipBox.w && s.x + 14 > shipBox.x && s.y - 14 < shipBox.y + shipBox.h && s.y + 14 > shipBox.y;
