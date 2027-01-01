@@ -1051,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270101n'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270101o'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2622,7 +2622,7 @@ window.f_showDescription = function(withVoice) {
 
     function checkEMPTrigger(originalAction) {
         // Nur das echte Level zählt (früher aus dem Seitentext gelesen, samt "LVL 150" der Modul-Wahl).
-        if (window.playerLevel >= 5 && Math.random() <= 0.05) {
+        if (window.playerLevel >= 5 && Math.random() < 0.03) {
             document.getElementById('emp-trap').style.setProperty('display', 'block', 'important');
         } else {
             if (typeof originalAction === 'function') originalAction();
