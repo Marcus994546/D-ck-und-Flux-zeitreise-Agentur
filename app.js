@@ -1051,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270101i'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270101j'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1978,8 +1978,27 @@ document.addEventListener('click', () => {
 /* ==== next block ==== */
 
 
+    // Bei WARNUNG oder INSTABIL gibt es keine Flugfreigabe, erst muss das System neu gestartet werden.
+    function zeigeFlugFehlerbericht(modell) {
+        if (typeof playBeep === 'function') playBeep(300, 0.1);
+        const zeile = (name, wert, farbe) => `<div style="display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid rgba(255,68,68,0.2); padding:6px 0;"><span style="color:#aaa;">${name}</span><span style="color:${farbe || '#fff'}; font-weight:bold; text-align:right;">${wert}</span></div>`;
+        document.getElementById('content-body').innerHTML = '<h3 style="color:#f44; text-shadow:0 0 10px #f44;">[ FEHLERBERICHT ]</h3>' +
+            '<div id="flug-fehlerbericht" style="font-family:monospace; font-size:0.85em; text-align:left; border:1px solid #f44; border-radius:4px; padding:12px; background:rgba(255,0,0,0.06);">' +
+            '<div style="color:#f44; font-weight:bold; margin-bottom:8px;">&gt; FLUGSTART ABGEBROCHEN</div>' +
+            zeile('Fehlercode', 'TK-0417') +
+            zeile('Modul', modell) +
+            zeile('Systemstatus', currentSystemStatus, currentSystemStatus === 'INSTABIL' ? '#f44' : '#ff8800') +
+            zeile('Temporale Kohärenz', currentCoherence.toFixed(1) + '%') +
+            '<div style="color:#ccc; margin-top:10px; line-height:1.5;">Die temporale Kohärenz fällt. Eine Kopplung mit dem Zeitstrom ist so nicht möglich.</div>' +
+            '<div style="color:#ffcc00; font-weight:bold; margin-top:10px; line-height:1.5;">Vor dem Start muss erst ein SYSTEM-RESET durchgeführt werden.</div>' +
+            '</div>' +
+            '<button class="modell-btn" style="border-color:#f44; color:#f44;" onclick="window.startResetSequence()">SYSTEM RESET</button>' +
+            '<button onclick="f_buchen()">Zurück</button>';
+    }
+
     window.startMinigame = function(modell) {
         if (typeof triggerScan === 'function') triggerScan();
+        if (currentSystemStatus !== "STABIL") { zeigeFlugFehlerbericht(modell); return; }
 
         let mode = 1; 
         let xpPlus = 1, xpMinus = 2, portalCredits = 10;
@@ -2576,7 +2595,7 @@ window.f_showDescription = function(withVoice) {
             <p><strong>1. Eingabe & Missionen:</strong> Nutze das Eingabefeld unten. Tippe auf ${c('MISSIONEN')} und wähle einen Auftrag, um zu einem realen Ort in deiner Nähe geführt zu werden. Unten rechts zeigt dir ein <b>Kompass</b> den Weg: Das Zifferblatt (N/O/S/W) steht fest und zeigt immer nach Norden, nur die <b>Nadel</b> dreht sich - sie zeigt immer relativ zu deiner Blickrichtung zum Ziel. Bist du nah genug dran, startet automatisch eine Kamera-Anomalie zum Einfangen. Mit ${c('log')} prüfst du deinen Fortschritt. Tippst du unten auf die Befehlszeile, siehst du alle Befehle.</p>
             <p><strong>2. Flux-Kopplung:</strong> Ab <b>Level 5</b> freigeschaltet. Steuere dein FLUX-Modul aktiv durch den Zeitstrom, sammle XP und hol dir an den Portalen Credits. Was die Blöcke bedeuten, zeigt das ${c('?')} in der Modulwahl.</p>
             <p><strong>3. Komm-Link:</strong> Echtzeit-Chat mit anderen Agenten.</p>
-            <p><strong>4. Status & System-Reset:</strong> Gelegentlich springt der Status auf <b>WARNUNG</b>/<b>INSTABIL</b>. Über den <b>SYSTEM RESET</b>-Button unter Status kannst du das System jederzeit selbst stabilisieren - während einer Warnung gibt es dafür 50 XP.</p>
+            <p><strong>4. Status & System-Reset:</strong> Gelegentlich springt der Status auf <b>WARNUNG</b>/<b>INSTABIL</b>. Über den <b>SYSTEM RESET</b>-Button unter Status kannst du das System jederzeit selbst stabilisieren - während einer Warnung gibt es dafür 50 XP. Solange die Warnung anliegt, ist auch kein Flug möglich.</p>
             <p><strong>5. Agentur-Basis:</strong> Deine unterirdische Anlage, in zwei Ansichten. <b>Aktive Basis</b> zeigt einen Aufzug-Querschnitt durch alle Räume. Im <b>Basisausbaumenü</b> kaufst/baust du Räume mit Credits &amp; Materiezellen aus.</p>
             <p><strong>6. Agenten-System:</strong> Ab bestimmtem Level &amp; Raum-Ausbau in der Aktiven Basis freischaltbar. Danach arbeitet ein Agent selbstständig: per Klick in einen Raum schicken - er reist immer erst über die <b>Agenten-Quartiere</b> (1h Wartezeit), arbeitet danach automatisch weiter, auch während du offline bist, und liefert Credits, Materiezellen, XP oder sogar neue Agenten. Jedes Agenten-Level verkürzt alle Aufgaben-Zeiten um 5%. Bist du länger als <b>24 Stunden</b> weg, ruhen Agenten und Räume, bis du wieder da bist.</p>
             <p><strong>7. Einstellungen:</strong> Musik, Klickgeräusche und Benachrichtigungen ein- oder ausschalten, Passwort ändern, Profil endgültig löschen.</p>
