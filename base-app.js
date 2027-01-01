@@ -1895,7 +1895,7 @@
         document.getElementById('room-build-detail-titel').style.color = isNexus ? '#ffd700' : kategorieFarbe;
         document.getElementById('room-build-detail-kategorie').innerText = kategorieLabel;
         document.getElementById('room-build-detail-kategorie').style.color = kategorieFarbe;
-        document.getElementById('room-build-detail-beschreibung').innerText = detail;
+        document.getElementById('room-build-detail-beschreibung').innerHTML = detail; // eigene Texte mit <br> und <b>
         document.getElementById('room-build-detail-kosten').innerText = isNexus ? '75 Chronos-Zellen (Baukosten)' : (buildCost + ' Materiezellen (Baukosten)');
         document.getElementById('room-build-detail-ausstattung').innerText = ausstattungTier;
         document.getElementById('room-build-detail-bauen-btn').onclick = () => { window.confirmRoomSelection(roomType); window.closeRoomBuildDetailPopup(); };
