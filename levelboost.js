@@ -7,8 +7,8 @@
     const prozent = level => Math.min(100, Math.floor((level || 1) / 10) * 2);
     window.levelBoostPct = prozent;
 
-    // 50, 150, 250 ... immer gleich; die vollen Hunderter wachsen mit.
-    const belohnung = marke => marke % 100 ? { credits: 5000, mz: 5 } : { credits: marke * 100, mz: 10 + marke / 20 };
+    // 50, 150, 250 ... immer gleich; die vollen Hunderter wachsen mit (Zellen: 15, 20, 25, dann je 10 mehr).
+    const belohnung = marke => marke % 100 ? { credits: 5000, mz: 5 } : { credits: marke * 100, mz: marke <= 300 ? 10 + marke / 20 : marke / 10 - 5 };
     const zahl = n => n.toLocaleString('de-DE');
     let geholt = null; // schon abgeholte Marken; null = noch nicht gelesen
     let laeuft = false, meldung = '', stufeJetzt = 1;
