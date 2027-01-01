@@ -1,9 +1,19 @@
-// Level-Boost: je 10 Level 2 % mehr auf Missionsbelohnungen.
-// Gutgeschrieben wird er auf dem Server (functions/index.js, mitLevelBoost) - hier wird nur angezeigt.
+// Level-Boost: je 10 Level 2 % mehr auf Missionsbelohnungen, höchstens 100 % (ab Level 500).
+// Den Boost schreibt der Server gut (functions/index.js, mitLevelBoost) - hier wird er nur angezeigt.
+// Alle 50 Level gibt es dazu eine Belohnung, die man hier auf der Leiste selbst abholt.
 (function () {
     const STUFE = 40; // Pixel je 10 Level auf der Leiste
-    const prozent = level => Math.floor((level || 1) / 10) * 2;
+    const ENDE = 500;
+    const prozent = level => Math.min(100, Math.floor((level || 1) / 10) * 2);
     window.levelBoostPct = prozent;
+
+    // 50, 150, 250 ... immer gleich; die vollen Hunderter wachsen mit.
+    const belohnung = marke => marke % 100 ? { credits: 5000, mz: 5 } : { credits: marke * 100, mz: 10 + marke / 20 };
+    const zahl = n => n.toLocaleString('de-DE');
+    let geholt = null; // schon abgeholte Marken; null = noch nicht gelesen
+    let laeuft = false, meldung = '', stufeJetzt = 1;
+
+    const profil = () => window.doc(window.db, 'agenten', window.agentSlug(window.agentName));
 
     const ton = () => { const f = window.playBeepBase || window.playBeep; if (typeof f === 'function') f(1200, 0.05); };
 
@@ -26,33 +36,90 @@
 
     // Leiste von oben (Level 0) nach unten, gefüllt bis zum eigenen Level.
     function leiste(level) {
-        const ende = Math.max(100, (Math.floor(level / 10) + 4) * 10); // immer ein paar Stufen voraus
-        const y = l => 16 + l / 10 * STUFE;
+        const y = l => 20 + l / 10 * STUFE;
+        const hier = Math.min(level, ENDE);
         const mitte = 'position:absolute; transform:translateY(-50%); white-space:nowrap;';
-        let html = '<div style="position:relative; height:' + (y(ende) + 16) + 'px; font-size:12px;">'
-            + '<div style="position:absolute; left:84px; top:' + y(0) + 'px; width:12px; height:' + (y(ende) - y(0)) + 'px; background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.4); border-radius:7px;"></div>'
-            + '<div style="position:absolute; left:85px; top:' + y(0) + 'px; width:12px; height:' + (y(level) - y(0)) + 'px; background:#0f8; box-shadow:0 0 10px #0f8; border-radius:7px;"></div>';
-        for (let l = 0; l <= ende; l += 10) {
+        let html = '<div style="position:relative; height:' + (y(ENDE) + 20) + 'px; font-size:11px;">'
+            + '<div style="position:absolute; left:80px; top:' + y(0) + 'px; width:10px; height:' + (y(ENDE) - y(0)) + 'px; background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.4); border-radius:6px;"></div>'
+            + '<div style="position:absolute; left:81px; top:' + y(0) + 'px; width:10px; height:' + (y(hier) - y(0)) + 'px; background:#0f8; box-shadow:0 0 10px #0f8; border-radius:6px;"></div>';
+        for (let l = 0; l <= ENDE; l += 10) {
             const da = level >= l;
-            html += '<div style="' + mitte + 'right:calc(100% - 74px); top:' + y(l) + 'px; color:' + (da ? '#0f8' : '#678') + ';">Level ' + l + '</div>'
-                + '<div style="position:absolute; left:80px; top:' + (y(l) - 1) + 'px; width:22px; height:2px; background:' + (da ? '#cfe' : '#466') + ';"></div>'
-                + '<div style="' + mitte + 'left:112px; top:' + y(l) + 'px; color:' + (da ? '#fff' : '#678') + '; font-weight:bold;">+' + prozent(l) + ' %</div>';
+            // Steht die eigene Marke dicht daneben, weicht die Beschriftung ihr aus.
+            if (Math.abs(l - hier) >= 4) html += '<div style="' + mitte + 'right:calc(100% - 72px); top:' + y(l) + 'px; color:' + (da ? '#0f8' : '#678') + ';">Level ' + l + '</div>';
+            html += '<div style="position:absolute; left:76px; top:' + (y(l) - 1) + 'px; width:20px; height:2px; background:' + (da ? '#cfe' : '#466') + ';"></div>'
+                + '<div style="' + mitte + 'left:102px; top:' + y(l) + 'px; color:' + (da ? '#fff' : '#678') + '; font-weight:bold;">+' + prozent(l) + ' %</div>';
+            if (l && l % 50 === 0) html += knopf(l, da, mitte + 'left:150px; right:2px; top:' + y(l) + 'px;');
         }
-        html += '<div data-teil="du" style="' + mitte + 'left:170px; top:' + y(level) + 'px; color:#000; background:#ffcc00; box-shadow:0 0 10px #ffcc00; border-radius:4px; padding:3px 7px; font-weight:bold;">◀ DU: ' + level + '</div>';
+        html += '<div data-teil="du" style="' + mitte + 'right:calc(100% - 74px); top:' + y(hier) + 'px; color:#000; background:#ffcc00; box-shadow:0 0 10px #ffcc00; border-radius:4px; padding:2px 5px; font-weight:bold;">DU ' + level + ' ▶</div>';
         return html + '</div>';
     }
 
-    window.oeffneLevelBoost = function (level) {
-        level = Math.max(1, Math.floor(level || 1));
-        ton();
-        const huelle = baue();
+    function knopf(marke, da, lage) {
+        const b = belohnung(marke), war = !!geholt && geholt.includes(marke), frei = da && !war && !!geholt;
+        const farbe = war ? '#0a7' : frei ? '#ffcc00' : '#567';
+        const stand = war ? '✓ erhalten' : frei ? 'ABHOLEN' : da ? '…' : '🔒 Level ' + marke;
+        return '<button type="button" data-marke="' + marke + '"' + (frei ? '' : ' disabled') + ' style="' + lage + 'box-sizing:border-box; height:36px; padding:1px 2px; font:bold 10px/15px monospace; border-radius:5px; border:1px solid ' + farbe + '; color:' + (frei ? '#000' : farbe) + '; background:' + (frei ? '#ffcc00' : 'rgba(0,20,12,0.9)') + '; ' + (frei ? 'box-shadow:0 0 10px #ffcc00; cursor:pointer;' : '') + '">'
+            + zahl(b.credits) + ' C · ' + b.mz + ' MZ<br>' + stand + '</button>';
+    }
+
+    function male(mitSprung) {
+        const huelle = baue(), level = stufeJetzt;
         const naechste = (Math.floor(level / 10) + 1) * 10;
         huelle.querySelector('[data-teil="stand"]').innerHTML = 'Level ' + level + ' · <b style="color:#0f8;">+' + prozent(level) + ' %</b> auf Missionsbelohnungen'
-            + '<br><span style="color:#9ab;">Nächste Stufe: Level ' + naechste + ' · +' + prozent(naechste) + ' %</span>';
-        const rolle = huelle.querySelector('[data-teil="rolle"]');
+            + '<br><span style="color:#9ab;">' + (prozent(level) >= 100 ? 'Höchste Stufe erreicht.' : 'Nächste Stufe: Level ' + naechste + ' · +' + prozent(naechste) + ' %') + '</span>'
+            + (meldung ? '<br><span style="color:#ffcc00;">' + meldung + '</span>' : '');
+        const rolle = huelle.querySelector('[data-teil="rolle"]'), stelle = rolle.scrollTop;
         rolle.innerHTML = leiste(level);
-        huelle.style.display = 'flex';
-        rolle.scrollTop = rolle.querySelector('[data-teil="du"]').offsetTop - rolle.clientHeight / 2; // eigene Stelle in die Mitte
+        rolle.querySelectorAll('button[data-marke]').forEach(k => k.onclick = () => hole(Number(k.dataset.marke)));
+        rolle.scrollTop = mitSprung ? rolle.querySelector('[data-teil="du"]').offsetTop - rolle.clientHeight / 2 : stelle; // eigene Stelle in die Mitte
+    }
+
+    async function hole(marke) {
+        if (laeuft || !window.agentName) return;
+        laeuft = true;
+        const b = belohnung(marke), ref = profil();
+        try {
+            // Als Transaktion, damit dieselbe Marke auch auf zwei Geräten nur einmal zählt.
+            const ergebnis = await window.runTransaction(window.db, async tx => {
+                const d = (await tx.get(ref)).data() || {};
+                if (Array.isArray(d.levelBelohnungen) && d.levelBelohnungen.includes(marke)) return 'schon';
+                if ((d.lvl || 1) < marke) return 'frueh';
+                tx.set(ref, { credits: window.increment(b.credits), materiezellen: window.increment(b.mz), levelBelohnungen: window.arrayUnion(marke) }, { merge: true });
+                return 'ok';
+            });
+            if (ergebnis === 'frueh') meldung = 'Dein Level wird noch gespeichert. Gleich nochmal versuchen.';
+            else {
+                geholt = (geholt || []).concat(marke);
+                if (ergebnis === 'ok') {
+                    window.playerCredits = (Number(window.playerCredits) || 0) + b.credits;
+                    window.playerMateriezellen = (Number(window.playerMateriezellen) || 0) + b.mz;
+                    if (window.updateUI) window.updateUI();
+                    if (window.vibriere) window.vibriere([40, 30, 80]);
+                    ton();
+                    meldung = '✓ ' + zahl(b.credits) + ' Credits und ' + b.mz + ' Materiezellen gutgeschrieben';
+                    if (window.logEreignis) window.logEreignis('Level-Belohnung ' + marke + ': +' + b.credits + ' Credits, +' + b.mz + ' Materiezellen.');
+                } else meldung = 'Diese Belohnung hast du schon.';
+            }
+        } catch (e) {
+            console.error('Level-Belohnung:', e);
+            meldung = 'Das hat nicht geklappt. Bitte mit Internet nochmal versuchen.';
+        }
+        laeuft = false;
+        male(false);
+    }
+
+    window.oeffneLevelBoost = function (level) {
+        stufeJetzt = Math.max(1, Math.floor(level || 1));
+        meldung = '';
+        geholt = null;
+        ton();
+        baue().style.display = 'flex';
+        male(true);
+        if (!window.agentName || !window.db) return;
+        window.getDoc(profil()).then(s => {
+            geholt = (s.exists() && s.data().levelBelohnungen) || [];
+            male(false);
+        }).catch(e => console.warn('Level-Belohnungen:', e));
     };
 
     window.schliesseLevelBoost = function () {
