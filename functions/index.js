@@ -408,6 +408,22 @@ function scaledQuantenLaborBonusPct(lvl) { return 2 + (lvl - 1) * 1; }
 function scaledResonanzPct(lvl) { return 5 + (lvl - 1) * 1; }
 function tagImZyklus(streak) { return Math.min(streak, 7); }
 
+// Level-Boost: je 10 Level 2 % mehr auf Missionsbelohnungen (Anzeige: levelboost.js). Bruchteile werden
+// in boostRest gesammelt, damit auch bei wenigen Materiezellen nichts verloren geht.
+function mitLevelBoost(daten, credits, materiezellen) {
+  const pct = Math.floor((daten.lvl || 1) / 10) * 2;
+  const rest = daten.boostRest || {};
+  const neuerRest = {};
+  const ganz = (menge, art) => {
+    const alt = Number(rest[art]);
+    const summe = menge * (100 + pct) / 100 + (alt > 0 && alt < 1 ? alt : 0);
+    const voll = Math.floor(summe + 1e-9);
+    neuerRest[art] = Math.max(0, Math.round((summe - voll) * 1000) / 1000);
+    return voll;
+  };
+  return { pct, credits: ganz(credits, "credits"), materiezellen: ganz(materiezellen, "materiezellen"), boostRest: neuerRest };
+}
+
 exports.missionAbschliessen = onCall(async (request) => {
   const auth = request.auth;
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
@@ -492,6 +508,12 @@ exports.missionAbschliessen = onCall(async (request) => {
       materiezellen = Math.round(materiezellen * 1.2);
     }
 
+    // Der Level-Boost kommt zum Schluss obendrauf (gerechnet mit dem Level vor der Belohnung).
+    const boost = mitLevelBoost(agentData, credits, materiezellen);
+    credits = boost.credits;
+    materiezellen = boost.materiezellen;
+    xp = xp * (100 + boost.pct) / 100;
+
     // XP/Level-Verrechnung - dieselbe Logik wie window.updateXP() im Client.
     let neuesXp = (agentData.xp || 0) + xp;
     let neuesLvl = agentData.lvl || 1;
@@ -504,6 +526,7 @@ exports.missionAbschliessen = onCall(async (request) => {
       lvl: neuesLvl,
       credits: (agentData.credits || 0) + credits,
       materiezellen: (agentData.materiezellen || 0) + materiezellen,
+      boostRest: boost.boostRest,
       ["missionen_" + missionType + "_erfolgreich"]: admin.firestore.FieldValue.increment(1)
     };
     if (missionType === "taeglich" && agentData.taeglicheAnomalie) {
@@ -539,7 +562,7 @@ exports.missionAbschliessen = onCall(async (request) => {
     return {
       xp: Math.round(xp), credits, materiezellen,
       levelBonus: loot.level > 0 ? loot.level : 0,
-      doubled, quantenLaborAktiv, mentorBonusAktiv
+      doubled, quantenLaborAktiv, mentorBonusAktiv, levelBoost: boost.pct
     };
   });
 });
@@ -587,23 +610,28 @@ exports.dualMissionAbschliessen = onCall(async (request) => {
     const data1 = snap1.exists ? snap1.data() : {};
     const data2 = snap2.exists ? snap2.data() : {};
 
+    const boost1 = mitLevelBoost(data1, loot.credits, loot.materiezellen);
+    const boost2 = mitLevelBoost(data2, loot.credits, loot.materiezellen);
     tx.set(ref1, {
       lvl: (data1.lvl || 1) + loot.level,
-      credits: (data1.credits || 0) + loot.credits,
-      materiezellen: (data1.materiezellen || 0) + loot.materiezellen,
+      credits: (data1.credits || 0) + boost1.credits,
+      materiezellen: (data1.materiezellen || 0) + boost1.materiezellen,
+      boostRest: boost1.boostRest,
       missionen_dual_erfolgreich: admin.firestore.FieldValue.increment(1)
     }, { merge: true });
     tx.set(ref2, {
       lvl: (data2.lvl || 1) + loot.level,
-      credits: (data2.credits || 0) + loot.credits,
-      materiezellen: (data2.materiezellen || 0) + loot.materiezellen,
+      credits: (data2.credits || 0) + boost2.credits,
+      materiezellen: (data2.materiezellen || 0) + boost2.materiezellen,
+      boostRest: boost2.boostRest,
       missionen_dual_erfolgreich: admin.firestore.FieldValue.increment(1)
     }, { merge: true });
     tx.set(limitRef, { tag: heute, spieler: [mission.von, mission.an] });
     // Die Live-Positionen werden nach der Mission nicht mehr gebraucht.
     tx.set(missionRef, { status: "abgeschlossen", pos: admin.firestore.FieldValue.delete() }, { merge: true });
 
-    return { success: true, credits: loot.credits, materiezellen: loot.materiezellen, levelBonus: loot.level };
+    const meins = mission.von === callerSlug ? boost1 : boost2;
+    return { success: true, credits: meins.credits, materiezellen: meins.materiezellen, levelBonus: loot.level, levelBoost: meins.pct };
   });
 });
 

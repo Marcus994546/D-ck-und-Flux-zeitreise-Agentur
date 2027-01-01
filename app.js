@@ -1051,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102b'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102c'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -3114,7 +3114,7 @@ window.f_showDescription = function(withVoice) {
             return {
                 xp: r.xp, credits: r.credits, materiezellen: r.materiezellen,
                 levelBonus: r.levelBonus, doubled: r.doubled,
-                quantenLaborAktiv: r.quantenLaborAktiv, mentorBonusAktiv: r.mentorBonusAktiv
+                quantenLaborAktiv: r.quantenLaborAktiv, mentorBonusAktiv: r.mentorBonusAktiv, levelBoost: r.levelBoost
             };
         } catch (e) {
             console.error('Missionsbelohnung fehlgeschlagen:', e);
@@ -3144,6 +3144,7 @@ window.f_showDescription = function(withVoice) {
         el.style.cssText = 'position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:99999; background:rgba(0,20,15,0.96); color:#0f8; border:1px solid #0f8; box-shadow:0 0 20px rgba(0,255,136,0.4); padding:14px 22px; border-radius:6px; font-family:monospace; font-size:0.85em; text-align:center; max-width:90vw;';
         el.innerHTML = (result.doubled ? '<div style="color:#ffcc00; font-weight:bold; margin-bottom:6px;">⚡ RESONANZ-KAMMER: DOPPELTER LOOT!</div>' : '') +
             (result.mentorBonusAktiv ? '<div style="color:#0ff; font-size:0.85em; margin-bottom:4px;">🎓 Mentee-Bonus: +20% angewendet</div>' : '') +
+            (result.levelBoost > 0 ? '<div style="color:#0f8; font-size:0.85em; margin-bottom:4px;">📈 Level-Boost: +' + result.levelBoost + ' % angewendet</div>' : '') +
             '<div><b>Mission abgeschlossen</b></div>' +
             (lines.length > 0 ? '<div style="margin-top:4px;">Erhalten: ' + lines.join(' · ') + '</div>' : '<div style="margin-top:4px; opacity:0.7;">Keine Belohnung für diese Mission.</div>') +
             '<button id="mission-share-btn" style="margin-top:8px; width:100%; background:none; border:1px solid #0ff; color:#0ff; padding:6px; border-radius:4px; cursor:pointer; font-family:monospace;">📤 KARTE ÖFFNEN</button>';
