@@ -34,6 +34,13 @@ function p7NeueFolge(laenge) {
     } while (!folge.includes('0') || !folge.includes('1') || folge === P7_GRUSS);
     return folge;
 }
+// Ist der Schrank offen, hat jedes Konto seine eigene Folge - weitergeben bringt nichts.
+function p7EigeneFolge() {
+    if (window.istAdminKonto()) return P7_GRUSS; // die Spielleitung behält ihre
+    const s = p7Stand();
+    if (!s.eigen) { s.eigen = p7NeueFolge(10); saveGameState(); }
+    return s.eigen;
+}
 
 // --- Die Lampe gibt die Folge aus ---
 let p7Zeiten = [], p7Ton = null;
@@ -50,8 +57,9 @@ function p7Dunkel(dunkel) {
 function p7Lampe() {
     if (!basisGeladen) return;
     const s = p7Stand();
-    if (s.schloss >= P7_SCHLOESSER) { zfLampeAntippen(); return; }
-    if (!s.folge) { s.folge = p7NeueFolge(4 + s.schloss); saveGameState(); }
+    const offen = s.schloss >= P7_SCHLOESSER;
+    if (!offen && !s.folge) { s.folge = p7NeueFolge(4 + s.schloss); saveGameState(); }
+    const folge = offen ? p7EigeneFolge() : s.folge;
     p7LampeStopp();
     zfLampeBelegt = true;
     p7Dunkel(true);
@@ -70,7 +78,7 @@ function p7Lampe() {
     }
     let t = P7_VORLAUF_MS;
     const um = (ms, was) => p7Zeiten.push(setTimeout(was, ms));
-    s.folge.split('').forEach(bit => {
+    folge.split('').forEach(bit => {
         const dauer = bit === '1' ? P7_LANG_MS : P7_KURZ_MS;
         um(t, () => p7Dunkel(false));
         um(t + dauer, () => p7Dunkel(true));
@@ -124,10 +132,8 @@ function p7Pruefe() {
         if (window.vibriere) window.vibriere([30, 60, 120]);
         p7Male();
         p7Blitz('p7-richtig', 900, s.schloss >= P7_SCHLOESSER ? p7OeffneWand : null);
-    } else if (eingabe === P7_GRUSS) {
-        p7Meldung = 'BALD';
-        p7Male();
-        p7Blitz('p7-richtig', 2200);
+    } else if (s.schloss >= P7_SCHLOESSER && eingabe === p7EigeneFolge()) {
+        p7Antwort();
     } else if (s.schloss >= P7_SCHLOESSER) {
         p7Male();
     } else {
@@ -135,6 +141,42 @@ function p7Pruefe() {
         p7Male();
         p7Blitz('p7-falsch', 600);
     }
+}
+// Die Antwort auf die eigene Folge: erst BALD, dann stört die Leitung, dann NOCH NICHT.
+let p7Stoerung = [];
+function p7StoerungStopp() {
+    p7Stoerung.forEach(clearTimeout);
+    p7Stoerung = [];
+    document.querySelector('#terminal-overlay .p7-terminal').classList.remove('p7-richtig', 'p7-stoerung', 'p7-nochnicht');
+}
+function p7Antwort() {
+    const fenster = document.querySelector('#terminal-overlay .p7-terminal');
+    const um = (ms, was) => p7Stoerung.push(setTimeout(was, ms));
+    const zeige = text => { p7Meldung = text; p7Male(); };
+    p7StoerungStopp();
+    p7Gesperrt = true;
+    fenster.classList.add('p7-richtig');
+    zeige('BALD');
+    um(1500, () => {
+        fenster.classList.replace('p7-richtig', 'p7-stoerung');
+        if (window.vibriere) window.vibriere([40, 30, 40, 30, 40, 60, 120]);
+    });
+    const ZEICHEN = '01#%&/?<>=+*ABCDHNOT';
+    for (let i = 0; i < 20; i++) um(1500 + i * 70, () => {
+        // Zwischen dem Rauschen blitzen Bruchstücke der neuen Antwort durch.
+        zeige('NOCH NICHT'.split('').map((c, k) => Math.random() < i / 28 ? c : (k > 4 && Math.random() < 0.3 ? ' ' : ZEICHEN[Math.floor(Math.random() * ZEICHEN.length)])).join(''));
+        if (i % 4 === 0) playBeepBase(90 + Math.random() * 500, 0.04);
+    });
+    um(2900, () => {
+        fenster.classList.replace('p7-stoerung', 'p7-nochnicht');
+        zeige('NOCH NICHT');
+        playBeepBase(80, 0.35);
+    });
+    um(6200, () => {
+        p7StoerungStopp();
+        p7Gesperrt = false;
+        zeige('');
+    });
 }
 function p7OeffneWand() {
     window.closeTerminal();
@@ -147,12 +189,14 @@ function p7OeffneWand() {
 }
 window.openTerminal = function(nurStimme) { // nurStimme: über den zweiten Server geöffnet
     if (!basisGeladen) return;
+    p7StoerungStopp();
     p7Eingabe = ''; p7Meldung = ''; p7Gesperrt = false;
     p7Male();
     stimmeTerminal(nurStimme);
     document.getElementById('terminal-overlay').style.display = 'flex';
 };
 window.closeTerminal = function() {
+    p7StoerungStopp();
     stimmeAus();
     document.getElementById('terminal-overlay').style.display = 'none';
 };

@@ -1797,6 +1797,14 @@ body.vip-post .item-sn-holoprojektor { animation: vip-blink 0.9s infinite !impor
 .p7-terminal { position: relative; box-sizing: border-box; width: min(320px, 92vw); padding: 44px 18px 18px; border: 1px solid #133; border-radius: 6px; background: #010302; font-family: monospace; color: #3f8; }
 .p7-terminal.p7-falsch { border-color: #f22; box-shadow: 0 0 30px rgba(255,30,30,0.7); background: #160202; }
 .p7-terminal.p7-richtig { border-color: #3f8; box-shadow: 0 0 30px rgba(50,255,130,0.7); }
+/* Gestörte Leitung: das Fenster ruckt, die Schrift zerfällt in zwei Farben, Streifen laufen durch. */
+.p7-terminal.p7-stoerung { border-color: #f0f; box-shadow: 0 0 30px rgba(255,0,200,0.6); animation: p7-ruck 0.14s steps(2) infinite; }
+.p7-terminal.p7-stoerung #terminal-anzeige { text-shadow: -3px 0 #f0f, 3px 0 #0ff; }
+.p7-terminal.p7-stoerung::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.09) 0 2px, transparent 2px 6px); animation: p7-streifen 0.18s linear infinite; }
+.p7-terminal.p7-nochnicht { border-color: #f33; box-shadow: 0 0 30px rgba(255,40,40,0.7); }
+.p7-terminal.p7-nochnicht #terminal-anzeige { color: #f55; text-shadow: 0 0 10px #f33; }
+@keyframes p7-ruck { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-4px, 1px); } 50% { transform: translate(3px, -2px) skewX(1.5deg); } 75% { transform: translate(-2px, 2px); } }
+@keyframes p7-streifen { from { background-position-y: 0; } to { background-position-y: 12px; } }
 .p7-zu { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; background: none; color: #466; font-size: 18px; cursor: pointer; }
 #terminal-lampen { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
 #terminal-lampen span { width: 12px; height: 12px; border-radius: 50%; background: #0c1512; border: 1px solid #243; }
