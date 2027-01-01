@@ -411,7 +411,7 @@ function tagImZyklus(streak) { return Math.min(streak, 7); }
 // Level-Boost: je 10 Level 2 % mehr auf Missionsbelohnungen (Anzeige: levelboost.js). Bruchteile werden
 // in boostRest gesammelt, damit auch bei wenigen Materiezellen nichts verloren geht.
 function mitLevelBoost(daten, credits, materiezellen) {
-  const pct = Math.floor((daten.lvl || 1) / 10) * 2;
+  const pct = Math.min(100, Math.floor((daten.lvl || 1) / 10) * 2);
   const rest = daten.boostRest || {};
   const neuerRest = {};
   const ganz = (menge, art) => {
