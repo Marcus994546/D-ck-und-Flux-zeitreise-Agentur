@@ -462,17 +462,11 @@
     const AGENT_UNLOCK_COST_CREDITS = 13000;
     const AGENT_UNLOCK_COST_MZ = 50;
     const AGENT_UNLOCK_REQUIRED_LEVEL = 50;
-    // Diese Liste war seit Einführung des Agenten-Systems nicht mehr aktualisiert worden -
-    // inzwischen sind viele weitere Räume mit eigenen Agenten-Aufgaben dazugekommen (siehe
-    // AGENT_TASK_ROOMS) sowie der komplette Zeitreise-Kreislauf (Forge/Dekontamination/Archiv).
-    // Jetzt: alle "echten" Agenten-Aufgaben-Räume + die drei Kreislauf-Räume. SUBRAUM-NEXUS ist
-    // bewusst ausgenommen, da der seinerseits ALLE anderen Räume voraussetzt (zirkuläre
-    // Abhängigkeit) und ohnehin erst weit nach der Agenten-Freischaltung baubar ist.
+    // Nur das Nötige: der Zeitreise-Kreislauf, die Quartiere und die Offiziers-Suite. Alle anderen
+    // Räume lassen sich auch nach der Freischaltung bauen.
     const AGENT_UNLOCK_REQUIRED_ROOMS = [
-        'AGENTEN-QUARTIERE', 'SCANNER-PHALANX', 'KI-KERNMATRIX', 'FLUX-REAKTOR', 'MATERIE-DEKOMPRESSOR',
-        'KINETIK-LABOR', 'IMPULS-KONDENSATOR', 'OSZILLATIONS-KAMMER', 'FUNK-RELAIS "HORIZONT"',
-        'HOCHSPANNUNGS-VERTEILER', 'PARADOXON-FILTER',
-        'TEMPORAL TIME FORGE', 'DEKONTAMINATIONS-SCHLEUSE', 'ARTEFAKT-ARCHIV'
+        'AGENTEN-QUARTIERE', 'FUNK-RELAIS "HORIZONT"', 'TEMPORAL TIME FORGE',
+        'DEKONTAMINATIONS-SCHLEUSE', 'ARTEFAKT-ARCHIV', 'OSZILLATIONS-KAMMER'
     ];
 
     function ensureAgentsInitialized() {
