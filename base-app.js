@@ -2630,7 +2630,7 @@
         const was = {
             waiting_in_quartiere: 'Wartet in den Quartieren',
             spur_rueckweg: 'Bringt einen Fund zurück',
-            working: agent.spurArtefakt ? 'Erforscht eine Spur' : 'Arbeitet: ' + agent.location,
+            working: agent.spurArtefakt ? 'Erforscht eine Spur' : 'Arbeitet: ' + roomDisplayName(agent.location),
             forge_ready: 'Bereit für die Zeitreise',
             journey_mission: 'Auf Zeitreise',
             journey_forge_return: 'Zurück von der Zeitreise',
@@ -2918,7 +2918,7 @@
         const line = (ok, text) => '<div style="color:' + (ok ? '#0f8' : '#f44') + ';">' + (ok ? '✓' : '✗') + ' ' + text + '</div>';
 
         let html = '<b style="color:#ff8800;">Voraussetzungen (müssen bereits gebaut sein):</b>';
-        st.rooms.forEach(r => { html += line(r.ok, r.type); });
+        st.rooms.forEach(r => { html += line(r.ok, roomDisplayName(r.type)); });
         html += '<br>' + line(st.levelOk, 'Agentur-Level ' + AGENT_UNLOCK_REQUIRED_LEVEL + ' (aktuell ' + gameState.userLevel + ')');
         html += line(st.creditsOk, AGENT_UNLOCK_COST_CREDITS + ' Credits (aktuell ' + gameState.credits + ')');
         html += line(st.mzOk, AGENT_UNLOCK_COST_MZ + ' Materiezellen (aktuell ' + gameState.materieZellen + ')');
