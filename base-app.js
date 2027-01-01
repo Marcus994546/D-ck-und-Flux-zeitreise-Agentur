@@ -6202,13 +6202,15 @@ function renderHorizonStatus() {
 
 window.showHorizonBriefing = function() {
     const missions = Array.isArray(gameState.horizonMissions) ? gameState.horizonMissions : [];
-    if (missions.length === 0) { if (typeof showCustomAlert === 'function') showCustomAlert('Kein aktiver Auftrag.'); return; }
     const overlay = document.getElementById('horizon-briefing-overlay');
     const list = document.getElementById('horizon-briefing-list');
     if (list) {
+        // Auch ohne Auftrag (etwa vor der Agenten-Freischaltung) öffnet sich der Holo-Schirm.
         list.innerHTML = missions.map(m =>
             '<div class="holo-auftrag"><div>' + m.briefing + '</div><div class="holo-jahr">Zieljahr: <b>' + m.year + '</b></div></div>'
-        ).join('');
+        ).join('') || '<div class="holo-auftrag">Kein aktiver Auftrag.</div>';
+        const hinweis = overlay && overlay.querySelector('.holo-hinweis');
+        if (hinweis) hinweis.style.display = missions.length ? '' : 'none';
     }
     if (overlay) overlay.style.display = 'flex';
 };
