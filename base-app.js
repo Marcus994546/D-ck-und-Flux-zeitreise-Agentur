@@ -5940,7 +5940,7 @@ window.spawnFurniture = (type, count) => {
 // === DEKONTAMINATIONS-SCHLEUSE ===
 const menuDekont = `
 <div id="menu-dekontaminations-schleuse" style="display:none; flex-direction:column; gap:15px;">
-    <div class="upgrade-card"><b>[ TEMPORAL-PARTIKEL-FILTER ]</b><p style="font-size:0.7em; color:#aaa;">Torbogen mit Ionen-Nebel und Lichtschranken.</p><button id="btn-buy-temp-partikel-filter" onclick="window.buyFurniture('temp_partikel_filter', 2500)" class="btn-upgrade-exec" style="background:#0af; color:#000; border:1px solid #0af;">KAUFEN (2500 C + 30 MZ)</button></div>
+    <div class="upgrade-card"><b>[ TEMPORAL-PARTIKEL-FILTER ]</b><p style="font-size:0.7em; color:#aaa;">Torbogen mit Ionen-Nebel und Lichtschranken.</p><button id="btn-buy-temp-partikel-filter" onclick="window.buyFurniture('temp_partikel_filter', 2500)" class="btn-upgrade-exec" style="background:#0af; color:#000; border:1px solid #0af;">KAUFEN (2500 C + 8 MZ)</button></div>
     <div class="upgrade-card"><b>[ EXO-PHASEN-ANZÜGE ]</b><p style="font-size:0.7em; color:#aaa;">Halterung für Schutzanzüge.</p><button id="btn-buy-exo-phasen-anzuege" onclick="window.buyFurniture('exo_phasen_anzuege', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
     <div class="upgrade-card"><b>[ IONEN-ABLAUFGITTER ]</b><p style="font-size:0.7em; color:#aaa;">Boden mit Energielinien.</p><button id="btn-buy-ionen-ablaufigitter" onclick="window.buyFurniture('ionen_ablaufigitter', 450)" class="btn-upgrade-exec">KAUFEN (450 C)</button></div>
     <div class="upgrade-card"><b>[ UV-C-DESINFEKTIONS-ARRAY ]</b><p style="font-size:0.7em; color:#aaa;">Violettes Reinigungslicht.</p><button id="btn-buy-lampe-dekont" onclick="window.buyFurniture('lampe_dekont', 190)" class="btn-upgrade-exec">KAUFEN (190 C)</button></div>
@@ -5977,12 +5977,12 @@ const oldBuyFurniture_DS = window.buyFurniture;
 window.buyFurniture = async (type, cost) => {
     if (itemsDekont.includes(type)) {
         let current = parseInt(inventory[type])||0; if (current >= 1) return;
-        let isMZ = (type === 'temp_partikel_filter'); let costC = cost; let costMZ = isMZ ? 30 : 0;
+        let isMZ = (type === 'temp_partikel_filter'); let costC = cost; let costMZ = isMZ ? 8 : 0;
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
             inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]);
-        } else { let msg = isMZ ? "System: 2500 C + 30 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
+        } else { let msg = isMZ ? "System: 2500 C + 8 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_DS) oldBuyFurniture_DS(type, cost);
 };
 
