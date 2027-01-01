@@ -1332,8 +1332,8 @@
     }
 
     // Startet die Umleitung eines Agenten zu einem neuen Zielraum. Führt IMMER zwingend über
-    // die Agenten-Quartiere. Ein Agent in der Warte-Phase ("waiting_in_quartiere") kann NICHT
-    // umgeleitet werden. Ein arbeitender Agent KANN umgeleitet werden, verliert dabei aber den
+    // die Agenten-Quartiere. Ein schlafender Agent ("waiting_in_quartiere") bekommt nur ein neues
+    // Ziel und schläft zu Ende. Ein arbeitender Agent KANN umgeleitet werden, verliert dabei aber den
     // Fortschritt seines aktuellen, unvollständigen Zyklus (bereits gutgeschriebene Belohnungen
     // aus früheren, abgeschlossenen Zyklen bleiben selbstverständlich erhalten).
     // --- Das Tor ganz unten (tor.js, kehrseite.js) ---
@@ -1353,10 +1353,6 @@
         if (agent.state === 'drueben') {
             if (typeof showCustomAlert === 'function') showCustomAlert(agent.isStarter ? 'Dein Starter-Agent ist auf der Kehrseite. Hol ihn durchs Tor zurück.' : 'Dieser Agent hilft gerade auf der Kehrseite. In Raum 0 kannst du ihn zurückschicken.');
             window.selectedAgentId = null;
-            return;
-        }
-        if (agent.state === 'waiting_in_quartiere') {
-            if (typeof showCustomAlert === 'function') showCustomAlert('Agent befindet sich in den Quartieren und kann während der Wartezeit nicht umgeleitet werden.');
             return;
         }
         if (agent.state === 'journey_mission' || agent.state === 'journey_forge_return' || agent.state === 'journey_dekontam' || agent.state === 'journey_archiv') {
@@ -1401,6 +1397,21 @@
                     return;
                 }
             }
+        }
+        // Schläft er schon, läuft die Wartezeit unverändert weiter - nur das Ziel danach wechselt.
+        if (agent.state === 'waiting_in_quartiere') {
+            window.selectedAgentId = null;
+            if (agent.targetRoom !== targetType) {
+                if (targetType === 'TOR') {
+                    (gameState.kehrseite || (gameState.kehrseite = {})).offen = true;
+                    if (!agent.isStarter) window.kehrseiteHelfer.vormerken(agent, agent.targetRoom);
+                }
+                agent.targetRoom = targetType;
+                saveGameState();
+                if (typeof showInfoToast === 'function') showInfoToast('Agent geht nach dem Schlafen hierhin: ' + roomDisplayName(targetType));
+            }
+            renderGrid();
+            return;
         }
         if (agent.location === targetType && agent.state !== 'working') return;
         if (targetType === 'TOR') (gameState.kehrseite || (gameState.kehrseite = {})).offen = true;
@@ -2647,14 +2658,7 @@
             window.closeAgentInfoPopup();
         };
 
-        // Während der Agent in den Quartieren wartet, kann er nicht umgeleitet werden - das
-        // Popup öffnet sich trotzdem ganz normal (vorher wurde der Klick auf den Agenten
-        // komplett blockiert), nur der Zuweisen-Button selbst ist währenddessen deaktiviert.
-        if (agent.state === 'waiting_in_quartiere') {
-            assignBtn.disabled = true;
-            assignBtn.innerText = 'Agent schläft';
-            assignBtn.onclick = null;
-        } else if (agent.spurArtefakt) {
+        if (agent.spurArtefakt) {
             assignBtn.disabled = true;
             assignBtn.innerText = 'Erforscht gerade';
             assignBtn.onclick = null;
@@ -2676,7 +2680,7 @@
     function agentTat(agent) {
         const rest = formatAgentCountdown(agent), noch = rest ? ' · noch ' + rest : '';
         const was = {
-            waiting_in_quartiere: 'Wartet in den Quartieren',
+            waiting_in_quartiere: 'Schläft, danach: ' + roomDisplayName(agent.targetRoom),
             spur_rueckweg: 'Bringt einen Fund zurück',
             working: agent.spurArtefakt ? 'Erforscht eine Spur' : 'Arbeitet: ' + roomDisplayName(agent.location),
             forge_ready: 'Bereit für die Zeitreise',
