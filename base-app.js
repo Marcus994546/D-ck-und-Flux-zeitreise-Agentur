@@ -6152,7 +6152,7 @@ const menuFunkRelais = `
     </div>
     <div class="upgrade-card"><b>[ SIGNAL-BLINKLICHT ]</b><p style="font-size:0.7em; color:#aaa;">Rot-weiß blinkendes Antennenlicht.</p><button id="btn-buy-lampe-funk" onclick="window.buyFurniture('lampe_funk', 130)" class="btn-upgrade-exec">KAUFEN (130 C)</button></div>
     <div class="upgrade-card"><b>[ PARABOL-ANTENNE 'HORIZONT' ]</b><p style="font-size:0.7em; color:#aaa;">Rotierende Schüssel, sendet Signalwellen aus.</p><button id="btn-buy-parabol-antenne" onclick="window.buyFurniture('parabol_antenne', 1000)" class="btn-upgrade-exec">KAUFEN (1000 C)</button></div>
-    <div class="upgrade-card"><b>[ SUBRAUM-FREQUENZMODULATOR ]</b><p style="font-size:0.7em; color:#aaa;">Konsole mit lebendiger Wellenform-Anzeige.</p><button id="btn-buy-subraum-modulator" onclick="window.buyFurniture('subraum_modulator', 3100)" class="btn-upgrade-exec" style="background:#08f; color:#000; border:1px solid #08f;">KAUFEN (3100 C + 45 MZ)</button></div>
+    <div class="upgrade-card"><b>[ SUBRAUM-FREQUENZMODULATOR ]</b><p style="font-size:0.7em; color:#aaa;">Konsole mit lebendiger Wellenform-Anzeige.</p><button id="btn-buy-subraum-modulator" onclick="window.buyFurniture('subraum_modulator', 3100)" class="btn-upgrade-exec" style="background:#08f; color:#000; border:1px solid #08f;">KAUFEN (3100 C + 15 MZ)</button></div>
     <div class="upgrade-card"><b>[ SUBRAUM-FREQUENZVERSTÄRKER ]</b><p style="font-size:0.7em; color:#aaa;">Erhöht die Reichweite - schlanker Mast mit pulsierendem Verstärker-Ring.</p><button id="btn-buy-frequenzverstaerker" onclick="window.buyFurniture('frequenzverstaerker', 1300)" class="btn-upgrade-exec">KAUFEN (1300 C)</button></div>
     <div class="upgrade-card"><b>[ VERSCHLÜSSELTER SIGNAL-DECODER ]</b><p style="font-size:0.7em; color:#aaa;">Entschlüsselt abgefangene Nachrichten - kleines Panel mit durchlaufendem Zeichensalat.</p><button id="btn-buy-signal-decoder" onclick="window.buyFurniture('signal_decoder', 1450)" class="btn-upgrade-exec">KAUFEN (1450 C)</button></div>
 </div>`;
@@ -6221,12 +6221,12 @@ const oldBuyFurniture_FR = window.buyFurniture;
 window.buyFurniture = async (type, cost) => {
     if (itemsFunkRelais.includes(type)) {
         let current = parseInt(inventory[type])||0; if (current >= 1) return;
-        let isMZ = (type === 'subraum_modulator'); let costC = cost; let costMZ = isMZ ? 45 : 0;
+        let isMZ = (type === 'subraum_modulator'); let costC = cost; let costMZ = isMZ ? 15 : 0;
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
             inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]);
-        } else { let msg = isMZ ? "System: 3100 C + 45 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
+        } else { let msg = isMZ ? "System: 3100 C + 15 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_FR) oldBuyFurniture_FR(type, cost);
 };
 
