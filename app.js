@@ -1051,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270101f'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270101g'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2036,9 +2036,9 @@ document.addEventListener('click', () => {
 
         let objects = [];
         let frameCount = 0;
-        let distanceTraveled = 0;
+        let schritteSeitPortal = 0;
         let totalScore = 0; 
-        const portalInterval = 3000; 
+        const PORTAL_SCHRITTE = 15 * 60; // 15 Sekunden von Portal zu Portal, egal wie schnell man fliegt
         let postPortalGrace = 0; 
         let themeHue = mode === 1 ? 120 : (mode === 2 ? 200 : 280);
 
@@ -2247,20 +2247,20 @@ document.addEventListener('click', () => {
                 else { speed = anlauf.ziel; anlauf = null; }
             } else if (speed < targetSpeed) speed += 0.002;
             
-            distanceTraveled += speed;
+            schritteSeitPortal++;
             totalScore += (speed * 0.2); 
             
             document.getElementById('mg-score').innerText = "Score: " + Math.floor(totalScore);
             
             drawBackground();
 
-            if (distanceTraveled >= portalInterval) {
-                distanceTraveled = 0; 
+            if (schritteSeitPortal >= PORTAL_SCHRITTE) {
+                schritteSeitPortal = 0; 
                 let gapW = 70; 
                 let gapX = Math.random() * (canvas.width - gapW);
                 objects.push({ type: 'portal', y: -30, h: 15, gapX: gapX, gapW: gapW, date: generateDate(), passed: false });
                 postPortalGrace = 250; 
-            } else if (distanceTraveled < portalInterval - 300) { 
+            } else if ((PORTAL_SCHRITTE - schritteSeitPortal) * speed > 300) { // kurz vor dem Portal bleibt es frei
                 if (postPortalGrace > 0) {
                     postPortalGrace -= speed; 
                 } else if (frameCount % Math.max(10, Math.floor(55 / (speed/1.5))) === 0) {
@@ -2385,7 +2385,7 @@ document.addEventListener('click', () => {
         function fliegeSchmuggler(shipBox) {
             if (!schmuggler) {
                 // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
-                if (totalScore < schmugglerAb || distanceTraveled < 700 || distanceTraveled > 1800) return;
+                if (totalScore < schmugglerAb || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
                 schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0 };
             }
             const s = schmuggler;
