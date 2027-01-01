@@ -1051,7 +1051,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270101m'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270101n'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);

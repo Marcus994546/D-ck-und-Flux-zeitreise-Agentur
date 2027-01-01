@@ -142,7 +142,7 @@ function p7Pruefe() {
         p7Blitz('p7-falsch', 600);
     }
 }
-// Die Antwort auf die eigene Folge: erst BALD, dann stört die Leitung, dann NOCH NICHT JETZT.
+// Die Antwort auf die eigene Folge: die Leitung stört, dann NOCH NICHT JETZT, zuletzt ein grünes BALD.
 let p7Stoerung = [];
 function p7StoerungStopp() {
     p7Stoerung.forEach(clearTimeout);
@@ -155,24 +155,25 @@ function p7Antwort() {
     const zeige = text => { p7Meldung = text; p7Male(); };
     p7StoerungStopp();
     p7Gesperrt = true;
-    fenster.classList.add('p7-richtig');
-    zeige('BALD');
-    um(1500, () => {
-        fenster.classList.replace('p7-richtig', 'p7-stoerung');
-        if (window.vibriere) window.vibriere([40, 30, 40, 30, 40, 60, 120]);
-    });
+    fenster.classList.add('p7-stoerung');
+    if (window.vibriere) window.vibriere([40, 30, 40, 30, 40, 60, 120]);
     const ZEICHEN = '01#%&/?<>=+*ABCDHNOT';
-    for (let i = 0; i < 20; i++) um(1500 + i * 70, () => {
-        // Zwischen dem Rauschen blitzen Bruchstücke der neuen Antwort durch.
+    for (let i = 0; i < 20; i++) um(i * 70, () => {
+        // Zwischen dem Rauschen blitzen Bruchstücke der Antwort durch.
         zeige('NOCH NICHT JETZT'.split('').map((c, k) => Math.random() < i / 28 ? c : (k > 4 && Math.random() < 0.3 ? ' ' : ZEICHEN[Math.floor(Math.random() * ZEICHEN.length)])).join(''));
         if (i % 4 === 0) playBeepBase(90 + Math.random() * 500, 0.04);
     });
-    um(2900, () => {
+    um(1400, () => {
         fenster.classList.replace('p7-stoerung', 'p7-nochnicht');
         zeige('NOCH NICHT JETZT');
         playBeepBase(80, 0.35);
     });
-    um(6200, () => {
+    um(4400, () => {
+        fenster.classList.replace('p7-nochnicht', 'p7-richtig');
+        zeige('BALD');
+        playBeepBase(880, 0.12);
+    });
+    um(7200, () => {
         p7StoerungStopp();
         p7Gesperrt = false;
         zeige('');
