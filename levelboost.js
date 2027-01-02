@@ -15,6 +15,27 @@
 
     const profil = () => window.doc(window.db, 'agenten', window.agentSlug(window.agentName));
 
+    // Wartet eine Belohnung, blinkt die XP-Leiste wie der Netzwerk-Knopf bei neuer Post.
+    const stil = document.createElement('style');
+    stil.textContent = '@keyframes belohnung-blink { 0%, 100% { background: rgba(0,255,204,0.1); border-color: #0f8; box-shadow: none; } 50% { background: rgba(255,68,68,0.55); border-color: #f44; box-shadow: 0 0 15px #f44; } }'
+        + '.xp-wrapper.belohnung-wartet .lvl-badge, .xp-wrapper.belohnung-wartet .xp-container { animation: belohnung-blink 0.8s infinite; }';
+    document.head.appendChild(stil);
+
+    function wartet() {
+        const l = window.levelBelohnungen, stufe = Math.min(window.playerLevel || 1, ENDE);
+        if (!Array.isArray(l)) return false; // Profil noch nicht geladen
+        for (let m = 50; m <= stufe; m += 50) if (!l.includes(m)) return true;
+        return false;
+    }
+    window.pruefeLevelBelohnung = () => {
+        const leiste = document.querySelector('.xp-wrapper');
+        if (leiste) leiste.classList.toggle('belohnung-wartet', wartet());
+    };
+    // Bei jeder neuen Anzeige von Level und XP mitprüfen.
+    const anzeigen = window.updateUI;
+    if (anzeigen) window.updateUI = function (...a) { const r = anzeigen.apply(this, a); window.pruefeLevelBelohnung(); return r; };
+    window.pruefeLevelBelohnung();
+
     const ton = () => { const f = window.playBeepBase || window.playBeep; if (typeof f === 'function') f(1200, 0.05); };
 
     function baue() {
@@ -90,6 +111,8 @@
             if (ergebnis === 'frueh') meldung = 'Dein Level wird noch gespeichert. Gleich nochmal versuchen.';
             else {
                 geholt = (geholt || []).concat(marke);
+                window.levelBelohnungen = geholt;
+                window.pruefeLevelBelohnung();
                 if (ergebnis === 'ok') {
                     window.playerCredits = (Number(window.playerCredits) || 0) + b.credits;
                     window.playerMateriezellen = (Number(window.playerMateriezellen) || 0) + b.mz;
@@ -118,7 +141,12 @@
         if (!window.agentName || !window.db) return;
         window.getDoc(profil()).then(s => {
             geholt = (s.exists() && s.data().levelBelohnungen) || [];
+            window.levelBelohnungen = geholt;
+            window.pruefeLevelBelohnung();
             male(false);
+            // Wartet eine Belohnung, gleich dorthin springen.
+            const knopfOffen = baue().querySelector('button[data-marke]:not([disabled])');
+            if (knopfOffen) baue().querySelector('[data-teil="rolle"]').scrollTop = knopfOffen.offsetTop - 60;
         }).catch(e => console.warn('Level-Belohnungen:', e));
     };
 

@@ -937,6 +937,7 @@ window.startGlobalNotification = function() {
                 window.playerCredits = data.credits || 0;
                 // Abwärtskompatibel: alte Dokumente hatten das Feld "materialzellen" (Tippfehler).
                 window.playerMateriezellen = (data.materiezellen !== undefined) ? data.materiezellen : (data.materialzellen || 0);
+                window.levelBelohnungen = data.levelBelohnungen || []; // schon abgeholte (levelboost.js)
                 
                 // Die Einstellung dieses Geräts geht vor; der Server zählt nur auf einem neuen Gerät.
                 const tonSchluessel = 'flux_sound_' + window.agentName.toLowerCase();
@@ -1051,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102e'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102f'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
