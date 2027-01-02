@@ -354,7 +354,7 @@
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
             eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP, Credits und Materiezellen dieser Runde sind weg.') +
             eintrag('schmuggler', 'Schmuggler', '#a855f7', 'Ein lila Flugkörper, der ab und zu vor dir auftaucht und ausweicht. Erwischst du ihn: +1 / +2 / +4 Materiezellen. Jedes Modul trifft auf eine andere Bauart.') +
-            eintrag('gold', 'Goldener Flieger', '#ffd700', 'Seltener und flinker als der Schmuggler, er schlägt sogar Haken. Erwischst du ihn: +100 / +300 / +500 Credits.') +
+            eintrag('gold', 'Goldener Flieger', '#ffd700', 'Seltener und flinker als der Schmuggler, er schlägt sogar Haken. Erwischst du ihn: +300 / +500 / +800 Credits.') +
             eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
             '<p><b>Pause:</b> Finger vom Spielfeld nehmen oder den Knopf drücken. 3 pro Flug.</p>' +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
@@ -1059,7 +1059,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102t'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102u'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2488,7 +2488,7 @@ document.addEventListener('click', () => {
             const g = s.gold ? 10 : 14; // der goldene muss genauer getroffen werden
             const getroffen = s.x - g < shipBox.x + shipBox.w && s.x + g > shipBox.x && s.y - g < shipBox.y + shipBox.h && s.y + g > shipBox.y;
             if (getroffen && s.gold) {
-                const beute = mode === 1 ? 100 : (mode === 2 ? 300 : 500); // FLUX 1200 / 3000 / 4400
+                const beute = mode === 1 ? 300 : (mode === 2 ? 500 : 800); // FLUX 1200 / 3000 / 4400
                 rundenCredits += beute;
                 rundenGold++;
                 const statusEl = document.getElementById('mg-status');
