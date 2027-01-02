@@ -280,6 +280,5 @@
     };
     setTimeout(window.aufwachen, 5000); // falls das Wecken ausbleibt
 
-    if (stand.ende) document.body.classList.add('heil');
     start();
 })();

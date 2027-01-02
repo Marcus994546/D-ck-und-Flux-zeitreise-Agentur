@@ -175,7 +175,6 @@ window.altFinale = function (w) {
             if (!stand.namen) { male('<p style="padding-top:12px;">' + text(F.nochNicht) + '</p>', true); return true; }
             merke('ende');
             api.belohnung();
-            document.body.classList.add('heil');
             w.uhrGeht();
             rueckkehr();
             return true;

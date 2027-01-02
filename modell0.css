@@ -158,7 +158,3 @@ body.wach .halterung #netzwerk-nav-btn { animation: losreissen 1.5s 2.25s both e
 .namenszug.an { color: #101409; background: #d6c290; border-color: #d6c290; }
 .erscheint { animation: erscheinen 1.6s both; }
 @keyframes erscheinen { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* Alles wieder heil: der Knopf sitzt, alle Buchstaben leuchten */
-body.heil .halterung #netzwerk-nav-btn { transform: none !important; animation: none !important; }
-body.heil .halterung::before { background: radial-gradient(circle at 35% 30%, #d6c290, #4f3f24 75%); z-index: 4; }
-body.heil h1.titel i { color: var(--neon-color) !important; text-shadow: var(--glow) !important; animation: none !important; }

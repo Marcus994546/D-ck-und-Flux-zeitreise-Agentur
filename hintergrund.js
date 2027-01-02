@@ -115,6 +115,29 @@
     oben.style.display = 'none';
     banner.after(oben);
 
+    // Bauteile für "Patina" wie im alten Terminal: Bildfeld, Halterung, Ecken, Zahnrad, Titel.
+    // Ohne Patina sind sie unsichtbar bzw. ohne Wirkung (patina.css).
+    function huelle(art, klasse, teile) {
+        const h = document.createElement(art);
+        h.className = klasse;
+        teile[0].before(h);
+        h.append(...teile);
+    }
+    huelle('div', 'bildfeld', [banner, oben]);
+    const leiste = document.querySelector('.portal-container nav'); // das Spiel setzt sie mal auf flex, mal auf block
+    if (leiste) huelle('div', 'knopfreihe', [...leiste.childNodes]);
+    const netzwerk = document.getElementById('netzwerk-nav-btn');
+    if (netzwerk) huelle('span', 'halterung', [netzwerk]);
+    const rahmen = document.querySelector('.portal-container');
+    if (rahmen) ['lo', 'ro', 'lu', 'ru'].forEach(e => rahmen.insertAdjacentHTML('beforeend', '<span class="ecke ' + e + '"></span>'));
+    const zahnrad = document.querySelector('header [onclick*="openEinstellungenUeberIcon"]');
+    if (zahnrad) {
+        zahnrad.classList.add('zahn');
+        zahnrad.innerHTML = '<span class="zahn-neu">' + zahnrad.textContent.trim() + '</span><span class="zahn-alt"><svg viewBox="0 0 32 32" fill="currentColor"><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(0 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(45 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(90 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(135 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(180 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(225 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(270 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(315 16 16)"/><path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 1 0 21a10.500 10.500 0 1 1 0 -21Z M16 11.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 1 0 0 -9Z"/></svg></span>';
+    }
+    const titel = document.querySelector('header h1');
+    if (titel && titel.textContent.trim() === 'Dück & Flux Zeitreise-Agentur') titel.innerHTML = 'Dück &amp; Flux Zeit<i class="zuckt">r</i>eise-Agent<i>u</i>r';
+
     const flaechen = [{ el: hinten, an: () => wahl.hinten }, { el: oben, an: () => wahl.oben }];
     let laeuft = 0, zuletzt = 0, start = 0;
 

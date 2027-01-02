@@ -1,63 +1,101 @@
-/* Das Design "Patina" fürs eigene Terminal: die Belohnung aus dem alten Terminal. Wirkt nur mit
-   body.patina (hintergrund.js). Wie modell0.css, aber heil: nichts hängt schief, nichts ist tot.
-   Knöpfe und Levelanzeige, die gerade blinken, behalten ihre Warnfarben. */
+/* Das Design "Patina" fürs eigene Terminal, die Belohnung aus dem alten Terminal. Erzeugt aus
+   modell0.css, wirkt nur mit body.patina. Die nötigen Bauteile setzt hintergrund.js ein;
+   ohne Patina sind sie unsichtbar. Blinkende Knöpfe und Levelanzeige behalten ihre Warnfarben. */
+.bildfeld, .knopfreihe, .halterung, .zahn-alt { display: contents; }
+.ecke, .zahn-alt svg { display: none; }
+header h1 i { font-style: normal; }
 body.patina {
     --neon-color: #93d3bf;
+    --gruen-alt: #93d3bf;
+    --patina: #5b998a;
     --messing: #a58a55;
     --messing-hell: #d6c290;
+    --tief: #071011;
     --bg-dark: #0c1516;
     --glow: 0 0 9px rgba(104, 196, 170, 0.34);
-    --patina-staub: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.80 0 0 0 0 0.76 0 0 0 0 0.62 0 0 0 2 -1.12'/></filter><rect width='180' height='180' filter='url(%23f)'/></svg>");
-    --patina-gruen: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.017 0.028' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.26 0 0 0 0 0.60 0 0 0 0 0.50 0 0 0 0.75 -0.34'/></filter><rect width='300' height='300' filter='url(%23f)'/></svg>");
-    --patina-anlauf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.024' numOctaves='4' seed='29' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.36 0 0 0 0 0.15 0 0 0 0.85 -0.41'/></filter><rect width='260' height='260' filter='url(%23f)'/></svg>");
+    --staub: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.80 0 0 0 0 0.76 0 0 0 0 0.62 0 0 0 2 -1.12'/></filter><rect width='180' height='180' filter='url(%23f)'/></svg>");
+    --gruenspan: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.017 0.028' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.26 0 0 0 0 0.60 0 0 0 0 0.50 0 0 0 0.75 -0.34'/></filter><rect width='300' height='300' filter='url(%23f)'/></svg>");
+    --anlauf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.024' numOctaves='4' seed='29' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.36 0 0 0 0 0.15 0 0 0 0.85 -0.41'/></filter><rect width='260' height='260' filter='url(%23f)'/></svg>");
 }
+html:has(body.patina), body.patina { background-color: #04090a !important; }
+body.patina .background-overlay { background: radial-gradient(ellipse at 50% 40%, rgba(9, 24, 24, 0.84), rgba(2, 6, 7, 0.95)) !important; }
 body.patina .portal-container {
-    border: 3px solid transparent; border-radius: 16px;
+    border: 3px solid transparent !important; border-radius: 16px !important;
     background:
         linear-gradient(90deg, rgba(12, 22, 23, 0) 0, rgba(12, 22, 23, 0.9) 9%, rgba(12, 22, 23, 0.9) 91%, rgba(12, 22, 23, 0) 100%) padding-box,
-        var(--patina-anlauf) padding-box,
-        var(--patina-gruen) padding-box,
+        var(--anlauf) padding-box,
+        var(--gruenspan) padding-box,
         linear-gradient(180deg, #111e1f, #0a1314 60%, #0d1715) padding-box,
-        linear-gradient(162deg, #a9e4d1 0%, #5b998a 14%, #3b5a52 26%, #a58a55 38%, #7a6a44 48%, #5b998a 62%, #33524a 72%, #a58a55 82%, #33524a 92%, #a9e4d1 100%) border-box;
-    box-shadow: 0 0 0 1px #000, 0 0 26px rgba(91, 153, 138, 0.25), 0 18px 40px rgba(0, 0, 0, 0.75);
+        linear-gradient(162deg, #a9e4d1 0%, #5b998a 14%, #1d2b29 23%, #1d2b29 29%, #a58a55 38%, #4f3f24 47%, #5b998a 62%, #17211f 70%, #a58a55 82%, #33524a 92%, #83c4b1 100%) border-box !important;
+    box-shadow: 0 0 0 1px #000, 0 0 26px rgba(91, 153, 138, 0.22), 0 18px 40px rgba(0, 0, 0, 0.75) !important;
 }
-body.patina header { background: linear-gradient(100deg, #0b2626 0%, #215a52 42%, #56703f 72%, #7a5a2c 100%) top / 100% 100px no-repeat; }
-body.patina .banner-bild { mix-blend-mode: luminosity; opacity: 0.95; border-bottom: 1px solid var(--messing); }
-body.patina h1 { text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(214, 194, 144, 0.22), var(--glow) !important; }
-body.patina .system-time { color: var(--messing-hell); }
-
-body.patina .xp-wrapper:not(.belohnung-wartet) .lvl-badge { color: var(--messing-hell); border-color: var(--messing); background: linear-gradient(#1d1b12, #100f0a); }
-body.patina .xp-wrapper:not(.belohnung-wartet) .xp-container { border-color: rgba(165, 138, 85, 0.65); background: linear-gradient(#02080a, #0c1718); }
-body.patina .xp-bar { box-shadow: none; background: repeating-linear-gradient(90deg, transparent 0 11px, #050c0d 11px 13px), linear-gradient(#7fc4b0, #397568 55%, #285248); }
-body.patina .xp-text { color: #e9e4cf; }
-
-body.patina nav { background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1)); border-top: 1px solid rgba(165, 138, 85, 0.3); border-bottom: 1px solid rgba(165, 138, 85, 0.3); }
-body.patina nav button, body.patina .modell-btn, body.patina #back-button-global {
-    border-radius: 5px; border-color: rgba(91, 153, 138, 0.6); border-top-color: rgba(190, 225, 210, 0.55);
-    background-image: radial-gradient(ellipse 72% 85% at 50% 48%, rgba(21, 38, 36, 0.96) 42%, rgba(21, 38, 36, 0) 100%), var(--patina-anlauf), var(--patina-gruen), linear-gradient(180deg, #1c302e, #122120 55%, #0d1818);
-}
-body.patina nav button:not(.alert-pulse):not(.status-warn-pulse) { color: var(--neon-color); box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), inset 0 -9px 14px rgba(0, 0, 0, 0.42), 0 3px 0 #040808, 0 6px 10px rgba(0, 0, 0, 0.55); }
-body.patina #back-button-global { color: var(--neon-color); }
-
+body.patina .ecke { display: block; position: absolute; width: 20px; height: 20px; z-index: 110; pointer-events: none; border: 0 solid var(--messing); filter: drop-shadow(0 1px 1px #000); }
+body.patina .ecke.lo { left: 3px; top: 3px; border-width: 2px 0 0 2px; border-radius: 11px 0 0 0; }
+body.patina .ecke.ro { right: 3px; top: 3px; border-width: 2px 2px 0 0; border-radius: 0 11px 0 0; }
+body.patina .ecke.lu { left: 3px; bottom: 3px; border-width: 0 0 2px 2px; border-radius: 0 0 0 11px; }
+body.patina .ecke.ru { right: 3px; bottom: 3px; border-width: 0 2px 2px 0; border-radius: 0 0 11px 0; }
+body.patina .bildfeld { display: block; flex-shrink: 0; position: relative; height: 100px; overflow: hidden; border-bottom: 1px solid var(--messing); box-shadow: 0 2px 0 #04090a, 0 3px 0 rgba(91, 153, 138, 0.45); background: linear-gradient(100deg, #0b2626 0%, #215a52 42%, #56703f 72%, #7a5a2c 100%); }
+body.patina .bildfeld .banner-bild { display: block; border: 0 !important; opacity: 0.95 !important; mix-blend-mode: luminosity; }
+body.patina .bildfeld::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; z-index: 2; background: var(--staub); -webkit-mask-image: linear-gradient(transparent, #000); mask-image: linear-gradient(transparent, #000); opacity: 0.55; }
+body.patina .bildfeld::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(transparent 61px, rgba(2, 8, 8, 0.75) 61px 62px, transparent 62px 66px, rgba(2, 8, 8, 0.4) 66px 67px, transparent 67px);
+    box-shadow: inset 0 0 26px 6px rgba(2, 10, 10, 0.85); }
+body.patina .zahn { top: 13px !important; right: 13px !important; width: 30px; height: 30px; color: var(--messing-hell); filter: drop-shadow(0 1px 2px #000); text-shadow: none !important; }
+body.patina .zahn-neu { display: none; }
+body.patina .zahn-alt svg { display: block; width: 100%; height: 100%; }
+body.patina #verbindung { top: 22px !important; font-size: 10px !important; letter-spacing: 1.5px !important; opacity: 1 !important; filter: saturate(0.55); text-shadow: 0 1px 2px #000 !important; }
+body.patina .system-time { top: 106px !important; right: 12px !important; padding: 1px 8px; font-family: monospace; color: var(--neon-color) !important; opacity: 1 !important; background: #050b0c; border: 1px solid rgba(165, 138, 85, 0.5); border-radius: 3px; box-shadow: inset 0 1px 4px #000; text-shadow: var(--glow) !important; }
+body.patina header h1 { margin: 22px 10px 6px !important; color: var(--neon-color); text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(214, 194, 144, 0.22), var(--glow) !important; }
+body.patina header h1 i { font-style: normal; color: #4d6a62; text-shadow: 0 -1px 0 #000; }
+body.patina header h1 i.zuckt { animation: zucken 5.8s infinite; }
+@keyframes zucken { 0%, 71%, 79%, 100% { color: #4d6a62; text-shadow: 0 -1px 0 #000; } 72%, 74% { color: var(--neon-color); text-shadow: var(--glow); } 73% { color: #4d6a62; } }
+body.patina .xp-wrapper:not(.belohnung-wartet) .lvl-badge { color: var(--messing-hell) !important; border: 1px solid var(--messing) !important; background: var(--anlauf), linear-gradient(#1d1b12, #100f0a) !important; border-radius: 3px !important; box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.25), 0 2px 4px #000; }
+body.patina .xp-wrapper:not(.belohnung-wartet) .xp-container { height: 14px !important; border: 1px solid rgba(165, 138, 85, 0.65) !important; background: linear-gradient(#02080a, #0c1718) !important; box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(214, 194, 144, 0.12); }
+body.patina .xp-bar { position: relative; box-shadow: none !important; background: repeating-linear-gradient(90deg, transparent 0 11px, #050c0d 11px 13px), linear-gradient(#7fc4b0, #397568 55%, #285248) !important; }
+body.patina .xp-bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 52px; width: 11px; background: rgba(5, 12, 13, 0.82); box-shadow: 39px 0 0 rgba(5, 12, 13, 0.55); }
+body.patina .xp-container::after { content: ""; position: absolute; left: 0; right: 0; top: 1px; height: 4px; background: linear-gradient(rgba(220, 240, 230, 0.16), transparent); z-index: 3; }
+body.patina .xp-text { color: #e9e4cf !important; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+body.patina nav { position: relative; gap: 9px !important; padding: 9px 12px 12px !important; margin-top: 2px; background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1)) !important; border-top: 1px solid rgba(165, 138, 85, 0.3); border-bottom: 1px solid rgba(165, 138, 85, 0.3); }
+body.patina nav button, body.patina #back-button-global, body.patina .modell-btn { border-radius: 5px; background: radial-gradient(ellipse 72% 85% at 50% 48%, rgba(21, 38, 36, 0.96) 42%, rgba(21, 38, 36, 0) 100%), var(--anlauf), var(--gruenspan), linear-gradient(180deg, #1c302e, #122120 55%, #0d1818) !important; }
+body.patina nav button:not(.alert-pulse):not(.status-warn-pulse), body.patina #back-button-global { color: var(--neon-color) !important; text-shadow: var(--glow) !important; border: 1px solid rgba(91, 153, 138, 0.6) !important; border-top-color: rgba(190, 225, 210, 0.55) !important; box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), inset 0 -9px 14px rgba(0, 0, 0, 0.42), 0 3px 0 #040808, 0 6px 10px rgba(0, 0, 0, 0.55) !important; }
+body.patina .modell-btn { color: var(--neon-color); text-shadow: var(--glow); border: 1px solid rgba(91, 153, 138, 0.6); border-top-color: rgba(190, 225, 210, 0.55); box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), inset 0 -9px 14px rgba(0, 0, 0, 0.42), 0 3px 0 #040808, 0 6px 10px rgba(0, 0, 0, 0.55); font-family: 'Orbitron', monospace; letter-spacing: 2px; }
+body.patina nav button:not(.alert-pulse):not(.status-warn-pulse):active, body.patina #back-button-global:active, body.patina .modell-btn:active { translate: 0 2px; box-shadow: inset 0 3px 9px #000 !important; }
+body.patina nav button::after { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 9px; background: var(--staub); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); opacity: 0.75; pointer-events: none; }
+body.patina .knopfreihe { display: flex; gap: 9px; }
+body.patina .halterung { position: relative; display: flex; flex: 1 1 auto; border-radius: 5px; background: #040909; box-shadow: inset 0 3px 8px #000, 0 1px 0 rgba(214, 194, 144, 0.16); }
+body.patina .halterung::before { content: ""; position: absolute; right: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #000; box-shadow: 0 1px 0 rgba(214, 194, 144, 0.45); }
+body.patina .halterung #netzwerk-nav-btn { transform-origin: 10px 10px; transform: rotate(10deg) translate(1px, 2px); z-index: 3; }
+body.patina .halterung #netzwerk-nav-btn::before { content: ""; position: absolute; left: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--messing-hell), #4f3f24 75%); box-shadow: 0 1px 2px #000; }
 body.patina #anzeige {
-    margin: 7px 8px 0; border-radius: 10px; border: 1px solid rgba(91, 153, 138, 0.28); border-top-color: #000; border-bottom-color: rgba(214, 194, 144, 0.28);
-    background: linear-gradient(180deg, #071112 0%, #071112 80%, rgba(7, 17, 18, 0.35) 100%), var(--patina-staub), linear-gradient(#071112, #071112);
+    margin: 7px 8px 0; padding: 12px 14px !important; border-radius: 10px; border: 1px solid rgba(91, 153, 138, 0.28); border-top-color: #000; border-bottom-color: rgba(214, 194, 144, 0.28);
+    background:
+        linear-gradient(180deg, #071112 0%, #071112 80%, rgba(7, 17, 18, 0.35) 100%),
+        var(--staub),
+        linear-gradient(#071112, #071112) !important;
     box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.88), inset 0 3px 8px #000;
 }
+body.patina #content-body h2, body.patina #content-body h3 { text-shadow: 0 -1px 0 #000, var(--glow); }
 body.patina .mission-master-btn {
-    color: var(--neon-color); border: 1px solid rgba(91, 153, 138, 0.65); text-shadow: var(--glow);
+    position: relative; color: var(--neon-color) !important; text-shadow: var(--glow) !important;
+    border: 1px solid rgba(91, 153, 138, 0.65) !important; border-radius: 4px !important;
     background:
         linear-gradient(var(--messing), var(--messing)) left top / 16px 2px no-repeat, linear-gradient(var(--messing), var(--messing)) left top / 2px 16px no-repeat,
         linear-gradient(var(--messing), var(--messing)) right bottom / 16px 2px no-repeat, linear-gradient(var(--messing), var(--messing)) right bottom / 2px 16px no-repeat,
-        radial-gradient(ellipse 70% 100% at 50% 50%, rgba(17, 31, 30, 0.96) 45%, rgba(17, 31, 30, 0) 100%), var(--patina-anlauf), var(--patina-gruen), linear-gradient(180deg, #172927, #0b1516);
-    box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), 0 3px 0 #040808, 0 6px 12px rgba(0, 0, 0, 0.5);
+        radial-gradient(ellipse 70% 100% at 50% 50%, rgba(17, 31, 30, 0.96) 45%, rgba(17, 31, 30, 0) 100%), var(--anlauf), var(--gruenspan), linear-gradient(180deg, #172927, #0b1516) !important;
+    box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), inset 0 -10px 16px rgba(0, 0, 0, 0.45), 0 3px 0 #040808, 0 6px 12px rgba(0, 0, 0, 0.5) !important;
 }
-body.patina #terminal-input-area { border: 1px solid rgba(91, 153, 138, 0.35); border-top-color: #000; border-bottom-color: rgba(214, 194, 144, 0.45); background: #050b0c; box-shadow: inset 0 3px 9px #000; }
-body.patina #term-prefix { color: var(--messing-hell); }
-body.patina #terminal-input-field { color: var(--neon-color); }
-body.patina footer { color: #b39d6c; opacity: 0.7; }
-
+body.patina #content-body #basis-nav-btn { color: #b3a1cc !important; border-color: rgba(147, 125, 180, 0.6) !important; text-shadow: 0 0 8px rgba(150, 120, 200, 0.3) !important; }
+body.patina .log-entry { color: #a9bfb5 !important; font-size: 0.75em; border-top: 1px solid rgba(165, 138, 85, 0.22) !important; }
+body.patina #terminal-input-area { border: 1px solid rgba(91, 153, 138, 0.35) !important; border-top-color: #000 !important; border-bottom-color: rgba(214, 194, 144, 0.45) !important; background: #050b0c !important; box-shadow: inset 0 3px 9px #000; }
+body.patina #term-prefix { color: var(--messing-hell) !important; text-shadow: 0 0 6px rgba(190, 150, 80, 0.35); }
+body.patina #terminal-input-field { color: var(--neon-color) !important; }
+body.patina #terminal-input-field::placeholder { color: #5f7a72; }
+body.patina #back-button-global { font-family: 'Orbitron', monospace !important; }
+body.patina footer { opacity: 1 !important; color: #8d7c55; text-shadow: 0 -1px 0 #000; }
 body.patina #tastatur { background: radial-gradient(ellipse at 50% 30%, #0c1a1a, #04090a 75%) !important; }
-body.patina #tastatur button { color: var(--neon-color) !important; border: 1px solid rgba(91, 153, 138, 0.5) !important; border-top-color: rgba(190, 225, 210, 0.42) !important; border-radius: 6px !important; background: linear-gradient(180deg, #1a2d2b, #0e1a1a) !important; box-shadow: 0 3px 0 #030707 !important; }
+body.patina #tastatur button { color: var(--neon-color) !important; text-shadow: var(--glow) !important; border: 1px solid rgba(91, 153, 138, 0.5) !important; border-top-color: rgba(190, 225, 210, 0.42) !important; border-radius: 6px !important; background: linear-gradient(180deg, #1a2d2b, #0e1a1a) !important; box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.13), 0 3px 0 #030707 !important; }
 body.patina #tastatur button.gedrueckt { translate: 0 2px; background: #2c4e47 !important; box-shadow: none !important; }
-body.patina #tastatur div, body.patina #tastatur span { border-color: rgba(165, 138, 85, 0.55) !important; }
+body.patina #tastatur div, body.patina #tastatur span, body.patina #tastatur input { color: var(--neon-color) !important; border-color: rgba(165, 138, 85, 0.55) !important; }
+body.patina #tastatur-befehle, body.patina #tastatur-befehle div { color: var(--messing-hell) !important; text-shadow: 0 0 6px rgba(190, 150, 80, 0.35) !important; }
+body.patina #anzeige h2 { margin: 6px 0 10px; }
+body.patina * { scrollbar-width: thin; scrollbar-color: rgba(165, 138, 85, 0.5) transparent; }
