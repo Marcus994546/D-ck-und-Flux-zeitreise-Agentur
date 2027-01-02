@@ -808,6 +808,11 @@ exports.sammelBelohnungEinsammeln = onCall(async (request) => {
  * vorher, schickt zusätzlich eine Benachrichtigung an den eingeladenen Spieler, falls der einen
  * gespeicherten Push-Token hat.
  */
+// Jede Art von Benachrichtigung lässt sich im Spiel einzeln abschalten (agenten/{slug}.pushAus).
+function willPush(daten, art) {
+  return !(daten && daten.pushAus && daten.pushAus[art] === true);
+}
+
 exports.dualMissionEinladen = onCall(async (request) => {
   const auth = request.auth;
   if (!auth) throw new HttpsError("unauthenticated", "Login erforderlich.");
@@ -846,7 +851,7 @@ exports.dualMissionEinladen = onCall(async (request) => {
 
   try {
     const zielSnap = await db.collection("agenten").doc(zielSlug).get();
-    const zielToken = zielSnap.exists ? zielSnap.data().fcmToken : null;
+    const zielToken = zielSnap.exists && willPush(zielSnap.data(), "dual") ? zielSnap.data().fcmToken : null;
     if (zielToken) {
       await admin.messaging().send({
         token: zielToken,
@@ -941,7 +946,7 @@ exports.spielerMelden = onCall(async (request) => {
   try {
     const admins = await db.collection("agenten").where("isAdmin", "==", true).get();
     for (const doc of admins.docs) {
-      const token = doc.data().fcmToken;
+      const token = willPush(doc.data(), "meldung") ? doc.data().fcmToken : null;
       if (token) {
         await admin.messaging().send({
           token,
@@ -975,7 +980,7 @@ exports.taeglicheAnomalieErinnerung = onSchedule(
     const snap = await db.collection("agenten").where("fcmToken", "!=", null).get();
     const nachrichten = [];
     snap.forEach((doc) => {
-      const token = doc.data().fcmToken;
+      const token = willPush(doc.data(), "anomalie") ? doc.data().fcmToken : null;
       if (token) {
         nachrichten.push({
           token,
@@ -1024,7 +1029,7 @@ exports.agentFertigErinnerung = onSchedule(
     for (const agentDoc of agentenSnap.docs) {
       const agentData = agentDoc.data();
       const token = agentData.fcmToken;
-      if (!token) continue;
+      if (!token || !willPush(agentData, "agent")) continue;
 
       const letzteBenachrichtigung = agentData.letzteAgentBenachrichtigung || 0;
       if (jetzt - letzteBenachrichtigung < 1800000) continue; // Rate-Limit: max. alle 30 Min.
@@ -1085,6 +1090,7 @@ exports.nachrichtBenachrichtigung = onDocumentCreated("agenten_funk/{channelId}/
   const snap = await empfaenger.get();
   const token = snap.exists ? snap.data().fcmToken : null;
   if (!token) { console.log("Neue Nachricht: kein Gerät angemeldet für", an); return; }
+  if (!willPush(snap.data(), "nachricht")) return;
   // Antworten aus dem VIP-Raum liest der Spieler in der Basis, nicht im Komm-Link.
   const imVipRaum = !!kanal.data().viaVip && snap.data().isAdmin !== true;
 

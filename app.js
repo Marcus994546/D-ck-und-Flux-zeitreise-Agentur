@@ -489,7 +489,7 @@
             </button>
 
             <div style="display:flex; gap:8px; align-items:center; margin:12px 0;">
-                <button id="push-schalter" class="modell-btn" style="flex:1; min-width:0; margin:0; border-color: ${pushFarbe}; color: ${pushFarbe};" onclick="window.togglePush()">
+                <button id="push-schalter" class="modell-btn" style="flex:1; min-width:0; margin:0; border-color: ${pushFarbe}; color: ${pushFarbe};" onclick="window.oeffnePushFenster()">
                     BENACHRICHTIGUNGEN: ${pushAn ? 'AN' : 'AUS'}
                 </button>
                 <button id="push-hilfe-knopf" onclick="window.f_pushHilfe()" aria-label="Hilfe zu Benachrichtigungen" style="flex:none; width:38px; height:38px; padding:0; border-radius:50%; border:1px solid #0af; background:#000; color:#0af; font-size:1em; cursor:pointer;">?</button>
@@ -1082,7 +1082,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zl'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zm'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1099,24 +1099,101 @@ window.startGlobalNotification = function() {
     };
 
     // Benachrichtigungen an/aus (je Gerät). Klappt das Einschalten nicht, erscheint gleich die Anleitung.
-    window.togglePush = async function() {
-        if (!window.pushSchalten) return window.f_pushHilfe('geht-nicht');
+    // ---------- Fenster "Benachrichtigungen": oben alles an oder aus, darunter jede Art einzeln ----------
+    const PUSH_ARTEN = [
+        ['nachricht', 'NACHRICHTEN IM NETZWERK'],
+        ['dual', 'DUAL-MISSION-EINLADUNGEN'],
+        ['anomalie', 'TÄGLICHE ZEITANOMALIE'],
+        ['agent', 'AGENT FERTIG (BASIS)'],
+        ['meldung', 'NEUE MELDUNGEN (ADMIN)']
+    ];
+    let pushFenster = null, pushWahl = null, pushLaeuft = false, pushHinweis = '';
+
+    const pushKnopf = (marke, text, an, gesperrt) => '<button class="modell-btn" ' + marke + ' style="margin:6px 0; border-color:' + (an ? '#0f8' : '#f44')
+        + '; color:' + (an ? '#0f8' : '#f44') + ';' + (gesperrt ? ' opacity:0.35;' : '') + '"' + (gesperrt ? ' disabled' : '') + '>' + text + '</button>';
+
+    function fuellePushFenster() {
+        const an = !!window.pushZustand && window.pushZustand() === 'an';
+        const arten = PUSH_ARTEN.filter(([art]) => art !== 'meldung' || (pushWahl && pushWahl.admin));
+        pushFenster.firstElementChild.innerHTML = '<h3 style="margin:0 0 12px; color:#0af;">BENACHRICHTIGUNGEN</h3>'
+            + pushKnopf('data-alle', pushLaeuft ? '…' : 'BENACHRICHTIGUNGEN: ' + (an ? 'AN' : 'AUS'), an, pushLaeuft)
+            + '<div style="margin:14px 0 4px; border-top:1px solid rgba(0,170,255,0.3); padding-top:10px; font-family:monospace; font-size:0.8em; color:#aaa;">Was soll dich erreichen?</div>'
+            + arten.map(([art, name]) => {
+                const artAn = !(pushWahl && pushWahl.aus[art]);
+                return pushKnopf('data-art="' + art + '"', name + ': ' + (artAn ? 'AN' : 'AUS'), artAn, !an || !pushWahl);
+            }).join('')
+            + '<div style="margin-top:8px; font-family:monospace; font-size:0.7em; color:' + (pushHinweis ? '#ffcc00' : '#888') + ';">'
+            + (pushHinweis || (an ? 'Der obere Schalter gilt für dieses Gerät, die Auswahl für dein Konto.' : 'Schalte oben ein, um einzeln zu wählen.')) + '</div>'
+            + '<button class="modell-btn" data-fertig style="margin:12px 0 0;">FERTIG</button>';
+    }
+
+    async function schalteAlle() {
+        if (!window.pushSchalten) { window.schliessePushFenster(); return window.f_pushHilfe('geht-nicht'); }
         const warAn = window.pushZustand() === 'an';
-        const knopf = document.getElementById('push-schalter');
-        if (knopf) { knopf.disabled = true; knopf.innerText = 'BENACHRICHTIGUNGEN: …'; }
         const arbeit = window.pushSchalten(!warAn); // ohne Wartepunkt davor, sonst keine Erlaubnis-Frage
+        pushLaeuft = true; pushHinweis = ''; fuellePushFenster();
         let ergebnis = 'fehler';
         try { ergebnis = await arbeit; } catch (e) { console.error(e); }
-        if (!document.getElementById('push-schalter')) return; // Spieler ist schon woanders
-        if (ergebnis === 'an' || ergebnis === 'aus') window.f_einstellungen();
-        else window.f_pushHilfe(ergebnis);
+        pushLaeuft = false;
+        if (pushFenster.style.display === 'none') return; // Fenster wurde inzwischen geschlossen
+        if (ergebnis !== 'an' && ergebnis !== 'aus') { window.schliessePushFenster(); return window.f_pushHilfe(ergebnis); }
+        fuellePushFenster();
+        const knopf = document.getElementById('push-schalter'); // in den Einstellungen dahinter
+        if (knopf) {
+            knopf.innerText = 'BENACHRICHTIGUNGEN: ' + (ergebnis === 'an' ? 'AN' : 'AUS');
+            knopf.style.color = knopf.style.borderColor = ergebnis === 'an' ? '#0f8' : '#f44';
+        }
+    }
+
+    async function schalteArt(art) {
+        const warAn = !pushWahl.aus[art];
+        pushWahl.aus[art] = warAn;
+        pushHinweis = '';
+        fuellePushFenster();
+        try {
+            await window.pushArtSchalten(art, !warAn);
+        } catch (e) {
+            console.error('Benachrichtigungs-Wahl nicht gespeichert:', e);
+            pushWahl.aus[art] = !warAn;
+            pushHinweis = 'Nicht gespeichert. Prüfe deine Internetverbindung.';
+            fuellePushFenster();
+        }
+    }
+
+    window.oeffnePushFenster = function() {
+        if (typeof triggerScan === 'function') triggerScan();
+        if (!pushFenster) {
+            pushFenster = document.createElement('div');
+            pushFenster.className = 'top-level';
+            pushFenster.id = 'push-fenster';
+            pushFenster.style.cssText = 'display:none; position:fixed; inset:0; z-index:70000; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; padding:16px; box-sizing:border-box; font-family:Orbitron, monospace;';
+            pushFenster.innerHTML = '<div style="width:100%; max-width:340px; max-height:100%; overflow:auto; background:rgba(11,14,20,0.98); border:1px solid #0af; border-radius:10px; box-shadow:0 0 25px rgba(0,170,255,0.3); padding:16px; text-align:center;"></div>';
+            pushFenster.addEventListener('click', (e) => {
+                const b = e.target.closest('button');
+                if (e.target === pushFenster || (b && 'fertig' in b.dataset)) return window.schliessePushFenster();
+                if (!b) return;
+                if ('alle' in b.dataset) schalteAlle();
+                else if (b.dataset.art) schalteArt(b.dataset.art);
+            });
+            document.body.appendChild(pushFenster);
+        }
+        pushWahl = null; pushHinweis = ''; pushLaeuft = false;
+        fuellePushFenster();
+        pushFenster.style.display = 'flex';
+        if (window.pushArtenLaden) {
+            window.pushArtenLaden().then((w) => { pushWahl = w; fuellePushFenster(); })
+                .catch((e) => { console.error(e); pushHinweis = 'Deine Auswahl konnte nicht geladen werden.'; fuellePushFenster(); });
+        }
+    };
+    window.schliessePushFenster = function() {
+        if (pushFenster) pushFenster.style.display = 'none';
     };
 
     window.f_pushHilfe = function(grund) {
         if (typeof triggerScan === 'function') triggerScan();
         const meldung = {
             blockiert: 'Dein Gerät blockiert die Benachrichtigungen. So erlaubst du sie:',
-            erlaubnis: 'Du hast noch nicht auf „Zulassen“ getippt. Tippe nochmal auf den Schalter. Kommt keine Frage, hilft das hier:',
+            erlaubnis: 'Du hast noch nicht auf „Zulassen“ getippt. Tippe nochmal auf den oberen Schalter. Kommt keine Frage, hilft das hier:',
             fehler: 'Die Anmeldung hat nicht geklappt. Prüfe deine Internetverbindung und tippe nochmal auf den Schalter.',
             'geht-nicht': 'So wie das Spiel gerade geöffnet ist, gehen keine Benachrichtigungen. Das hier hilft:',
             spaeter: 'Ausgeschaltet. Ohne Verbindung hat der Server das noch nicht erfahren, das wird beim nächsten Start nachgeholt.'
@@ -1127,20 +1204,20 @@ window.startGlobalNotification = function() {
             anleitung = '<b>iPhone / iPad</b>' + liste([
                 'Das Spiel in Safari öffnen, auf <b>Teilen</b> tippen und <b>Zum Home-Bildschirm</b> wählen.',
                 'Das Spiel über das neue Symbol öffnen und anmelden.',
-                'Hier den Schalter auf <b>AN</b> stellen und <b>Erlauben</b> antippen.',
+                'Unter <b>Benachrichtigungen</b> den oberen Schalter auf <b>AN</b> stellen und <b>Erlauben</b> antippen.',
                 'Schon einmal abgelehnt? iPhone-Einstellungen → <b>Mitteilungen</b> → Dück &amp; Flux → erlauben.'
             ]);
         } else if (/Android/.test(navigator.userAgent)) {
             anleitung = '<b>Android (App)</b>' + liste([
                 'Handy-Einstellungen → <b>Apps</b> → Dück &amp; Flux → <b>Benachrichtigungen</b> einschalten.',
                 'Handy-Einstellungen → <b>Apps</b> → <b>Chrome</b> → <b>Beenden erzwingen</b>. Dabei wird nichts gelöscht. Ohne diesen Schritt merkt das Spiel die neue Erlaubnis oft nicht.',
-                'Das Spiel neu öffnen und hier den Schalter auf <b>AN</b> stellen.'
+                'Das Spiel neu öffnen und unter <b>Benachrichtigungen</b> den oberen Schalter auf <b>AN</b> stellen.'
             ]) + '<b>Du spielst im Browser statt in der App?</b><p style="margin:6px 0 12px;">Auf das Symbol links neben der Adresse tippen → <b>Berechtigungen</b> → <b>Benachrichtigungen</b> zulassen, dann die Seite neu laden.</p>' +
                '<b>Kommen sie spät oder gar nicht?</b><p style="margin:6px 0 12px;">Handy neu starten, Akku-Sparmodus und „Nicht stören“ prüfen.</p>';
         } else {
             anleitung = '<b>Computer</b>' + liste([
                 'Auf das Symbol links neben der Adresse klicken → <b>Benachrichtigungen</b> zulassen.',
-                'Die Seite neu laden und hier den Schalter auf <b>AN</b> stellen.'
+                'Die Seite neu laden und unter <b>Benachrichtigungen</b> den oberen Schalter auf <b>AN</b> stellen.'
             ]);
         }
         document.getElementById('content-body').innerHTML =

@@ -141,6 +141,18 @@ if (getApps().length && 'Notification' in window && 'serviceWorker' in navigator
         return localStorage.getItem(GERAETE_SCHLUESSEL) ? 'spaeter' : 'aus';
     };
 
+    // Einzelne Arten: beim Konto gespeichert, damit der Server Abgeschaltetes gar nicht erst schickt.
+    window.pushArtenLaden = async () => {
+        const user = auth.currentUser;
+        if (!user) return null;
+        const snap = await getDoc(doc(db, 'agenten', kennung(user)));
+        const daten = snap.exists() ? snap.data() : {};
+        return { aus: daten.pushAus || {}, admin: daten.isAdmin === true };
+    };
+    window.pushArtSchalten = async (art, an) => {
+        await updateDoc(doc(db, 'agenten', kennung(auth.currentUser)), { ['pushAus.' + art]: !an });
+    };
+
     // Zurück aus den Android-Einstellungen: Erlaubnis neu lesen und gleich anmelden.
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible' || !auth.currentUser) return;
