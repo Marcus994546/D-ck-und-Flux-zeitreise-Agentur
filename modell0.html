@@ -5,56 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="robots" content="noindex">
     <title>Zentral-Terminal</title>
-    <!-- Das alte Terminal: dieselbe Form wie das normale (style.css), nur mit ausgeblichenen Farben
-         und einem Knopf, der schief hängt. Läuft als Fenster über dem Spiel (altes-terminal.js). -->
+    <!-- Das alte Terminal: dieselbe Form wie das normale (style.css), jeder Block einzeln gealtert
+         (modell0.css). Läuft als Fenster über dem Spiel (altes-terminal.js). -->
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=20261228a">
-    <style>
-        :root { --neon-color: #7ba69b; --gruen-alt: #76a386; --bg-dark: #121314; --glow: 0 0 6px rgba(123, 166, 155, 0.22); }
-        .background-overlay { background: rgba(17, 16, 14, 0.85) !important; }
-        .portal-container { box-shadow: 0 0 14px rgba(123, 166, 155, 0.14) !important; }
-        .banner-bild { filter: saturate(0.3) brightness(0.8); }
-        nav { background: rgba(123, 166, 155, 0.04) !important; }
-
-        /* Der lose Knopf: hängt nur noch an der linken Seite */
-        #netzwerk-nav-btn { transform-origin: 8px 10px; transform: rotate(11deg) translateY(3px); z-index: 3; background: var(--bg-dark); }
-
-        .lvl-badge { color: var(--neon-color) !important; border-color: var(--neon-color) !important; background: rgba(123, 166, 155, 0.08) !important; }
-        .xp-container { border-color: var(--neon-color) !important; background: rgba(123, 166, 155, 0.04) !important; }
-        .xp-bar { background: #4d6f8c !important; box-shadow: none !important; }
-        .xp-text { color: #cfd3d1 !important; }
-
-        .mission-master-btn { color: var(--gruen-alt) !important; border-color: var(--gruen-alt) !important; text-shadow: var(--glow) !important; box-shadow: none !important; background: rgba(123, 166, 155, 0.04) !important; }
-        #content-body .mission-master-btn[data-tu="basis"] { color: #8b7ba3 !important; border-color: #8b7ba3 !important; text-shadow: none !important; }
-        .modell-btn, #back-button-global { color: var(--gruen-alt) !important; border-color: var(--gruen-alt) !important; background: rgba(123, 166, 155, 0.07) !important; text-shadow: var(--glow); }
-
-        .log-entry { color: #9a9c9a; font-size: 0.75em; }
-        .eintrag { border: 1px solid rgba(123, 166, 155, 0.28); border-radius: 4px; padding: 10px; margin-bottom: 8px; text-align: left; font-size: 0.8em; line-height: 1.6; }
-        .gut { color: #76a386; } .offen { color: #b3a373; } .schlecht { color: #a5766f; }
-        .papier { margin: 12px 0; padding: 12px 10px 8px; border-radius: 4px; background: #aeac9f; color: #2c2c27; text-shadow: none; text-align: center; font-family: monospace; font-size: 12px; }
-        .papier svg { display: block; width: 100%; max-width: 240px; margin: 6px auto; filter: saturate(0.6); }
-        .papier .kind { font-family: 'Caveat', cursive; font-size: 22px; text-align: right; padding-right: 10px; }
-
-        #terminal-input-area { background: rgba(123, 166, 155, 0.04) !important; border-color: rgba(123, 166, 155, 0.2) !important; }
-        #term-prefix, #terminal-input-field { color: var(--neon-color) !important; }
-
-        /* Tastatur in denselben müden Farben */
-        #tastatur button { color: var(--neon-color) !important; border-color: rgba(123, 166, 155, 0.55) !important; text-shadow: var(--glow) !important; }
-        #tastatur button.gedrueckt { background: rgba(123, 166, 155, 0.3) !important; }
-        #tastatur div, #tastatur span, #tastatur input { color: var(--neon-color) !important; border-color: rgba(123, 166, 155, 0.5) !important; }
-        #tastatur-befehle, #tastatur-befehle div { color: var(--gruen-alt) !important; text-shadow: var(--glow) !important; }
-    </style>
+    <link rel="stylesheet" href="modell0.css?v=20270102zt">
 </head>
 <body>
 <div class="background-overlay top-level"></div>
 
 <div class="portal-container top-level">
+    <span class="ecke lo"></span><span class="ecke ro"></span><span class="ecke lu"></span><span class="ecke ru"></span>
     <header>
-        <div id="zahnrad" style="position: absolute; top: 15px; right: 15px; font-size: 24px; cursor: pointer; z-index: 100; filter: saturate(0.2) brightness(0.8);">⚙️</div>
-        <div style="position: absolute; top: 23px; right: 52px; z-index: 100; font-family: monospace; font-size: 10px; letter-spacing: 1px; color: #888; opacity: 0.75;">● KEIN SIGNAL</div>
-        <img src="Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg" class="banner-bild" alt="Weltraum">
+        <div class="bildfeld"><img src="Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg" class="banner-bild" alt="Weltraum"></div>
+        <div id="zahnrad" role="button" aria-label="Einstellungen"><svg viewBox="0 0 32 32" fill="currentColor"><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(0 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(45 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(90 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(135 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(180 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(225 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(270 16 16)"/><rect x="13.2" y="1.5" width="5.6" height="7" rx="1" transform="rotate(315 16 16)"/><path fill-rule="evenodd" d="M16 5.500a10.500 10.500 0 1 1 0 21a10.500 10.500 0 1 1 0 -21Z M16 11.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 1 0 0 -9Z"/></svg></div>
+        <div class="signal">KEIN SIGNAL</div>
         <div class="system-time" id="clock">23:46:00 TX</div>
-        <h1 style="font-size: 1.1em; margin: 10px 0; text-shadow: var(--glow);">Dück &amp; Flux Zeitreise-Agentur</h1>
+        <h1 class="titel">Dück &amp; Flux Zeit<i class="zuckt">r</i>eise-Agent<i>u</i>r</h1>
     </header>
 
     <div class="xp-wrapper" id="xp-leiste-auto">
@@ -67,7 +34,7 @@
 
     <nav>
         <button id="nav-flux">Flux-Kopplung</button>
-        <button id="netzwerk-nav-btn">Netzwerk</button>
+        <span class="halterung"><button id="netzwerk-nav-btn">Netzwerk</button></span>
         <button id="status-nav-btn">Status</button>
     </nav>
 
@@ -86,8 +53,8 @@
     <footer>© 1999 Dück &amp; Flux Zeitreise-Agentur | Version 0.47</footer>
 </div>
 
-<script src="altes-terminal-texte.js?v=20270102zs"></script>
-<script src="modell0.js?v=20270102zs"></script>
+<script src="altes-terminal-texte.js?v=20270102zt"></script>
+<script src="modell0.js?v=20270102zt"></script>
 <script src="tastatur.js?v=20270102zq"></script>
 </body>
 </html>
