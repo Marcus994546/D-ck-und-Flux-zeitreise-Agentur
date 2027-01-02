@@ -140,7 +140,7 @@
     function scaledImpulsCredits(lvl) { return 1000 + (lvl - 1) * 100; }
     function scaledImpulsMaterie(lvl) { return 2 + Math.floor((lvl - 1) / 2); }
     function scaledImpulsAgentLevelBonus(lvl) { return lvl >= 10 ? 3 : (lvl >= 5 ? 2 : 1); }
-    function scaledTransformatorCostCredits(lvl) { return Math.max(500, 5000 - (lvl - 1) * 200); }
+    const TRAFO_KAUF = 2000, TRAFO_VERKAUF = 500; // Transformatoren-Station: fester Tauschkurs je Materiezelle
     function scaledRenaissanceSellCredits(lvl) { return 10000 + (lvl - 1) * 500; }
     function scaledThermoCredits(lvl) { return 1 + (lvl - 1) * 4; }
     function scaledKinetikXP(lvl) { return 5 * lvl; }
@@ -426,7 +426,7 @@
 
     const PASSIVE_ROOMS = {
         'THERMO-KOPPLER':          { text: 'Erzeugt automatisch 1 Credit alle 2 Stunden' },
-        'TRANSFORMATOREN-STATION': { text: 'Tauschfunktion: Credits gegen Materiezelle' },
+        'TRANSFORMATOREN-STATION': { text: 'Tauschfunktion: Credits und Materiezellen' },
         'ANOMALIE-DETEKTOR':       { text: 'Größere Funde aus Zeitrissen' },
         'QUANTEN-LABOR':           { text: '+2% Bonus auf alle XP-Belohnungen' },
         'KYBERNETIK-STATION':      { text: '+2 m GPS-Ankunftsradius, dauerhaft' },
@@ -2774,7 +2774,7 @@
         'SCANNER-PHALANX': 'Rekrutiert nach Ablauf des Zyklus einen komplett neuen Agenten (sofern das Agenten-Limit nicht bereits erreicht ist) - beide, der arbeitende und der neue Agent, kehren danach zurück. Die Grund-Zykluszeit von 24 Stunden sinkt mit dem Raum-Level um 30 Minuten pro Stufe.',
         'KI-KERNMATRIX': 'Trainiert einen zugewiesenen Agenten und lässt ihn im Level aufsteigen (normalerweise um eine Stufe, ab Raum-Level 10 gleich um zwei). Die Grund-Zykluszeit von 8 Stunden sinkt mit dem Raum-Level um 6 Minuten pro Stufe.',
         'THERMO-KOPPLER': 'Nutzt die Erdwärme der Ödnis und produziert vollkommen automatisch, ganz ohne zugewiesenen Agenten, alle 2 Stunden Credits. Die Ausbeute pro Tick steigt um 4 Credits pro Level.',
-        'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat: Credits gegen Materiezellen, jederzeit nutzbar. Die Kosten pro Materiezelle sinken mit dem Raum-Level um 200 Credits pro Stufe.',
+        'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat, jederzeit nutzbar: 2000 Credits gegen 1 Materiezelle, oder 1 Materiezelle gegen 500 Credits.',
         'RENAISSANCE-GENERATOR': 'Verkauft Chronos-Zellen gegen Credits - ein reiner Verkaufsautomat, hier lassen sich keine Chronos-Zellen kaufen. Der Auszahlungsbetrag pro verkaufter Chronos-Zelle steigt mit dem Raum-Level um 500 Credits pro Stufe.',
         'ANOMALIE-DETEKTOR': 'Der Detektor macht aus kleinen Zeitrissen große Funde.<br><br>Zeitrisse tauchen ab und zu in deiner Basis auf, auch ohne diesen Raum - dann bringen sie nur 10 bis 100 Credits. Tippe einen Riss an, bevor er sich nach 2 Minuten schließt. Die Beute landet im Sammel-System.<br><br><b style="color:#c060ff;">Mit dem Detektor:</b> 100 bis 1000 Credits, pro Raum-Level 100 mehr. Ab Level 5 gibt es die Chance auf eine Materiezelle (5%, je Level 1% mehr), ab Level 10 zusätzlich 5% auf eine Chronos-Zelle.<br><br>Mit dem Holo-Zeitriss-Scanner öffnest du einmal am Tag selbst einen Riss: im Raum antippen. Ab 0 Uhr geht es wieder.',
         'QUANTEN-LABOR': 'Gibt einen passiven Bonus auf JEDE positive XP-Belohnung im Hauptterminal (nicht auf Abzüge/Strafen). Der Bonus wächst mit dem Raum-Level von 2% um jeweils 1 Prozentpunkt weiter.',
@@ -2893,7 +2893,7 @@
         } else if (roomType === 'KRYO-DEPOT') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledKryoDepotBonus(level), scaledKryoDepotBonus(nextLevel), 'zusätzliche Agenten-Plätze');
         } else if (roomType === 'TRANSFORMATOREN-STATION') {
-            productionHtml = roomLevelCompareHtml(level, nextLevel, scaledTransformatorCostCredits(level), scaledTransformatorCostCredits(nextLevel), 'Credits pro Materiezelle (Tauschkosten)');
+            productionHtml = '<div style="color:#0f8;">Fester Tauschkurs</div><div>2.000 Credits → 1 Materiezelle</div><div>1 Materiezelle → 500 Credits</div>';
         } else if (roomType === 'RENAISSANCE-GENERATOR') {
             productionHtml = roomLevelCompareHtml(level, nextLevel, scaledRenaissanceSellCredits(level), scaledRenaissanceSellCredits(nextLevel), 'Credits pro verkaufter Chronos-Zelle');
         } else if (task && task.effect === 'credits') {
@@ -4935,7 +4935,8 @@ const menuTransStation = `
     <div class="upgrade-card" style="border-color:#4dd0ff;">
         <b style="color:#4dd0ff;">[ ENERGIE-TAUSCH ]</b>
         <p style="font-size:0.7em; color:#aaa;">Wandelt überschüssige Credits direkt in seltene Materiezellen um.</p>
-        <button id="btn-transformator-exchange" onclick="window.exchangeCreditsForMZ()" class="btn-action-repeatable" style="background:#4dd0ff; color:#000; border:1px solid #4dd0ff;">TAUSCHEN (5000 C → 1 MZ)</button>
+        <button id="btn-transformator-exchange" onclick="window.exchangeCreditsForMZ()" class="btn-action-repeatable" style="background:#4dd0ff; color:#000; border:1px solid #4dd0ff;">KAUFEN: 2.000 C → 1 MZ</button>
+        <button onclick="window.sellMZForCredits()" class="btn-action-repeatable" style="background:transparent; color:#4dd0ff; border:1px solid #4dd0ff;">VERKAUFEN: 1 MZ → 500 C</button>
     </div>
     <div class="upgrade-card"><b>[ TEMPORALER ENERGIE-INVERTER ]</b><p style="font-size:0.7em; color:#aaa;">Fetter Kasten mit schwebenden Magnet-Isolatoren.</p><button id="btn-buy-temp-inverter" onclick="window.buyFurniture('temp_inverter', 2800)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (2800 C + 40 MZ)</button></div>
     <div class="upgrade-card"><b>[ CHRONO-VERTEILERKNOTEN ]</b><p style="font-size:0.7em; color:#aaa;">Schlanker Hologramm-Schrank.</p><button id="btn-buy-chrono-knoten" onclick="window.buyFurniture('chrono_knoten', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
@@ -6605,10 +6606,8 @@ window.spawnFurniture = (type, count) => {
 /* ==== next block ==== */
 
 
-// === TRANSFORMATOREN-STATION: Tauschfunktion (Credits -> Materiezellen) ===
+// === TRANSFORMATOREN-STATION: Tauschfunktion (Credits <-> Materiezellen) ===
 window.openTransformatorPopup = function() {
-    const text = 'TAUSCHEN (' + scaledTransformatorCostCredits(roomLevelOf('TRANSFORMATOREN-STATION')) + ' C → 1 MZ)';
-    ['btn-transformator-exchange', 'btn-transformator-popup'].forEach(id => { const btn = document.getElementById(id); if (btn) btn.innerText = text; });
     const overlay = document.getElementById('transformator-popup-overlay');
     if (overlay) overlay.style.display = 'flex';
 };
@@ -6617,7 +6616,7 @@ window.closeTransformatorPopup = function() {
     if (overlay) overlay.style.display = 'none';
 };
 window.exchangeCreditsForMZ = async function() {
-    const cost = scaledTransformatorCostCredits(roomLevelOf('TRANSFORMATOREN-STATION'));
+    const cost = TRAFO_KAUF;
     if (gameState.credits >= cost) {
         gameState.credits -= cost;
         gameState.materieZellen += 1;
@@ -6626,6 +6625,18 @@ window.exchangeCreditsForMZ = async function() {
         if (typeof showInfoToast === 'function') showInfoToast('Tausch erfolgreich: ' + cost + ' Credits → 1 Materiezelle.');
     } else {
         if (typeof showCustomAlert === 'function') showCustomAlert('System: Nicht genügend Credits für den Tausch (' + cost + ' C benötigt).');
+    }
+};
+
+window.sellMZForCredits = async function() {
+    if (gameState.materieZellen >= 1) {
+        gameState.materieZellen -= 1;
+        gameState.credits += TRAFO_VERKAUF;
+        updateUI();
+        await saveGameState();
+        if (typeof showInfoToast === 'function') showInfoToast('Tausch erfolgreich: 1 Materiezelle → ' + TRAFO_VERKAUF + ' Credits.');
+    } else {
+        if (typeof showCustomAlert === 'function') showCustomAlert('System: Keine Materiezelle zum Verkaufen vorhanden.');
     }
 };
 
