@@ -153,7 +153,7 @@
         fenster.className = 'top-level';
         fenster.title = 'Altes Terminal';
         const geladen = new Promise(fertig => { fenster.onload = fertig; setTimeout(fertig, 7000); });
-        fenster.src = 'modell0.html?v=20270102zx';
+        fenster.src = 'modell0.html?v=20270102zy';
         document.body.appendChild(fenster);
         await Promise.all([geladen, warte(450)]); if (abgebrochen()) return;
         jahr.style.opacity = zeile.style.opacity = '0';

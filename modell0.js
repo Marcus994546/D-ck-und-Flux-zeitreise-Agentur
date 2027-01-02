@@ -70,10 +70,16 @@
     // ---------- Netzwerk: erst die Antenne, dann die alte Unterhaltung ----------
     function netzwerk() {
         if (!stand.antenne) return antenne();
+        let getrennt = false; // was danach geschrieben wurde, kam nie an
         male(blatt('KOMM-LINK', T.chat.map(([wer, satz]) => {
+            if (wer === 'system') {
+                getrennt = true;
+                return '<div style="margin:16px 0; padding:7px 0; text-align:center; font-size:0.75em; letter-spacing:1px; color:#c08a72; border-top:1px dashed rgba(192,138,114,0.5); border-bottom:1px dashed rgba(192,138,114,0.5);">' + text(satz) + '</div>';
+            }
             const ich = wer === 'ich';
             return '<div class="eintrag" style="margin-' + (ich ? 'left' : 'right') + ':14%; ' + (ich ? '' : 'border-style:dashed;') + '">'
-                + '<div style="opacity:0.6; font-size:0.85em;">' + (ich ? esc(T.name) : 'ZENTRALE') + '</div>' + text(satz) + '</div>';
+                + '<div style="opacity:0.6; font-size:0.85em;">' + (ich ? esc(T.name) : 'ZENTRALE') + '</div>' + text(satz)
+                + (getrennt ? '<div style="margin-top:6px; text-align:right; font-size:0.8em; color:#c08a72;">nicht zugestellt</div>' : '') + '</div>';
         }).join('') + '<div style="margin:16px 0 8px; opacity:0.6;">[ MITSCHNITTE ]</div>'
             + T.sender.map(s => '<div class="eintrag">' + text(s.text) + '</div>').join('') + zurueckKnopf()), true);
     }
