@@ -141,7 +141,7 @@
         const NAMEN = { rot: 'Rot', blau: 'Blau', gelb: 'Gelb', gruen: 'Grün' };
         const buchsen = [null, null, null, null];
         let gewaehlt = null;
-        male(blatt('FLUGBERICHTE', 'Drucker getrennt. An der Rückwand hängen vier lose Kabel.<br><br><div data-wand></div>' + zurueckKnopf()), true);
+        male(blatt('FLUGBERICHTE', 'Flugschreiber abgeklemmt. An seiner Rückwand hängen vier lose Kabel.<br><br><div data-wand></div>' + zurueckKnopf()), true);
         const ort = $('content-body').querySelector('[data-wand]');
         const zeige = meldung => {
             ort.innerHTML = '<div style="display:flex; justify-content:space-around; margin-bottom:16px;">'

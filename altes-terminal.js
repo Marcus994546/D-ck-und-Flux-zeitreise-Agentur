@@ -81,7 +81,7 @@
             fenster.id = 'alt-terminal';
             fenster.className = 'top-level';
             fenster.title = 'Altes Terminal';
-            fenster.src = 'modell0.html?v=20270102zu';
+            fenster.src = 'modell0.html?v=20270102zv';
             document.body.appendChild(fenster);
         }));
     };
