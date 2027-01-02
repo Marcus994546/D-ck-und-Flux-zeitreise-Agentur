@@ -344,8 +344,8 @@
             </div>`;
         document.getElementById('content-body').innerHTML = '<h3>Die Blöcke</h3>' +
             '<div style="text-align:left; font-family:monospace; font-size:0.8em; color:#0f8; line-height:1.5;">' +
-            eintrag('gut', 'Energie-Block', '#0f8', 'Einsammeln! Gibt XP: +1 / +10 / +20') +
-            eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −15 / −30') +
+            eintrag('gut', 'Energie-Block', '#0f8', 'Einsammeln! Gibt XP: +1 / +5 / +10') +
+            eintrag('schlecht', 'Stör-Block', '#f44', 'Kostet XP: −2 / −10 / −20') +
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
             eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP, Credits und Materiezellen dieser Runde sind weg.') +
             eintrag('schmuggler', 'Schmuggler', '#a855f7', 'Ein lila Flugkörper, der ab und zu vor dir auftaucht und ausweicht. Erwischst du ihn: +1 / +2 / +4 Materiezellen. Jedes Modul trifft auf eine andere Bauart.') +
@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102k'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102l'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2009,10 +2009,10 @@ document.addEventListener('click', () => {
         let startSpeed = 2.5;
 
         if (modell.includes('3000')) {
-            mode = 2; xpPlus = 10; xpMinus = 15; portalCredits = 30;
+            mode = 2; xpPlus = 5; xpMinus = 10; portalCredits = 30;
             startSpeed = 2.5 + 3 * PORTAL_PLUS; // 4.9
         } else if (modell.includes('4400')) {
-            mode = 3; xpPlus = 20; xpMinus = 30; portalCredits = 50;
+            mode = 3; xpPlus = 10; xpMinus = 20; portalCredits = 50;
             startSpeed = 2.5 + 6 * PORTAL_PLUS; // 7.3
         }
 
