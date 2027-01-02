@@ -145,6 +145,14 @@
 
     <div class="panel">
       <div class="table-actions">
+        <h2 style="border:none;margin:0;">VERBRAUCH &amp; KOSTEN</h2>
+        <button class="btn" onclick="ladeVerbrauch()">↻ AKTUALISIEREN</button>
+      </div>
+      <div id="verbrauch" style="font-size:0.8em; line-height:1.6;">Lade Verbrauch...</div>
+    </div>
+
+    <div class="panel">
+      <div class="table-actions">
         <h2 style="border:none;margin:0;">REGISTRIERUNG &amp; STATISTIK</h2>
         <button class="btn" onclick="loadStatistik()">↻ AKTUALISIEREN</button>
       </div>
@@ -366,6 +374,7 @@
     loadAllAgents();
     loadStatistik();
     ladeMeldungen();
+    ladeVerbrauch();
     ladeSicherung();
     fuelleZeitwahl();
     ladeTempo();
@@ -422,6 +431,60 @@
       setze('stat-konten', 'Fehler');
       const st = document.getElementById('limit-status');
       if (st) { st.style.color = 'var(--crit)'; st.innerText = 'Statistik konnte nicht geladen werden: ' + (e && e.message ? e.message : e); }
+    }
+  };
+
+  // Verbrauch & Kosten: die Zahlen holt die Cloud Function aus Googles Messwerten.
+  window.zeigeVerbrauch = function(d) {
+    const nf = (n) => Math.round(Number(n) || 0).toLocaleString('de-DE');
+    const menge = (b) => b >= 1e9 ? (b / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' GB'
+      : b >= 1e6 ? (b / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB'
+      : nf(b / 1e3) + ' KB';
+    const kachel = (wert, grenze, text, format = nf) => {
+      const anteil = grenze ? (wert || 0) / grenze * 100 : 0;
+      const farbe = anteil >= 100 ? 'var(--crit)' : anteil >= 80 ? 'var(--warn)' : 'var(--neon)';
+      return '<div style="border:1px solid rgba(0,255,204,0.35); border-radius:8px; padding:10px; min-width:0;">'
+        + '<div style="font-size:1.15em; font-weight:bold; color:' + farbe + '; overflow-wrap:anywhere;">' + format(wert) + ' <span style="opacity:.6; font-size:0.75em;">/ ' + format(grenze) + '</span></div>'
+        + '<div style="color:#bbb; font-size:0.9em; min-height:3.2em; margin-top:4px;">' + text + '</div>'
+        + '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;"><div style="height:100%; width:' + Math.min(100, Math.max(wert ? 2 : 0, anteil)) + '%; background:' + farbe + ';"></div></div>'
+        + '<div style="color:#888; font-size:0.85em;">' + (anteil > 0 && anteil < 1 ? 'unter 1' : Math.round(anteil)) + ' %</div></div>';
+    };
+    const reihe = (titel, kacheln) => '<div style="margin:14px 0 8px; opacity:.75;">' + titel + '</div>'
+      + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:10px;">' + kacheln.join('') + '</div>';
+    const g = d.grenzen, duo = d.duo;
+    const kostet = d.kosten > 0;
+    const gesamt = [['lesen', 'Firestore-Lesevorgänge'], ['schreiben', 'Firestore-Schreibvorgänge'], ['loeschen', 'Firestore-Löschungen'], ['funktionen', 'Cloud-Function-Aufrufe']]
+      .map(([k, t]) => '<div><div style="font-size:1.15em; font-weight:bold; color:#fff;">' + nf(d.gesamt[k]) + '</div><div style="color:#888; font-size:0.85em;">' + t + '</div></div>').join('');
+    document.getElementById('verbrauch').innerHTML =
+      '<div style="border:1px solid ' + (kostet ? 'var(--warn)' : 'var(--neon)') + '; border-radius:8px; padding:12px; margin-top:10px;">'
+      + '<div style="font-size:1.4em; font-weight:bold; color:' + (kostet ? 'var(--warn)' : 'var(--neon)') + ';">' + (kostet ? '≈ ' + d.kosten.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' $' : '✓ 0,00 $') + '</div>'
+      + '<div style="color:#bbb;">' + (kostet ? 'Diesen Monat über dem Freikontingent (geschätzt)' : 'Diesen Monat alles im Freikontingent (geschätzt)') + '</div>'
+      + '<div style="color:#888; font-size:0.85em; margin-top:6px;">Schätzung aus den Werten unten. Die echte Rechnung steht nur bei Google: '
+      + '<a href="https://console.cloud.google.com/billing/linkedaccount?project=zeitreise-agentur" target="_blank" rel="noopener" style="color:var(--neon);">Abrechnung öffnen</a></div></div>'
+      + reihe('FIRESTORE · HEUTE', [
+          kachel(d.heute.lesen, g.lesen, 'Lesevorgänge'),
+          kachel(d.heute.schreiben, g.schreiben, 'Schreibvorgänge'),
+          kachel(d.heute.loeschen, g.loeschen, 'Löschungen'),
+          kachel(d.speicher, g.speicher, 'Speicher belegt', (b) => b === g.speicher ? '1 GB' : menge(b))])
+      + reihe('CLOUD FUNCTIONS · DIESEN MONAT', [kachel(d.funktionenMonat, g.funktionen, 'Aufrufe')])
+      + reihe('DUO-FLUG (REALTIME DATABASE)', [
+          kachel(duo.verbindungen, g.verbindungen, 'Verbindungen gerade (höchste heute: ' + nf(duo.spitze) + ')'),
+          kachel(duo.herunterHeute, g.herunterTag, 'Heruntergeladen heute (diesen Monat: ' + menge(duo.herunterMonat) + ')', menge),
+          kachel(duo.speicher, g.datenbankSpeicher, 'Speicher belegt', menge)])
+      + '<div style="margin:16px 0 8px; opacity:.75;">INSGESAMT SEIT ' + new Date(d.gesamt.seit).toLocaleDateString('de-DE') + '</div>'
+      + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:10px;">' + gesamt + '</div>'
+      + '<div style="color:#888; font-size:0.85em; margin-top:10px;">Stand ' + new Date(d.stand).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      + ' Uhr. Google liefert die Zahlen ein paar Minuten verzögert. Die Tageswerte beginnen um 9 Uhr neu (Mitternacht in Kalifornien).</div>';
+  };
+
+  window.ladeVerbrauch = async function() {
+    const feld = document.getElementById('verbrauch');
+    feld.textContent = 'Lade Verbrauch...';
+    try {
+      zeigeVerbrauch((await window.callFunction('adminVerbrauch', {})).data);
+    } catch (e) {
+      console.error(e);
+      feld.textContent = 'Verbrauch konnte nicht geladen werden: ' + (e && e.message ? e.message : e);
     }
   };
 

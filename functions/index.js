@@ -33,6 +33,7 @@ const { loescheSpielerDaten } = require("./kontoLoeschen");
 const { wiederherstellen, sicherung } = require("./sicherung");
 const { altlasten } = require("./altlasten");
 const sperre = require("./sperre");
+const verbrauch = require("./verbrauch");
 const { findeWerber, vermerkeWerbung, beiLevelAufstieg, offeneWerbung } = require("./werbung");
 
 // Obergrenze für gleichzeitig laufende Instanzen pro Function (gilt für ALLE Functions in dieser
@@ -357,6 +358,17 @@ exports.adminStatistik = onCall(async (request) => {
     logins24h,
     erfasstSeit: d.erfasstSeit || null
   };
+});
+
+// Verbrauch, Freikontingent und geschätzte Kosten (siehe verbrauch.js).
+exports.adminVerbrauch = onCall(async (request) => {
+  await requireAdmin(request);
+  try {
+    return await verbrauch.uebersicht(admin.firestore());
+  } catch (e) {
+    console.error("Verbrauch:", e);
+    throw new HttpsError("internal", "Messwerte nicht lesbar: " + e.message);
+  }
 });
 
 exports.adminSetzeRegistrierungsLimit = onCall(async (request) => {
@@ -958,6 +970,8 @@ exports.taeglicheAnomalieErinnerung = onSchedule(
   { schedule: "0 8 * * *", timeZone: "Europe/Berlin" },
   async () => {
     const db = admin.firestore();
+    // Gesamtverbrauch mitschreiben, auch wenn die Admin-Anzeige lange nicht geöffnet wird.
+    await verbrauch.fortschreiben(db).catch((e) => console.error("Verbrauch:", e));
     const snap = await db.collection("agenten").where("fcmToken", "!=", null).get();
     const nachrichten = [];
     snap.forEach((doc) => {
