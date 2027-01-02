@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102m'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102n'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2407,7 +2407,7 @@ document.addEventListener('click', () => {
         function fliegeSchmuggler(shipBox) {
             if (!schmuggler) {
                 // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
-                if (speed < SCHMUGGLER_TEMPO - 0.01) return;
+                if (speed < SCHMUGGLER_TEMPO - 0.01 || (mode === 3 && portale < 1)) return; // 4400 erst nach dem 1. Portal
                 if (schmugglerAb === null) schmugglerAb = totalScore + Math.random() * 500;
                 if (totalScore < schmugglerAb || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
                 schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0 };
