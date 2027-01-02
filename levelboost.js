@@ -17,8 +17,19 @@
 
     // Wartet eine Belohnung, blinkt die XP-Leiste wie der Netzwerk-Knopf bei neuer Post.
     const stil = document.createElement('style');
-    stil.textContent = '@keyframes belohnung-blink { 0%, 100% { background: rgba(0,255,204,0.1); border-color: #0f8; box-shadow: none; } 50% { background: rgba(255,68,68,0.55); border-color: #f44; box-shadow: 0 0 15px #f44; } }'
-        + '.xp-wrapper.belohnung-wartet .lvl-badge, .xp-wrapper.belohnung-wartet .xp-container { animation: belohnung-blink 0.8s infinite; }';
+    stil.textContent = '@keyframes belohnung-blink { 0%, 100% { background: rgba(0,255,204,0.1); border-color: #0f8; box-shadow: none; } 50% { background: rgba(168,85,247,0.6); border-color: #d8b4fe; box-shadow: 0 0 16px #a855f7; } }'
+        + '.xp-wrapper.belohnung-wartet .lvl-badge, .xp-wrapper.belohnung-wartet .xp-container { animation: belohnung-blink 1.1s ease-in-out infinite; }'
+        // Die Belohnungskarten auf der Leiste
+        + '.lb-karte { box-sizing:border-box; height:46px; margin:0; padding:2px; border-radius:10px; overflow:hidden; text-align:center; font-family:monospace; line-height:1.35; }'
+        + '.lb-karte b { display:block; font-size:12px; letter-spacing:1px; } .lb-karte span { display:block; font-size:10px; }'
+        + '.lb-zu { background:rgba(10,16,24,0.9); border:1px solid #34475a; color:#6b8199; }'
+        + '.lb-geholt { background:rgba(0,70,42,0.45); border:1px solid #0a7a55; color:#5fd9a0; }'
+        + '.lb-frei { background:linear-gradient(135deg,#5b21b6,#9333ea 55%,#c026d3); border:1px solid #e9d5ff; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,0.6); cursor:pointer; animation:lb-atmen 1.8s ease-in-out infinite; }'
+        + '.lb-frei b { font-size:14px; letter-spacing:2px; }'
+        + '.lb-frei::after { content:""; position:absolute; top:-4px; bottom:-4px; left:-45px; width:28px; transform:skewX(-20deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,0.55),transparent); animation:lb-glanz 2.6s ease-in-out infinite; }'
+        + '.lb-frei:active { filter:brightness(1.25); }'
+        + '@keyframes lb-atmen { 0%, 100% { box-shadow:0 0 8px rgba(168,85,247,0.7); } 50% { box-shadow:0 0 22px rgba(217,70,239,1); } }'
+        + '@keyframes lb-glanz { 0% { left:-45px; } 55%, 100% { left:115%; } }';
     document.head.appendChild(stil);
 
     function wartet() {
@@ -75,10 +86,11 @@
 
     function knopf(marke, da, lage) {
         const b = belohnung(marke), war = !!geholt && geholt.includes(marke), frei = da && !war && !!geholt;
-        const farbe = war ? '#0a7' : frei ? '#ffcc00' : '#567';
-        const stand = war ? '✓ erhalten' : frei ? 'ABHOLEN' : da ? '…' : '🔒 Level ' + marke;
-        return '<button type="button" data-marke="' + marke + '"' + (frei ? '' : ' disabled') + ' style="' + lage + 'box-sizing:border-box; height:36px; padding:1px 2px; font:bold 10px/15px monospace; border-radius:5px; border:1px solid ' + farbe + '; color:' + (frei ? '#000' : farbe) + '; background:' + (frei ? '#ffcc00' : 'rgba(0,20,12,0.9)') + '; ' + (frei ? 'box-shadow:0 0 10px #ffcc00; cursor:pointer;' : '') + '">'
-            + zahl(b.credits) + ' C · ' + b.mz + ' MZ<br>' + stand + '</button>';
+        const werte = '<span>' + zahl(b.credits) + ' C · ' + b.mz + ' MZ</span>';
+        const inhalt = frei ? '<b>🎁 ABHOLEN</b>' + werte
+            : war ? '<b>✓ ERHALTEN</b>' + werte
+            : werte + '<span>' + (da ? '…' : '🔒 Level ' + marke) + '</span>';
+        return '<button type="button" data-marke="' + marke + '"' + (frei ? '' : ' disabled') + ' class="lb-karte ' + (frei ? 'lb-frei' : war ? 'lb-geholt' : 'lb-zu') + '" style="' + lage + '">' + inhalt + '</button>';
     }
 
     function male(mitSprung) {
