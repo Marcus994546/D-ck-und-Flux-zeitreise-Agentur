@@ -65,13 +65,11 @@
             + '<div style="position:absolute; left:81px; top:' + y(0) + 'px; width:10px; height:' + (y(hier) - y(0)) + 'px; background:#0f8; box-shadow:0 0 10px #0f8; border-radius:6px;"></div>';
         for (let l = 0; l <= ENDE; l += 10) {
             const da = level >= l;
-            // Steht die eigene Marke dicht daneben, weicht die Beschriftung ihr aus.
-            if (Math.abs(l - hier) >= 4) html += '<div style="' + mitte + 'right:calc(100% - 72px); top:' + y(l) + 'px; color:' + (da ? '#0f8' : '#678') + ';">Level ' + l + '</div>';
+            html += '<div style="' + mitte + 'right:calc(100% - 72px); top:' + y(l) + 'px; color:' + (da ? '#0f8' : '#678') + ';">Level ' + l + '</div>';
             html += '<div style="position:absolute; left:76px; top:' + (y(l) - 1) + 'px; width:20px; height:2px; background:' + (da ? '#cfe' : '#466') + ';"></div>'
                 + '<div style="' + mitte + 'left:102px; top:' + y(l) + 'px; color:' + (da ? '#fff' : '#678') + '; font-weight:bold;">+' + prozent(l) + ' %</div>';
             if (l && l % 50 === 0) html += knopf(l, da, mitte + 'left:150px; right:2px; top:' + y(l) + 'px;');
         }
-        html += '<div data-teil="du" style="' + mitte + 'right:calc(100% - 74px); top:' + y(hier) + 'px; color:#000; background:#ffcc00; box-shadow:0 0 10px #ffcc00; border-radius:4px; padding:2px 5px; font-weight:bold;">DU ' + level + ' ▶</div>';
         return html + '</div>';
     }
 
@@ -92,7 +90,7 @@
         const rolle = huelle.querySelector('[data-teil="rolle"]'), stelle = rolle.scrollTop;
         rolle.innerHTML = leiste(level);
         rolle.querySelectorAll('button[data-marke]').forEach(k => k.onclick = () => hole(Number(k.dataset.marke)));
-        rolle.scrollTop = mitSprung ? rolle.querySelector('[data-teil="du"]').offsetTop - rolle.clientHeight / 2 : stelle; // eigene Stelle in die Mitte
+        rolle.scrollTop = mitSprung ? 20 + Math.min(level, ENDE) / 10 * STUFE - rolle.clientHeight / 2 : stelle; // eigene Stelle in die Mitte
     }
 
     async function hole(marke) {
