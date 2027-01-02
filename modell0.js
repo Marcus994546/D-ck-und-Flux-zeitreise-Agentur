@@ -78,8 +78,8 @@
     }
     function antenne() {
         male(blatt('KOMM-LINK', 'Kein Empfang. Die Antenne hat sich verstellt.<br><br>'
-            + '<div data-schrift style="min-height:104px; border:1px solid rgba(224,168,74,0.35); padding:10px; line-height:1.25;"></div>'
-            + '<input type="range" min="0" max="1000" value="40" style="width:100%; margin:18px 0 6px; accent-color:#e0a84a;">'
+            + '<div data-schrift style="min-height:104px; border:1px solid rgba(123,166,155,0.28); padding:10px; line-height:1.25;"></div>'
+            + '<input type="range" min="0" max="1000" value="40" style="width:100%; margin:18px 0 6px; accent-color:#76a386;">'
             + '<div style="display:flex; justify-content:space-between; font-size:0.9em;"><span data-hz></span><span data-nr></span></div>' + zurueckKnopf()), true);
         const ort = $('content-body'), schrift = ort.querySelector('[data-schrift]'), regler = ort.querySelector('input');
         let nr = 0, ruhe = 0, wert = 40;
@@ -228,27 +228,6 @@
     };
     uhr();
     setInterval(uhr, 1000);
-
-    // Das Bild oben: dieselbe Galaxie, aber so, wie diese Röhre sie zeigen kann.
-    const foto = new Image();
-    foto.onload = () => {
-        const c = $('banner'), g = c.getContext('2d'), b = c.width, h = c.height;
-        g.drawImage(foto, 0, 0, foto.width, foto.height, 0, (h - b * foto.height / foto.width) / 2, b, b * foto.height / foto.width);
-        const pixel = g.getImageData(0, 0, b, h), d = pixel.data, raster = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-        const stufen = [[20, 15, 5], [82, 56, 16], [168, 118, 38], [246, 201, 108]];
-        for (let i = 0; i < d.length; i += 4) {
-            const p = i / 4, x = p % b, y = Math.floor(p / b);
-            const hell = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
-            const n = Math.max(0, Math.min(3, Math.floor(Math.pow(hell, 0.8) * 3.6 + (raster[(y % 4) * 4 + x % 4] / 16 - 0.5))));
-            const zeile = y === 31 || y === 32 ? 0.35 : 1; // zwei tote Zeilen
-            d[i] = stufen[n][0] * zeile; d[i + 1] = stufen[n][1] * zeile; d[i + 2] = stufen[n][2] * zeile;
-        }
-        g.putImageData(pixel, 0, 0);
-    };
-    foto.src = 'Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg';
-
-    const sprungLage = () => { $('sprung').style.top = $('anzeige').offsetTop + 5 + 'px'; };
-    new ResizeObserver(sprungLage).observe(document.querySelector('.portal-container'));
 
     start();
 })();
