@@ -18,7 +18,7 @@
     ];
     // Was oben im Fenster steht. Die Admin-Befehle sieht nur die Spielleitung.
     const BEFEHLE = ['log', 'protokoll', 'flugbericht', 'flux-reset', 'rekrutieren'];
-    const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', '/kontakt', '/alt', '/alt-weiter', '/alt-reset', 'control'];
+    const ADMIN_BEFEHLE = ['/flux-warning', '/flux-crash', '/flux-loeschen', '/kontakt', '/alt', '/alt-reset', 'control'];
     const MAX_LAENGE = 200;
     let fenster = null, anzeige = null, liste = null, text = '', wiederholung = null, ersatz = null;
 
@@ -36,7 +36,7 @@
 
     function zeigeBefehle() {
         const spalte = (titel, befehle) => '<div><div style="margin-bottom:4px;">[ ' + titel + ' ]</div>' + befehle.map(b => '<div>&gt; ' + b + '</div>').join('') + '</div>';
-        const neue = window.altTerminalFrei && window.altTerminalFrei() && window.altTexte ? [window.altTexte.befehl] : [];
+        const neue = window.zusatzBefehle ? window.zusatzBefehle() : []; // z. B. Befehle eines neuen Kapitels
         liste.innerHTML = spalte('BEFEHLE', BEFEHLE.concat(neue)) + (window.adminMerkerAktiv ? spalte('ADMIN', ADMIN_BEFEHLE) : '');
     }
 

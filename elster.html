@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <title>Zentral-Terminal</title>
+    <!-- Das alte Terminal: eine Kopie des normalen, nur fremd und vermodert. Läuft als Fenster
+         über dem Spiel (altes-terminal.js) und benutzt dasselbe Aussehen (style.css). -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261228a">
+    <style>
+        /* Alles vergilbt und müde */
+        .portal-container { filter: sepia(0.62) saturate(0.75) brightness(1) hue-rotate(-8deg); animation: roehre 7s steps(60) infinite; }
+        .background-overlay { background: rgba(22, 16, 6, 0.86) !important; }
+        .banner-bild { filter: sepia(0.8) brightness(0.55) contrast(1.15); }
+        @keyframes roehre { 0%, 100% { opacity: 1; } 43% { opacity: 0.94; } 44% { opacity: 0.72; } 45% { opacity: 0.97; } 78% { opacity: 0.9; } }
+        #moder { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 99998; }
+        .log-entry { color: #e6e6e6; font-size: 0.75em; }
+        #tastatur { filter: sepia(0.62) saturate(0.75) brightness(0.9) hue-rotate(-8deg); }
+    </style>
+</head>
+<body>
+<div class="background-overlay top-level"></div>
+
+<div class="portal-container top-level">
+    <header>
+        <div id="zahnrad" style="position: absolute; top: 15px; right: 15px; font-size: 24px; cursor: pointer; z-index: 100; text-shadow: 0 0 10px #0f8;">⚙️</div>
+        <div style="position: absolute; top: 23px; right: 52px; z-index: 100; font-family: monospace; font-size: 10px; letter-spacing: 1px; color: #888; opacity: 0.75;">● KEIN SIGNAL</div>
+        <img src="https://marcus994546.github.io/D-ck-und-Flux-zeitreise-Agentur/Audio%20%26%20Bild/Milchstra%C3%9Fe.jpeg" class="banner-bild" alt="Weltraum">
+        <div class="system-time" id="clock">00:00:00 TX</div>
+        <h1 style="font-size: 1.1em; margin: 10px 0; text-shadow: var(--glow);">Dück &amp; Flux Zeitreise-Agentur</h1>
+    </header>
+
+    <div class="xp-wrapper" id="xp-leiste-auto">
+        <div class="lvl-badge">LVL <span>500</span></div>
+        <div class="xp-container">
+            <div class="xp-text">XP: 99 / 100</div>
+            <div class="xp-bar" style="width:99%;"></div>
+        </div>
+    </div>
+
+    <nav>
+        <button id="nav-flux">Flux-Kopplung</button>
+        <button id="netzwerk-nav-btn">Netzwerk</button>
+        <button id="status-nav-btn">Status</button>
+    </nav>
+
+    <div id="anzeige">
+        <div id="scanline" class="scanline"></div>
+        <div id="content-body"></div>
+    </div>
+
+    <div id="terminal-input-area">
+        <span id="term-prefix">ADM@FLUX:~$</span>
+        <input type="search" id="terminal-input-field" placeholder="Befehl eingeben..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div id="back-button-global">ZURÜCK ZUR BASIS</div>
+
+    <footer>© 1999 Dück &amp; Flux Zeitreise-Agentur | Version 0.47</footer>
+</div>
+
+<canvas id="moder" class="top-level"></canvas>
+
+<script src="altes-terminal-texte.js?v=20270102zq"></script>
+<script src="elster.js?v=20270102zq"></script>
+<script src="tastatur.js?v=20270102zq"></script>
+</body>
+</html>
