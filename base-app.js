@@ -6020,8 +6020,8 @@ window.spawnFurniture = (type, count) => {
 const menuAnomalie = `
 <div id="menu-anomalie-detektor" style="display:none; flex-direction:column; gap:15px;">
     <div class="upgrade-card"><b>[ TEMPORAL-WARNLEUCHTE ]</b><p style="font-size:0.7em; color:#aaa;">Rotierendes violettes Warnlicht bei Riss-Detektion.</p><button id="btn-buy-lampe-anomalie" onclick="window.buyFurniture('lampe_anomalie', 140)" class="btn-upgrade-exec">KAUFEN (140 C)</button></div>
-    <div class="upgrade-card"><b>[ HOLO-ZEITRISS-SCANNER ]</b><p style="font-size:0.7em; color:#aaa;">Rotierende Radarschale mit Hologramm-Sweep. Antippen öffnet einmal am Tag einen Zeitriss.</p><button id="btn-buy-risz-scanner" onclick="window.buyFurniture('risz_scanner', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
-    <div class="upgrade-card"><b>[ CHRONON-RESONANZKRISTALL ]</b><p style="font-size:0.7em; color:#aaa;">Schwebender Kristall mit umlaufenden Chronon-Partikeln.</p><button id="btn-buy-chronon-kristall" onclick="window.buyFurniture('chronon_kristall', 3000)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (3000 C + 40 MZ)</button></div>
+    <div class="upgrade-card"><b>[ HOLO-ZEITRISS-SCANNER ]</b><p style="font-size:0.7em; color:#aaa;">Rotierende Radarschale mit Hologramm-Sweep. Antippen öffnet einmal am Tag einen Zeitriss.</p><button id="btn-buy-risz-scanner" onclick="window.buyFurniture('risz_scanner', 950)" class="btn-upgrade-exec">KAUFEN (950 C + 5 MZ)</button></div>
+    <div class="upgrade-card"><b>[ CHRONON-RESONANZKRISTALL ]</b><p style="font-size:0.7em; color:#aaa;">Schwebender Kristall mit umlaufenden Chronon-Partikeln.</p><button id="btn-buy-chronon-kristall" onclick="window.buyFurniture('chronon_kristall', 3000)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (3000 C + 12 MZ)</button></div>
     <div class="upgrade-card"><b>[ TACHYONEN-RESONATOR ]</b><p style="font-size:0.7em; color:#aaa;">Lokalisiert Zeitverzerrungen - pulsierende Antennenspitze mit Funkenschlag.</p><button id="btn-buy-tachyonen-resonator" onclick="window.buyFurniture('tachyonen_resonator', 1400)" class="btn-upgrade-exec">KAUFEN (1400 C)</button></div>
     <div class="upgrade-card"><b>[ GRAVITATIONS-KOMPASS ]</b><p style="font-size:0.7em; color:#aaa;">Zeigt Anomalien im Schwerefeld an - eine Nadel dreht sich unruhig auf einer Bodenplatte.</p><button id="btn-buy-gravitations-kompass" onclick="window.buyFurniture('gravitations_kompass', 1100)" class="btn-upgrade-exec">KAUFEN (1100 C)</button></div>
 </div>`;
@@ -6057,12 +6057,12 @@ const oldBuyFurniture_AD = window.buyFurniture;
 window.buyFurniture = async (type, cost) => {
     if (itemsAnomalie.includes(type)) {
         let current = parseInt(inventory[type])||0; if (current >= 1) return;
-        let isMZ = (type === 'chronon_kristall'); let costC = cost; let costMZ = isMZ ? 40 : 0;
+        let costC = cost; let costMZ = { chronon_kristall: 12, risz_scanner: 5 }[type] || 0; let isMZ = costMZ > 0;
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
             inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]);
-        } else { let msg = isMZ ? "System: 3000 C + 40 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
+        } else { let msg = isMZ ? "System: " + costC + " C + " + costMZ + " MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_AD) oldBuyFurniture_AD(type, cost);
 };
 
