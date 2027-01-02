@@ -808,7 +808,7 @@ window.startGlobalNotification = function() {
             icon: '🚀',
             boxLabel: 'BILANZ',
             faenge: { modus: /4400/.test(b.modul) ? 3 : (/3000/.test(b.modul) ? 2 : 1), schmuggler: Number(b.schmuggler) || 0, gold: Number(b.gold) || 0 },
-            belohnungZeilen: ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : []),
+            belohnungZeilen: (b.duo ? ['Score ' + b.duo + ': ' + zahlDe(b.duoScore)].concat(b.rettungen ? ['Partner gerettet: ' + b.rettungen + ' ×'] : [], b.gerettet ? ['Selbst gerettet worden: ' + b.gerettet + ' ×'] : []) : []).concat(['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : [])),
             ortText: 'Im Zeitstrom',
             teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + zahlDe(b.score) + ' Punkte. Schaffst du mehr?',
             zeitpunkt: b.t,
@@ -1073,7 +1073,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zd'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102ze'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2133,6 +2133,12 @@ document.addEventListener('click', () => {
         // Gemeinsame Beute: was einer einsammelt, ist auch beim anderen weg.
         const genommen = new Set(), gefangen = new Set(), meineBeute = [], meineFaenge = [];
         let funken = [], letzterStand = null, sendeSofort = false, verlassen = false;
+        // Rettungsschlüssel: wer noch fliegt, kann den anderen damit zurückholen.
+        let schluessel = null, schluesselAb = null, schluesselFern = null;
+        let rettungen = 0, gerettet = 0, rettungenGesehen = 0, rettungBis = 0, schutzBis = 0, knopfStil = '';
+        let zeichen = null, zeichenGesehen = 0, marke = null; // Zeigefinger des Zuschauers
+        let portaleVerpasst = 0; // beim Zuschauen durchlaufen, zählt nicht
+
         // Erst ab dem Tempo, das man in FLUX 1200 bei Score 4000 hat (nach dem 5. Portal).
         const SCHMUGGLER_TEMPO = 2.5 + 5 * PORTAL_PLUS;
         let schmugglerAb = null; // Score, ab dem der nächste auftauchen darf
@@ -2141,10 +2147,10 @@ document.addEventListener('click', () => {
         let lebt = true; // im Duo: nach einem Absturz schaut man dem Partner nur noch zu
         let partnerX = null, partnerGemeldet = false, duoNeuerRekord = false;
         // Flug ist vorbei: Highscore, Beute und Bericht speichern.
-        function schliesseFlugAb(ende) {
+        function schliesseFlugAb(ende, vorlaeufig) {
             const neuerHighscore = saveHighscore();
-            sichereFlug(false);
-            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, zellen: rundenZellen, schmuggler: rundenSchmuggler, gold: rundenGold, hs: neuerHighscore, ende: ende, ...(duo ? { duo: duo.partnerName } : {}) };
+            sichereFlug(!!vorlaeufig);
+            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale - portaleVerpasst, credits: rundenCredits, xp: Math.round(rundenXP) || 0, zellen: rundenZellen, schmuggler: rundenSchmuggler, gold: rundenGold, hs: neuerHighscore, ende: ende, ...(duo ? { duo: duo.partnerName, rettungen: rettungen, gerettet: gerettet } : {}) };
             // Im Duo erst am Ende, wenn auch der Stand des Partners feststeht.
             if (!duo && typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
             return neuerHighscore;
@@ -2167,6 +2173,14 @@ document.addEventListener('click', () => {
             if (pausiert) return; // in der Pause wird nicht heimlich ausgewichen
             shipX = Math.max(shipW, Math.min(canvas.width - shipW, x));
         }
+
+        canvas.addEventListener('pointerdown', e => {
+            if (!duo || lebt || !gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            zeichen = { n: (zeichen ? zeichen.n : 0) + 1, x: (e.clientX - rect.left) / rect.width };
+            sendeSofort = true;
+            funke(zeichen.x * canvas.width, canvas.height - 40);
+        });
 
         canvas.addEventListener('touchmove', e => {
             e.preventDefault();
@@ -2236,6 +2250,8 @@ document.addEventListener('click', () => {
         const duoStand = () => ({
             x: shipX / canvas.width, p: Math.floor(totalScore), tot: !lebt, n: frameCount, aus: verlassen,
             g: meineBeute.slice(-20), c: meineFaenge.slice(-6),
+            r: rettungen, u: frameCount < schutzBis, z: zeichen,
+            k: schluessel ? { x: schluessel.x / canvas.width, y: schluessel.y, t: schluessel.phase === 'schimmer' || schluessel.phase === 'sturz' ? schluessel.tx / canvas.width : -1 } : null,
             f: ichLenke() ? flieger.map(s => ({ i: s.id, x: s.x / canvas.width, y: s.y, v: s.vx / canvas.width, g: s.gold })) : []
         });
         const funke = (x, y) => funken.push({ x: x, y: y, n: 16 });
@@ -2245,17 +2261,139 @@ document.addEventListener('click', () => {
         function duoAbsturz(reason) {
             if (!lebt) return;
             lebt = false;
+            schluessel = null;
+            knopfStil = actionBtn.style.cssText;
             vibriere([120, 60, 200]);
             if (typeof playBeep === 'function') playBeep(200, 0.4);
             container.style.borderColor = '#f44';
             const statusEl = document.getElementById('mg-status');
             statusEl.innerText = '[ ABSTURZ ]';
             statusEl.style.color = '#f44';
-            duoNeuerRekord = schliesseFlugAb(reason);
+            duoNeuerRekord = schliesseFlugAb(reason, true) || duoNeuerRekord;
             duo.sende(duoStand());
             actionBtn.textContent = 'Zuschauen beenden';
             actionBtn.style.borderColor = actionBtn.style.color = '#f44';
             actionBtn.style.background = 'rgba(255,0,0,0.1)';
+        }
+
+        // Der andere hat den Schlüssel gefangen: weiterfliegen, kurz unverwundbar.
+        function duoZurueck() {
+            lebt = true;
+            gerettet++;
+            schutzBis = frameCount + 180;
+            schluesselFern = null;
+            vibriere([40, 40, 40, 40, 160]);
+            container.style.borderColor = 'var(--neon-color)';
+            const statusEl = document.getElementById('mg-status');
+            statusEl.innerText = '[ GERETTET ]';
+            statusEl.style.color = '#67e8f9';
+            actionBtn.textContent = 'Duo-Flug verlassen';
+            actionBtn.style.cssText = knopfStil;
+            sendeSofort = true;
+        }
+
+        function zeichneSchluessel(x, y) {
+            const fluegel = Math.sin(frameCount / 4) * 5;
+            ctx.save(); ctx.translate(x, y);
+            ctx.shadowBlur = 16; ctx.shadowColor = '#67e8f9';
+            ctx.fillStyle = 'rgba(165,243,252,0.75)';
+            for (const seite of [-1, 1]) {
+                ctx.beginPath(); ctx.moveTo(seite * 5, -4);
+                ctx.quadraticCurveTo(seite * 24, -16 - fluegel, seite * 27, -2 - fluegel);
+                ctx.quadraticCurveTo(seite * 16, 2, seite * 5, 3); ctx.fill();
+            }
+            ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 3; ctx.beginPath();
+            ctx.arc(0, -8, 6, 0, 2 * Math.PI);
+            ctx.moveTo(0, -2); ctx.lineTo(0, 16);
+            ctx.moveTo(0, 9); ctx.lineTo(7, 9);
+            ctx.moveTo(0, 15); ctx.lineTo(6, 15);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Hier taucht der Schlüssel gleich hinab.
+        function zeichneSchimmer(x) {
+            const y = canvas.height - 40, puls = (frameCount % 30) / 30;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(103,232,249,' + (1 - puls) + ')'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(x, y, 8 + puls * 18, 0, 2 * Math.PI); ctx.stroke();
+            ctx.fillStyle = '#a5f3fc';
+            for (let i = 0; i < 6; i++) {
+                const hoch = (frameCount * 3 + i * 37) % 110;
+                ctx.globalAlpha = 1 - hoch / 110;
+                ctx.fillRect(x - 15 + (i * 13) % 30, y - hoch, 2, 6);
+            }
+            ctx.restore();
+        }
+
+        // Läuft auf dem Handy dessen, der noch fliegt: erscheinen, kreisen, Schimmer, Sturzflug - und wieder.
+        function schluesselSchritt() {
+            const p = duo.partner;
+            if (!lebt || !p || !p.tot || duo.partnerWeg() || frameCount < rettungBis) {
+                schluessel = null;
+                if (p && !p.tot) schluesselAb = null;
+                return;
+            }
+            if (schluesselAb === null) schluesselAb = frameCount + 600; // 10 Sekunden nach dem Absturz
+            const breite = canvas.width, zeile = canvas.height - 40, oben = 130;
+            const innen = x => Math.max(30, Math.min(breite - 30, x));
+            if (!schluessel) {
+                if (frameCount < schluesselAb) return;
+                schluessel = { x: innen(Math.random() * breite), y: -30, phase: 'an', t: 0, alter: 0, tx: 0, y0: 0, haken: false };
+                const statusEl = document.getElementById('mg-status');
+                statusEl.innerText = 'Rettungsschlüssel!';
+                statusEl.style.color = '#67e8f9';
+            }
+            const k = schluessel;
+            const weiter = phase => { k.phase = phase; k.t = 0; };
+            k.t++; k.alter++;
+            if (k.phase === 'an') {
+                k.y += (oben - k.y) * 0.06;
+                if (k.t >= 50) weiter('schweb');
+            } else if (k.phase === 'schweb') {
+                k.x = innen(k.x + Math.sin(k.alter / 17) * 2.6);
+                k.y += (oben + Math.sin(k.alter / 9) * 10 - k.y) * 0.2;
+                if (k.t >= 70) {
+                    if (k.alter >= 700) weiter('weg'); // nach rund 12 Sekunden zieht er weiter
+                    else { k.tx = innen(30 + Math.random() * (breite - 60)); weiter('schimmer'); }
+                }
+            } else if (k.phase === 'schimmer') {
+                k.x += (k.tx - k.x) * 0.03;
+                k.y += (oben - 20 + Math.sin(k.alter / 5) * 4 - k.y) * 0.2;
+                if (k.t >= 60) { k.y0 = k.y; k.haken = false; weiter('sturz'); }
+            } else if (k.phase === 'sturz') {
+                // Steht man schon an der Stelle, schlägt er kurz vorher einen Haken.
+                if (!k.haken && k.y > 280) {
+                    k.haken = true;
+                    if (Math.abs(shipX - k.tx) < 50) k.tx = innen(k.tx + (k.tx >= shipX ? 55 : -55));
+                } else if (k.y > 330 && Math.abs(shipX - k.x) < 60) k.tx = innen(k.tx + (k.x >= shipX ? 1.5 : -1.5));
+                k.x += Math.max(-6, Math.min(6, (k.tx - k.x) * 0.2));
+                k.y = k.y0 + (zeile + 12 - k.y0) * Math.min(1, k.t / 62);
+                if (k.t >= 70) weiter('steig');
+            } else if (k.phase === 'steig') {
+                k.y += (oben - k.y) * 0.08;
+                if (k.t >= 45) weiter('schweb');
+            } else {
+                k.y -= 5;
+                if (k.y < -40) { schluessel = null; schluesselAb = frameCount + 1200; return; } // der nächste in 20 Sekunden
+            }
+
+            const g = 14;
+            if (k.x - g < shipX + shipW / 2 && k.x + g > shipX - shipW / 2 && k.y - g < zeile + shipH / 2 && k.y + g > zeile - shipH / 2) {
+                rettungen++;
+                rettungBis = frameCount + 180;
+                schluessel = null;
+                schluesselAb = null;
+                sendeSofort = true;
+                const statusEl = document.getElementById('mg-status');
+                statusEl.innerText = duo.partnerName + ' gerettet!';
+                statusEl.style.color = '#67e8f9';
+                vibriere([40, 30, 40, 30, 120]);
+                if (typeof playBeep === 'function') playBeep(2400, 0.2);
+                return;
+            }
+            if (k.phase === 'schimmer' || k.phase === 'sturz') zeichneSchimmer(k.tx);
+            zeichneSchluessel(k.x, k.y);
         }
 
         // Anderes Schiff, Hinweise und der eigene Stand für den Partner.
@@ -2270,6 +2408,8 @@ document.addEventListener('click', () => {
                     if (s) { funke(s.x, s.y); fliegerFort(s); }
                 });
                 uebernehme(p);
+                if ((Number(p.r) || 0) > rettungenGesehen) { rettungenGesehen = Number(p.r); if (!lebt) duoZurueck(); }
+                if (p.z && p.z.n > zeichenGesehen) { zeichenGesehen = p.z.n; marke = { x: p.z.x * canvas.width, bis: frameCount + 100 }; }
             }
             // Kurzer lila Ring, wo der andere gerade etwas weggeschnappt hat.
             funken = funken.filter(f => f.n-- > 0);
@@ -2277,12 +2417,27 @@ document.addEventListener('click', () => {
                 ctx.strokeStyle = 'rgba(216,180,254,' + (f.n / 16) + ')'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.arc(f.x, f.y += speed, 22 - f.n, 0, 2 * Math.PI); ctx.stroke();
             });
+            schluesselSchritt();
+            // Wer zuschaut, sieht den Schlüssel des anderen.
+            if (!lebt && p && p.k && !p.tot) {
+                const zx = p.k.x * canvas.width;
+                if (!schluesselFern) schluesselFern = { x: zx, y: p.k.y };
+                schluesselFern.x += (zx - schluesselFern.x) * 0.3;
+                schluesselFern.y += (p.k.y - schluesselFern.y) * 0.3;
+                if (p.k.t >= 0) zeichneSchimmer(p.k.t * canvas.width);
+                zeichneSchluessel(schluesselFern.x, schluesselFern.y);
+            } else schluesselFern = null;
+            if (marke && frameCount < marke.bis) { // "Hier!" vom Zuschauer
+                const y = canvas.height - 75 + Math.sin(frameCount / 5) * 4;
+                ctx.fillStyle = '#d8b4fe';
+                ctx.beginPath(); ctx.moveTo(marke.x - 9, y - 12); ctx.lineTo(marke.x + 9, y - 12); ctx.lineTo(marke.x, y); ctx.fill();
+            }
             if (sendeSofort || frameCount % 6 === 0) { sendeSofort = false; duo.sende(duoStand()); }
             if (p && !p.tot && !duo.partnerWeg() && typeof p.x === 'number') {
                 const ziel = p.x * canvas.width;
                 partnerX = partnerX === null ? ziel : partnerX + (ziel - partnerX) * 0.3;
                 ctx.save();
-                ctx.globalAlpha = 0.45;
+                ctx.globalAlpha = p.u && frameCount % 12 >= 7 ? 0.1 : 0.45; // frisch gerettet: blinkt
                 drawShip(partnerX, canvas.height - 40);
                 ctx.globalAlpha = 0.85;
                 ctx.fillStyle = '#d8b4fe'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
@@ -2290,11 +2445,20 @@ document.addEventListener('click', () => {
                 ctx.restore();
             }
             if (!lebt) {
-                if (duo.partnerRaus()) { duoEnde(); return; }
+                // Nach einer Rettung kurz warten, bis der andere sich zurückmeldet.
+                if (duo.partnerRaus() && !(frameCount < rettungBis && !duo.partnerWeg())) { duoEnde(); return; }
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 30, canvas.width, 30);
                 ctx.fillStyle = '#f66'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
-                ctx.fillText('DU BIST RAUS – ' + name + ' fliegt weiter', canvas.width / 2, 49);
+                ctx.fillText('DU BIST RAUS – ' + name + ' fliegt weiter', canvas.width / 2, 49, canvas.width - 12);
+                ctx.fillStyle = '#a5f3fc'; ctx.font = '10px monospace';
+                ctx.fillText(p && p.k ? 'Schlüssel da! Tippe, um ihn zu lotsen' : 'Ein Schlüssel kann dich retten', canvas.width / 2, 74, canvas.width - 12);
                 return;
+            }
+            if (partnerGemeldet && p && !p.tot && !duo.partnerWeg()) {
+                partnerGemeldet = false;
+                const statusEl = document.getElementById('mg-status');
+                statusEl.innerText = name + ' ist zurück';
+                statusEl.style.color = '#67e8f9';
             }
             if (!partnerGemeldet && duo.partnerRaus()) {
                 partnerGemeldet = true;
@@ -2310,6 +2474,7 @@ document.addEventListener('click', () => {
             duoAbsturz('Duo-Flug verlassen');
             gameActive = false;
             cancelAnimationFrame(bildAnfrage);
+            sichereFlug(false); // jetzt endgültig
             bericht.duoScore = Number(duo.partner && duo.partner.p) || 0;
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
             verlassen = true;
@@ -2382,6 +2547,8 @@ document.addEventListener('click', () => {
                 zeile('Modul', modell) +
                 (duo ? zeile('Duo-Flug mit', window.escHtml(duo.partnerName)) + zeile('Score von ' + window.escHtml(duo.partnerName), (bericht.duoScore || 0).toLocaleString('de-DE')) : '') +
                 zeile('Score', score.toLocaleString('de-DE')) +
+                (duo && bericht.rettungen ? zeile(window.escHtml(duo.partnerName) + ' gerettet', bericht.rettungen + ' ×') : '') +
+                (duo && bericht.gerettet ? zeile('Selbst gerettet worden', bericht.gerettet + ' ×') : '') +
                 zeile('Portale durchquert', bericht.portale) +
                 zeile('Credits erhalten', rundenCredits.toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
@@ -2529,13 +2696,14 @@ document.addEventListener('click', () => {
                     ctx.fillText("ZIEL: " + obj.date, 5, obj.y - 5);
 
                     if (obj.y < shipBox.y + shipBox.h && obj.y + obj.h > shipBox.y) {
-                        if (lebt && (shipBox.x < obj.gapX || shipBox.x + shipBox.w > obj.gapX + obj.gapW)) {
+                        if (lebt && frameCount >= schutzBis && (shipBox.x < obj.gapX || shipBox.x + shipBox.w > obj.gapX + obj.gapW)) {
                             gameOver("Kollision mit Barriere");
                             if (!duo) return;
                         }
                         if (!obj.passed) {
                             obj.passed = true;
                             portale++;
+                            if (!lebt) portaleVerpasst++;
                             if (lebt) vibriere(40);
                             triggerGlitch();
                             themeHue = Math.random() * 360;
@@ -2578,7 +2746,7 @@ document.addEventListener('click', () => {
                         ctx.fillStyle = obj.type === 'good' ? "#0f8" : "#f44"; ctx.shadowBlur = 10; ctx.shadowColor = ctx.fillStyle; ctx.fillRect(obj.x, obj.y, obj.w, obj.h); ctx.shadowBlur = 0;
                     }
 
-                    if (lebt && obj.x < shipBox.x + shipBox.w && obj.x + obj.w > shipBox.x && obj.y < shipBox.y + shipBox.h && obj.y + obj.h > shipBox.y) {
+                    if (lebt && (frameCount >= schutzBis || obj.type === 'good') && obj.x < shipBox.x + shipBox.w && obj.x + obj.w > shipBox.x && obj.y < shipBox.y + shipBox.h && obj.y + obj.h > shipBox.y) {
                         const statusEl = document.getElementById('mg-status');
                         
                         if (obj.type === 'deadly') {
@@ -2615,7 +2783,7 @@ document.addEventListener('click', () => {
 
             fliegeSchmuggler(shipBox);
             if (duo) duoSchritt();
-            if (gameActive && lebt) drawShip(shipX, canvas.height - 40);
+            if (gameActive && lebt && (frameCount >= schutzBis || frameCount % 12 < 7)) drawShip(shipX, canvas.height - 40);
         }
 
         // --- Flieger ---
@@ -2755,6 +2923,7 @@ document.addEventListener('click', () => {
             gameActive = false;
             if (!duo) { schliesseFlugAb('Flug beendet'); return; }
             if (lebt) { lebt = false; schliesseFlugAb('Flug beendet'); }
+            else sichereFlug(false);
             verlassen = true;
             duo.sende(duoStand());
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);

@@ -7,7 +7,7 @@
     const FRIST = 60000;      // so lange gilt eine Einladung
     const ONLINE = 180000;    // bis zu diesem Alter des letzten Pings gilt ein Kontakt als online
     const VORLAUF = 3300;     // Zeit zwischen "angenommen" und Start (3, 2, 1)
-    const STAND = 3;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
+    const STAND = 4;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
 
     // ---------- Leitung ----------
     let netzVersprechen = null;
@@ -75,7 +75,7 @@
         if (typeof window.triggerScan === 'function') window.triggerScan();
         const box = feld();
         box.innerHTML = '<h3>👥 Zu zweit fliegen</h3>'
-            + '<p style="font-family:monospace; font-size:0.75em; color:#aaa;">Was einer einsammelt, ist für beide weg.<br>Deine Komm-Link-Kontakte, die gerade online sind:</p>'
+            + '<p style="font-family:monospace; font-size:0.75em; color:#aaa;">Was einer einsammelt, ist für beide weg.<br>Ist einer raus, kann der andere ihn retten.<br>Deine Komm-Link-Kontakte, die gerade online sind:</p>'
             + '<div id="duo-lobby" style="font-family:monospace; color:#0f8;">Suche …</div>'
             + '<button type="button" class="modell-btn" onclick="window.duoMenue()">↻ NEU SUCHEN</button>' + zurueckKnopf;
         const lobby = document.getElementById('duo-lobby');
