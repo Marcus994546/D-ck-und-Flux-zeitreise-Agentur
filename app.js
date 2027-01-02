@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102p'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102q'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2059,6 +2059,24 @@ document.addEventListener('click', () => {
         let schritteSeitPortal = 0;
         let totalScore = 0; 
         const PORTAL_SCHRITTE = 15 * 60; // 15 Sekunden von Portal zu Portal, egal wie schnell man fliegt
+        // Blöcke gleichmäßig verteilen: fester Abstand, Art und Spalte werden aus gemischten Stapeln gezogen.
+        let seitBlock = 0, gruenNr = 0, zusatzStoer = 0, letzteSpalte = -1;
+        const artStapel = [], spaltenStapel = [];
+        const mische = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        // Liefert Werte von 0 bis 1, die sich über je 20 Blöcke gleich verteilen.
+        function naechsteArt() {
+            if (!artStapel.length) artStapel.push(...mische(Array.from({ length: 20 }, (_, i) => (i + Math.random()) / 20)));
+            return artStapel.pop();
+        }
+        // x-Position aus fünf Spalten, jede einmal je Durchgang und nie zweimal direkt nacheinander.
+        function naechstesX(breite) {
+            if (!spaltenStapel.length) {
+                spaltenStapel.push(...mische([0, 1, 2, 3, 4]));
+                if (spaltenStapel[4] === letzteSpalte) spaltenStapel.unshift(spaltenStapel.pop());
+            }
+            letzteSpalte = spaltenStapel.pop();
+            return (letzteSpalte + Math.random()) / 5 * (canvas.width - breite);
+        }
         let postPortalGrace = 0; 
         let themeHue = mode === 1 ? 120 : (mode === 2 ? 200 : 280);
 
@@ -2285,24 +2303,30 @@ document.addEventListener('click', () => {
             } else if ((PORTAL_SCHRITTE - schritteSeitPortal) * speed > 300) { // kurz vor dem Portal bleibt es frei
                 if (postPortalGrace > 0) {
                     postPortalGrace -= speed; 
-                } else if (frameCount % Math.max(10, Math.floor(55 / (speed/1.5))) === 0) {
-                    let r = Math.random();
+                } else if ((seitBlock += speed) >= Math.max(82, 10 * speed)) {
+                    seitBlock = 0;
+                    let r = naechsteArt();
                     
                     let probGood = mode === 1 ? 0.70 : (mode === 2 ? 0.64 : 0.57); 
                     
                     if (r < 0.25) { 
                         let variant = Math.floor(Math.random() * 2);
-                        objects.push({ type: 'deadly', x: Math.random() * (canvas.width - 40), y: -20, w: 40, h: 20, variant: variant });
+                        objects.push({ type: 'deadly', x: naechstesX(40), y: -20, w: 40, h: 20, variant: variant });
                     } else if (r < 0.35) { 
-                        objects.push({ type: 'deadly_penalty', x: Math.random() * (canvas.width - 40), y: -20, w: 40, h: 20 });
+                        objects.push({ type: 'deadly_penalty', x: naechstesX(40), y: -20, w: 40, h: 20 });
                     } else if (r < probGood) { 
                         // Grüne Felder: anfangs 3 von 4, ab dem 3. Portal 7 von 8, ab dem 6. alle. Sonst bleibt die Stelle frei.
-                        if (Math.random() < (portale >= 6 ? 1 : portale >= 3 ? 0.875 : 0.75)) objects.push({ type: 'good', x: Math.random() * (canvas.width - 25), y: -20, w: 25, h: 25 });
+                        gruenNr++;
+                        if (portale >= 6 || gruenNr % (portale >= 3 ? 8 : 4) !== 0) objects.push({ type: 'good', x: naechstesX(25), y: -20, w: 25, h: 25 });
                     } else { 
-                        objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -20, w: 35, h: 25 });
+                        objects.push({ type: 'bad', x: naechstesX(35), y: -20, w: 35, h: 25 });
                     }
-                    // Ab und zu ein zusätzlicher Stör-Block, etwas versetzt, damit er nicht auf dem anderen liegt.
-                    if (Math.random() < 0.15) objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -60, w: 35, h: 25 });
+                    // Zusätzliche Stör-Blöcke, halb versetzt zwischen den anderen - in den ersten zwei Portalen häufiger.
+                    zusatzStoer += portale < 2 ? 0.35 : 0.15;
+                    if (zusatzStoer >= 1) {
+                        zusatzStoer -= 1;
+                        objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / 2, w: 35, h: 25 });
+                    }
                 }
             }
 
