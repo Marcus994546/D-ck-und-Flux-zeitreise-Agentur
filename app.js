@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102l'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102m'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2041,7 +2041,7 @@ document.addEventListener('click', () => {
         let pausiert = false; // gilt auch während des Countdowns beim Weiterfliegen
         let pausenUebrig = 3; // pro Flug
         let bildAnfrage = 0;
-        let anlauf = null; // nach der Pause: von Startgeschwindigkeit zurück aufs alte Tempo
+        let anlauf = null; // am Start und nach der Pause: aus langsamem Tempo zügig aufs eigentliche
         const ANLAUF_MS = 4000;
         // Alle Geschwindigkeiten gelten je Schritt. 60 Schritte je Sekunde - auch auf 90- oder 120-Hz-Displays.
         const SCHRITT_MS = 1000 / 60;
@@ -2069,7 +2069,9 @@ document.addEventListener('click', () => {
         let gebuchteCredits = 0; // davon schon gespeichert
         let rundenZellen = 0, gebuchteZellen = 0; // vom Schmuggler; die Anomalie nimmt auch sie
         let schmuggler = null;
-        let schmugglerAb = 4000 + Math.random() * 500; // Score, ab dem der nächste auftauchen darf
+        // Erst ab dem Tempo, das man in FLUX 1200 bei Score 4000 hat (nach dem 5. Portal).
+        const SCHMUGGLER_TEMPO = 2.5 + 5 * PORTAL_PLUS;
+        let schmugglerAb = null; // Score, ab dem der nächste auftauchen darf
         let bericht = null;
         // Flug ist vorbei: Highscore, Beute und Bericht speichern.
         function schliesseFlugAb(ende) {
@@ -2263,7 +2265,7 @@ document.addEventListener('click', () => {
             
             if (anlauf) {
                 const anteil = (performance.now() - anlauf.beginn) / ANLAUF_MS;
-                if (anteil < 1) speed = startSpeed + (anlauf.ziel - startSpeed) * anteil;
+                if (anteil < 1) speed = anlauf.von + (anlauf.ziel - anlauf.von) * anteil;
                 else { speed = anlauf.ziel; anlauf = null; }
             } else if (speed < targetSpeed) speed += 0.002;
             
@@ -2405,6 +2407,8 @@ document.addEventListener('click', () => {
         function fliegeSchmuggler(shipBox) {
             if (!schmuggler) {
                 // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
+                if (speed < SCHMUGGLER_TEMPO - 0.01) return;
+                if (schmugglerAb === null) schmugglerAb = totalScore + Math.random() * 500;
                 if (totalScore < schmugglerAb || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
                 schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0 };
             }
@@ -2450,6 +2454,8 @@ document.addEventListener('click', () => {
             }
         }
         
+        // Auch FLUX 3000 und 4400 beginnen im Tempo von FLUX 1200 und ziehen dann rasch an.
+        if (startSpeed > 2.5) { anlauf = { von: 2.5, ziel: startSpeed, beginn: performance.now() }; speed = 2.5; }
         bildAnfrage = requestAnimationFrame(loop);
 
         // Wechselt man mitten im Flug die Ansicht, zählt das wie "Flug beenden".
@@ -2548,8 +2554,9 @@ document.addEventListener('click', () => {
                     zeigeFlugKnopf();
                     pausiert = false;
                     // Wurde schon während eines Anlaufs pausiert, zählt dessen Zieltempo.
-                    anlauf = { ziel: anlauf ? anlauf.ziel : speed, beginn: performance.now() };
-                    speed = startSpeed;
+                    const von = Math.min(speed, startSpeed); // mitten im Start-Anlauf pausiert: nicht schneller weiter
+                    anlauf = { von: von, ziel: anlauf ? anlauf.ziel : speed, beginn: performance.now() };
+                    speed = von;
                     letzteZeit = null;
                     offeneZeit = 0;
                     bildAnfrage = requestAnimationFrame(loop);
