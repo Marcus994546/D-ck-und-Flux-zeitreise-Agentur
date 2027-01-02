@@ -1,6 +1,6 @@
 // Kapitel "Altes Terminal": Nach der Level-500-Belohnung meldet sich ein zweites, altes Gerät.
 // Hier: Freischaltung, Befehl, Übergang und Fortschritt (agenten/{slug}.altTerminal).
-// Das alte Terminal selbst ist eine eigene Seite (elster.html), die als Fenster darüber liegt.
+// Das alte Terminal selbst ist eine eigene Seite (modell0.html), die als Fenster darüber liegt.
 (function () {
     const T = () => window.altTexte;
     const testSchluessel = () => 'alt_test_' + String(window.agentName || '').toLowerCase();
@@ -11,7 +11,7 @@
     window.zusatzBefehle = () => frei() && window.altTexte ? [window.altTexte.befehl] : [];
 
     const profil = () => window.doc(window.db, 'agenten', window.agentSlug(window.agentName));
-    const neu = () => ({ kabel: false, funk: false, karte: false });
+    const neu = () => ({ drucker: false, antenne: false, gefunden: false });
     let stand = neu();
 
     async function lade() {
@@ -81,7 +81,7 @@
             fenster.id = 'alt-terminal';
             fenster.className = 'top-level';
             fenster.title = 'Altes Terminal';
-            fenster.src = 'elster.html?v=20270102zq';
+            fenster.src = 'modell0.html?v=20270102zr';
             document.body.appendChild(fenster);
         }));
     };

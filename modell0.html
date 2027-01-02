@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <title>Zentral-Terminal</title>
+    <!-- Das alte Terminal: derselbe Aufbau wie das normale, aber jedes Teil ist selbst gealtert
+         (Gehäuse, Röhre, Tasten, Schilder). Läuft als Fenster über dem Spiel (altes-terminal.js). -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=VT323&family=Special+Elite&family=Caveat:wght@600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261228a">
+    <style>
+        :root { --neon-color: #e0a84a; --glow: 0 0 4px rgba(224, 168, 74, 0.55); --messing: #b59a5b; }
+        body, html { background: #0d0b07 !important; background-image: radial-gradient(circle at 50% 35%, #2a2417, #0d0b07 70%) !important; font-family: 'VT323', monospace !important; }
+        .background-overlay { display: none !important; }
+
+        /* Gehäuse: lackiertes Blech, an den Kanten abgeplatzt, mit Rost und etwas Moos */
+        .portal-container {
+            border: 0 !important; border-radius: 20px !important; padding: 8px 9px 4px; box-sizing: border-box; color: var(--neon-color);
+            background:
+                radial-gradient(ellipse 60px 34px at 4% 99%, rgba(72, 96, 44, 0.95), rgba(72, 96, 44, 0.4) 55%, transparent 72%),
+                radial-gradient(ellipse 30px 60px at 100% 64%, rgba(72, 96, 44, 0.8), transparent 70%),
+                radial-gradient(circle 46px at 98% 2%, #7b3f17 0 18%, rgba(123, 63, 23, 0.65) 42%, transparent 72%),
+                radial-gradient(circle 30px at 1% 38%, #8a4a1c 0 14%, rgba(123, 63, 23, 0.5) 48%, transparent 75%),
+                radial-gradient(circle 20px at 60% 100%, rgba(138, 74, 28, 0.8), transparent 70%),
+                linear-gradient(172deg, #7d7253, #5d5440 30%, #494131 72%, #37311f) !important;
+            box-shadow: inset 0 2px 0 rgba(255, 240, 200, 0.28), inset 0 -4px 6px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #201c12, 0 14px 30px rgba(0, 0, 0, 0.8) !important;
+        }
+        .schraube { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d2c394, #6a5d3c 70%); box-shadow: 0 1px 2px #000; z-index: 3; }
+        .schraube::after { content: ""; position: absolute; left: 1px; right: 1px; top: 5px; height: 1.5px; background: #2c2616; rotate: var(--dreh, 35deg); }
+        .loch { background: #14110a; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgba(255, 240, 200, 0.2); }
+        .loch::after { display: none; }
+        .netz { position: absolute; left: 0; top: 0; width: 74px; height: 74px; z-index: 4; pointer-events: none; opacity: 0.5; }
+
+        header { position: relative; }
+        .bildfenster { position: relative; border: 4px solid #2a2518; border-radius: 12px; overflow: hidden; background: #140f05; box-shadow: 0 1px 0 rgba(255, 240, 200, 0.25), inset 0 0 12px #000; }
+        .banner-bild { display: block; width: 100%; height: 86px !important; border: 0 !important; opacity: 1 !important; image-rendering: pixelated; }
+        .bildfenster::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 18px 4px #000; pointer-events: none; }
+        .klebeband { position: absolute; left: 22px; top: 60px; rotate: -4deg; z-index: 5; padding: 2px 16px; font-family: 'Caveat', cursive; font-size: 17px; color: #3b2f17; background: rgba(221, 204, 150, 0.92); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); clip-path: polygon(0 8%, 4% 0, 96% 4%, 100% 14%, 97% 100%, 3% 94%); }
+        #zahnrad { position: absolute; top: 9px; right: 11px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; z-index: 6; background: repeating-conic-gradient(#8d7d52 0 12deg, #5a4e31 12deg 24deg); box-shadow: 0 2px 4px #000; }
+        #zahnrad::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #cdbb86, #655836); }
+        .birne { position: absolute; top: 18px; right: 50px; width: 11px; height: 11px; border-radius: 50%; z-index: 6; background: radial-gradient(circle at 35% 30%, #c9644a, #3d120a 75%); box-shadow: 0 0 0 2px #2a2518; animation: birne 5.3s steps(1) infinite; }
+        @keyframes birne { 0%, 100% { filter: brightness(1); } 70% { filter: brightness(2.4); } 72% { filter: brightness(0.8); } 74% { filter: brightness(2); } 76% { filter: brightness(1); } }
+        .system-time { position: static !important; display: inline-block; margin-top: 6px; padding: 0 10px; font-family: 'VT323', monospace; font-size: 17px !important; color: var(--neon-color) !important; background: #16110a; border: 2px solid #2a2518; border-radius: 4px; box-shadow: inset 0 0 6px #000; opacity: 1 !important; }
+        .messingschild { display: block; margin: 7px auto 4px; width: fit-content; max-width: 92%; padding: 4px 16px; font-family: 'Special Elite', monospace; font-size: 14px; letter-spacing: 1px; color: #2b2210; background: linear-gradient(115deg, #a48a4e, #d4bd7e 38%, #9c8248 62%, #7d6737); border-radius: 3px; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(60, 45, 15, 0.6); rotate: -0.6deg; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5); }
+
+        /* Levelanzeige: Prägeband und Glühfelder, zwei davon sind durchgebrannt */
+        .xp-wrapper { margin: 4px auto !important; width: 96% !important; }
+        .lvl-badge { font-family: 'Special Elite', monospace !important; color: #efe6cc !important; background: #23201a !important; border: 0 !important; box-shadow: 0 1px 2px #000; rotate: -2deg; text-shadow: 0 -1px 0 #000; }
+        .xp-container { height: 15px !important; border: 2px solid #2a2518 !important; border-radius: 3px !important; background: #17130a !important; box-shadow: inset 0 0 5px #000; }
+        .xp-bar { background: repeating-linear-gradient(90deg, #c68d33 0 9px, #17130a 9px 12px) !important; box-shadow: none !important; }
+        .xp-bar::before, .xp-bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 9px; background: #3a2c14; }
+        .xp-bar::before { left: 36px; } .xp-bar::after { left: 108px; }
+        .xp-text { font-family: 'VT323', monospace; font-size: 13px !important; line-height: 13px !important; color: #fff3d0 !important; }
+
+        /* Tasten aus vergilbtem Kunststoff */
+        nav { background: transparent !important; padding: 7px 2px 9px !important; gap: 9px !important; }
+        nav button, #back-button-global {
+            font-family: 'Special Elite', monospace !important; font-size: 13px !important; letter-spacing: 0 !important; color: #33290f !important; text-shadow: 0 1px 0 rgba(255, 250, 225, 0.6) !important;
+            background: linear-gradient(#d9c99a, #b7a473 60%, #98865a) !important; border: 1px solid #55492b !important; border-bottom-width: 5px !important; border-radius: 7px !important; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.7) !important;
+        }
+        nav button:active, #back-button-global:active { border-bottom-width: 1px !important; translate: 0 4px; }
+        #netzwerk-nav-btn { rotate: 1.4deg; background: linear-gradient(#c7b687, #a59264 60%, #857449) !important; }
+        #status-nav-btn { translate: 0 2px; }
+
+        /* Die Röhre */
+        #anzeige {
+            margin: 0 1px; padding: 14px 16px !important; border: 6px solid #231f15; border-radius: 26px / 20px; color: var(--neon-color); text-shadow: var(--glow);
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 42%, #2b2008, #171004 62%, #090602) !important;
+            box-shadow: inset 0 0 34px #000, 0 1px 0 rgba(255, 240, 200, 0.25);
+        }
+        .sprung { position: absolute; right: 13px; width: 74px; height: 74px; pointer-events: none; opacity: 0.5; z-index: 4; }
+        .scanline { background: rgba(224, 168, 74, 0.6) !important; box-shadow: 0 0 10px #e0a84a !important; }
+        #content-body { font-size: 17px; letter-spacing: 0.5px; }
+        #content-body h2, #content-body h3 { font-family: 'VT323', monospace; font-weight: normal; letter-spacing: 3px; margin: 4px 0 12px; }
+        #content-body h2 { font-size: 30px; } #content-body h3 { font-size: 25px; }
+        #content-body button, #content-body .modell-btn, #content-body .mission-master-btn {
+            font-family: 'VT323', monospace !important; font-size: 20px !important; letter-spacing: 3px !important; text-transform: uppercase; color: var(--neon-color); text-shadow: var(--glow) !important;
+            background: rgba(224, 168, 74, 0.07) !important; border: 2px solid rgba(224, 168, 74, 0.65) !important; border-radius: 2px !important; box-shadow: none !important; animation: none !important;
+        }
+        #content-body button:active { background: rgba(224, 168, 74, 0.35) !important; }
+        .log-entry { color: #d9b878 !important; font-size: 16px !important; border-top: 1px dashed rgba(224, 168, 74, 0.25) !important; }
+        .eintrag { border: 1px solid rgba(224, 168, 74, 0.35); padding: 8px 10px; margin-bottom: 9px; text-align: left; line-height: 1.25; }
+        .gut { color: #bfc46a; } .offen { color: #ffd36e; } .schlecht { color: #d9764a; }
+        .papier { margin: 12px 2px; padding: 12px 10px 8px; color: #33290f; text-shadow: none; text-align: center; background: linear-gradient(176deg, #e2d3a6, #c9b684); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.7); rotate: -1.2deg; font-family: 'Special Elite', monospace; font-size: 13px; }
+        .papier:nth-of-type(even) { rotate: 1.4deg; }
+        .papier svg { display: block; width: 100%; max-width: 240px; margin: 6px auto; }
+        .papier .kind { font-family: 'Caveat', cursive; font-size: 24px; text-align: right; padding-right: 10px; }
+
+        /* Eingabeschlitz und Typenschild */
+        #terminal-input-area { width: 96% !important; margin: 9px auto 5px !important; background: #17130a !important; border: 2px solid #2a2518 !important; border-radius: 4px !important; box-shadow: inset 0 2px 7px #000, 0 1px 0 rgba(255, 240, 200, 0.2); }
+        #term-prefix, #terminal-input-field { color: var(--neon-color) !important; font-family: 'VT323', monospace !important; font-size: 18px !important; }
+        #back-button-global { margin: 6px auto !important; padding: 8px 24px !important; }
+        footer { opacity: 1 !important; font-family: 'Special Elite', monospace; font-size: 10px !important; color: #2b2210; padding: 3px 10px !important; width: fit-content; margin: 2px auto 3px; background: linear-gradient(115deg, #8f7a47, #b8a26a 45%, #7d6939); border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+
+        /* Die Tastatur darunter: runde Schreibmaschinentasten */
+        #tastatur { background: #16120a !important; }
+        #tastatur button { font-family: 'Special Elite', monospace !important; color: #33290f !important; text-shadow: none !important; background: linear-gradient(#dccd9f, #a8966a) !important; border: 1px solid #55492b !important; border-bottom-width: 4px !important; border-radius: 13px !important; box-shadow: 0 2px 3px #000 !important; }
+        #tastatur button.gedrueckt { border-bottom-width: 1px !important; translate: 0 3px; }
+        #tastatur-befehle, #tastatur-eingabe, #tastatur div, #tastatur span { color: var(--neon-color) !important; text-shadow: var(--glow) !important; border-color: rgba(224, 168, 74, 0.5) !important; font-family: 'VT323', monospace !important; }
+        #tastatur-befehle div { font-size: 19px; }
+    </style>
+</head>
+<body>
+<div class="background-overlay top-level"></div>
+
+<div class="portal-container top-level">
+    <svg class="netz" viewBox="0 0 74 74" fill="none" stroke="#d8d2bd" stroke-width="0.6"><path d="M0 0 L74 12 M0 0 L62 40 M0 0 L40 62 M0 0 L12 74 M26 4 Q22 14 22 15 Q18 18 14 22 Q8 21 4 26 M48 8 Q42 24 40 27 Q32 32 27 40 Q16 40 8 49 M68 11 Q60 36 57 37 Q46 46 37 57 Q24 58 11 70"/></svg>
+    <span class="schraube" style="right:5px; top:5px; --dreh:-20deg;"></span>
+    <span class="schraube loch" style="left:5px; bottom:6px;"></span>
+    <span class="schraube" style="right:5px; bottom:6px; --dreh:70deg;"></span>
+
+    <header>
+        <div class="bildfenster"><canvas class="banner-bild" id="banner" width="200" height="50"></canvas></div>
+        <div class="birne"></div>
+        <div id="zahnrad" role="button" aria-label="Einstellungen"></div>
+        <div class="klebeband">Nicht ausschalten!</div>
+        <div class="system-time" id="clock">23:46:00 TX</div>
+        <h1 class="messingschild">DÜCK &amp; FLUX · ZEITREISE-AGENTUR</h1>
+    </header>
+
+    <div class="xp-wrapper" id="xp-leiste-auto">
+        <div class="lvl-badge">LVL 212</div>
+        <div class="xp-container">
+            <div class="xp-text">XP: 47 / 100</div>
+            <div class="xp-bar" style="width:72%; position:relative;"></div>
+        </div>
+    </div>
+
+    <nav>
+        <button id="nav-flux">Flux-Kopplung</button>
+        <button id="netzwerk-nav-btn">Netzwerk</button>
+        <button id="status-nav-btn">Status</button>
+    </nav>
+
+    <svg class="sprung" id="sprung" viewBox="0 0 74 74" fill="none" stroke="#f3e7c2" stroke-width="0.8"><path d="M74 20 L52 27 L46 22 L30 30 M52 27 L44 40 L33 43 L24 55 M44 40 L52 52 L50 66 M74 20 L62 6 L48 2"/></svg>
+    <div id="anzeige">
+        <div id="scanline" class="scanline"></div>
+        <div id="content-body"></div>
+    </div>
+
+    <div id="terminal-input-area">
+        <span id="term-prefix">ADM@FLUX:~$</span>
+        <input type="search" id="terminal-input-field" placeholder="Befehl eingeben..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div id="back-button-global">ZURÜCK ZUR BASIS</div>
+
+    <footer>Dück &amp; Flux · Modell 0 · Nr. 047 · Nicht öffnen</footer>
+</div>
+
+<script src="altes-terminal-texte.js?v=20270102zr"></script>
+<script src="modell0.js?v=20270102zr"></script>
+<script src="tastatur.js?v=20270102zq"></script>
+</body>
+</html>
