@@ -1073,7 +1073,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zc'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zd'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2128,6 +2128,7 @@ document.addEventListener('click', () => {
         let flieger = [], fliegerNr = 0; // Schmuggler und goldener Flieger
         let strecke = 0; // wie totalScore, läuft im Duo aber auch beim Zuschauen weiter
         let blockNr = 0; // im Duo tragen dieselben Blöcke auf beiden Handys dieselbe Nummer
+        let duoGruen = 0, duoStoer = 0; // sammeln die zusätzlichen Duo-Blöcke an
         let rundenSchmuggler = 0, rundenGold = 0; // gefasste Flieger, für Bericht und Karte
         // Gemeinsame Beute: was einer einsammelt, ist auch beim anderen weg.
         const genommen = new Set(), gefangen = new Set(), meineBeute = [], meineFaenge = [];
@@ -2475,7 +2476,7 @@ document.addEventListener('click', () => {
             } else if ((PORTAL_SCHRITTE - schritteSeitPortal) * speed > 300) { // kurz vor dem Portal bleibt es frei
                 if (postPortalGrace > 0) {
                     postPortalGrace -= speed; 
-                } else if ((seitBlock += speed) >= Math.max(82, 10 * speed) / (duo ? 1.5 : 1)) {
+                } else if ((seitBlock += speed) >= Math.max(82, 10 * speed)) {
                     seitBlock = 0;
                     let r = naechsteArt();
                     
@@ -2497,7 +2498,15 @@ document.addEventListener('click', () => {
                     zusatzStoer += portale < 2 ? 0.35 : 0.15;
                     if (zusatzStoer >= 1) {
                         zusatzStoer -= 1;
-                        objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / (duo ? 3 : 2), w: 35, h: 25, id: ++blockNr });
+                        objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / 2, w: 35, h: 25, id: ++blockNr });
+                    }
+                    // Zu zweit wird geteilt: etwas mehr Beute (Energie +60 %, Stör +25 %), die gefährlichen wie solo.
+                    if (duo) {
+                        const reihe = Math.max(82, 10 * speed);
+                        duoGruen += 0.6 * (probGood - 0.35) * (portale >= 6 ? 1 : (portale >= 3 ? 0.875 : 0.75));
+                        duoStoer += 0.25 * (1 - probGood + (portale < 2 ? 0.35 : 0.15));
+                        if (duoGruen >= 1) { duoGruen -= 1; objects.push({ type: 'good', x: naechstesX(25), y: -20 - reihe * 0.28, w: 25, h: 25, id: ++blockNr }); }
+                        if (duoStoer >= 1) { duoStoer -= 1; objects.push({ type: 'bad', x: naechstesX(35), y: -20 - reihe * 0.75, w: 35, h: 25, id: ++blockNr }); }
                     }
                 }
             }

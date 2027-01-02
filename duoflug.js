@@ -7,7 +7,7 @@
     const FRIST = 60000;      // so lange gilt eine Einladung
     const ONLINE = 180000;    // bis zu diesem Alter des letzten Pings gilt ein Kontakt als online
     const VORLAUF = 3300;     // Zeit zwischen "angenommen" und Start (3, 2, 1)
-    const STAND = 2;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
+    const STAND = 3;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
 
     // ---------- Leitung ----------
     let netzVersprechen = null;
@@ -35,7 +35,7 @@
     }
 
     const ichSlug = () => window.agentSlug(window.agentName);
-    const modulFuer = lvl => lvl >= 300 ? 'FLUX 4400' : lvl >= 50 ? 'FLUX 3000' : lvl >= 5 ? 'FLUX 1200' : null;
+    const MODULE = [['FLUX 1200', 5], ['FLUX 3000', 50], ['FLUX 4400', 300]]; // wie in der Modul-Wahl
     const kannFliegen = () => typeof window.startMinigame === 'function'; // nur im Haupt-Terminal
     const esc = t => String(t).replace(/[&<>"']/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
     const zufallsCode = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
@@ -92,17 +92,14 @@
             }
             lobby.textContent = '';
             online.forEach(k => {
-                const modell = modulFuer(Math.min(window.playerLevel || 1, k.p.lvl || 1));
+                const gesperrt = Math.min(window.playerLevel || 1, k.p.lvl || 1) < MODULE[0][1];
                 const knopf = document.createElement('button');
                 knopf.type = 'button';
                 knopf.className = 'modell-btn';
                 knopf.innerHTML = '🟢 ' + esc(k.slug) + ' · LVL ' + (Number(k.p.lvl) || 1) + '<br><span style="font-size:0.7em; opacity:0.8;">'
-                    + (!modell ? 'Flux-Kopplung noch gesperrt' : !k.p.ownerUid ? 'muss sich einmal neu anmelden' : 'EINLADEN → ' + modell) + '</span>';
-                if (!modell || !k.p.ownerUid) { knopf.disabled = true; knopf.style.opacity = '0.45'; }
-                else knopf.onclick = () => einladen(n, k.slug, k.p.ownerUid, modell).catch(e => {
-                    console.error('Einladung fehlgeschlagen:', e);
-                    meldung('Die Einladung hat nicht geklappt.');
-                });
+                    + (gesperrt ? 'Flux-Kopplung noch gesperrt' : !k.p.ownerUid ? 'muss sich einmal neu anmelden' : 'MODUL WÄHLEN') + '</span>';
+                if (gesperrt || !k.p.ownerUid) { knopf.disabled = true; knopf.style.opacity = '0.45'; }
+                else knopf.onclick = () => modulWahl(n, k);
                 lobby.appendChild(knopf);
             });
         } catch (e) {
@@ -110,6 +107,35 @@
             if (lobby.isConnected) lobby.textContent = 'Der Duo-Flug ist gerade nicht erreichbar.';
         }
     };
+
+    // Welche Module können beide? Das gewählte geht mit der Einladung raus.
+    function modulWahl(n, k) {
+        if (typeof window.triggerScan === 'function') window.triggerScan();
+        const ich = window.playerLevel || 1, er = Number(k.p.lvl) || 1;
+        const box = feld();
+        box.innerHTML = '<h3>Duo mit ' + esc(k.slug) + '</h3>'
+            + '<p style="font-family:monospace; font-size:0.75em; color:#aaa;">Du: LVL ' + ich + ' · ' + esc(k.slug) + ': LVL ' + er + '<br>Welches Modul fliegt ihr?</p>'
+            + '<div id="duo-module"></div><button type="button" class="modell-btn" onclick="window.duoMenue()">ZURÜCK</button>';
+        const liste = document.getElementById('duo-module');
+        MODULE.forEach(([modell, ab]) => {
+            const knopf = document.createElement('button');
+            knopf.type = 'button';
+            knopf.className = 'modell-btn';
+            if (Math.min(ich, er) >= ab) {
+                knopf.textContent = modell + ' – EINLADEN';
+                knopf.onclick = () => einladen(n, k.slug, k.p.ownerUid, modell).catch(e => {
+                    console.error('Einladung fehlgeschlagen:', e);
+                    meldung('Die Einladung hat nicht geklappt.');
+                });
+            } else {
+                const wem = ich < ab && er < ab ? 'ihr braucht beide' : ich < ab ? 'du brauchst' : k.slug + ' braucht';
+                knopf.innerHTML = esc(modell) + '<br><span style="font-size:0.7em;">gesperrt – ' + esc(wem) + ' LVL ' + ab + '</span>';
+                knopf.disabled = true;
+                knopf.style.opacity = '0.45';
+            }
+            liste.appendChild(knopf);
+        });
+    }
 
     // ---------- Gastgeber ----------
     async function einladen(n, slug, ziel, modell) {
