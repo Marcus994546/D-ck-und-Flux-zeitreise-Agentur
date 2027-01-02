@@ -495,6 +495,10 @@
                 <button id="push-hilfe-knopf" onclick="window.f_pushHilfe()" aria-label="Hilfe zu Benachrichtigungen" style="flex:none; width:38px; height:38px; padding:0; border-radius:50%; border:1px solid #0af; background:#000; color:#0af; font-size:1em; cursor:pointer;">?</button>
             </div>
 
+            <button class="modell-btn" style="border-color: #0fc; color: #0fc;" onclick="window.oeffneHintergrund()">
+                HINTERGRUND
+            </button>
+
             <button class="modell-btn" style="border-color: #4488ff; color: #4488ff;" onclick="window.f_desc_choice()">
                 SPIELBESCHREIBUNG
             </button>
@@ -1078,7 +1082,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zj'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zk'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
