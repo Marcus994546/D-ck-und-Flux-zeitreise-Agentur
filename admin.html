@@ -58,6 +58,14 @@
     padding: 18px; margin-bottom: 24px; box-shadow: 0 0 15px rgba(0,255,204,0.08);
   }
   .panel h2 { margin: 0 0 14px 0; font-size: 0.9em; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 8px; }
+  /* Kästen zum Einklappen: nur die Überschrift bleibt stehen. */
+  .panel .klapp-titel { cursor: pointer; user-select: none; flex: 1; }
+  .panel .klapp-titel::before { content: '▾'; display: inline-block; width: 1.3em; opacity: .7; }
+  .panel.zu .klapp-titel::before { content: '▸'; }
+  .panel.zu > :not(.klapp-kopf) { display: none !important; }
+  .panel.zu > .klapp-kopf { margin-bottom: 0 !important; cursor: pointer; }
+  .panel.zu > .klapp-kopf > :not(.klapp-titel) { display: none !important; }
+  .panel.zu .klapp-titel { margin-bottom: 0 !important; border-bottom: none !important; padding-bottom: 0 !important; }
   #status-line { font-size: 0.7em; opacity: 0.6; margin-bottom: 14px; }
 
   #map { height: 420px; border-radius: 6px; border: 1px solid rgba(0,255,204,0.3); }
@@ -106,7 +114,7 @@
 <header>
   <div>
     <h1>⚙ ADMIN-TERMINAL</h1>
-    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20261230zi</div>
+    <div class="sub">Dück &amp; Flux Zeitreise-Agentur — Lokales Verwaltungs-Werkzeug · Stand 20270102zj</div>
   </div>
   <button id="logout-btn" class="btn" style="display:none;" onclick="doLogout()">ZURÜCK</button>
 </header>
@@ -231,6 +239,37 @@
 
   </div>
 </main>
+
+<script>
+  // Jeden Kasten über seine Überschrift ein- und ausklappen; das Gerät merkt sich, was zu ist.
+  (function () {
+    let zu = [];
+    try { zu = JSON.parse(localStorage.getItem('admin_zugeklappt')) || []; } catch (e) {}
+    document.querySelectorAll('#dashboard > .panel').forEach((kasten) => {
+      const titel = kasten.querySelector('h2');
+      const kopf = titel.parentElement === kasten ? titel : titel.parentElement;
+      const name = titel.childNodes[0].textContent.trim();
+      kopf.classList.add('klapp-kopf');
+      titel.classList.add('klapp-titel');
+      titel.tabIndex = 0;
+      titel.setAttribute('role', 'button');
+      const setze = (istZu) => {
+        kasten.classList.toggle('zu', istZu);
+        titel.setAttribute('aria-expanded', String(!istZu));
+      };
+      const umschalten = () => {
+        const istZu = !kasten.classList.contains('zu');
+        setze(istZu);
+        zu = zu.filter((n) => n !== name).concat(istZu ? [name] : []);
+        try { localStorage.setItem('admin_zugeklappt', JSON.stringify(zu)); } catch (e) {}
+        if (!istZu) window.dispatchEvent(new Event('resize')); // die Karte misst sich dann neu
+      };
+      kopf.addEventListener('click', (e) => { if (!e.target.closest('button')) umschalten(); });
+      titel.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); umschalten(); } });
+      setze(zu.includes(name));
+    });
+  })();
+</script>
 
 <div id="pw-reset-modal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); align-items:center; justify-content:center;">
   <div style="background:var(--panel); border:1px solid var(--neon); box-shadow:var(--glow); border-radius:8px; padding:24px; width:min(360px, 90vw); font-family:'Orbitron', monospace;">
