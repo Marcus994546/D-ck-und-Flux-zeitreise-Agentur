@@ -312,25 +312,30 @@
     }
 
     // Der lila Schmuggler: je Modul eine eigene Bauart, Spitze nach vorn wie das eigene Schiff.
-    window.zeichneSchmuggler = function(c, x, y, mode) {
+    window.zeichneSchmuggler = function(c, x, y, mode, gold) {
+        const farbe = gold ? '#ffd700' : '#a855f7', hell = gold ? '#fff7cc' : '#e9d5ff', flamme = gold ? '#ffb300' : '#c084fc';
         const form = (punkte) => { c.beginPath(); punkte.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); };
         c.save(); c.translate(x, y);
         if (mode === 1) { // Vektor-Grafik: nur Linien
-            c.strokeStyle = '#a855f7'; c.lineWidth = 2;
+            c.strokeStyle = farbe; c.lineWidth = 2;
             form([[0,-15],[14,12],[5,7],[0,13],[-5,7],[-14,12]]); c.stroke();
             c.strokeRect(-3, -3, 6, 6);
         } else if (mode === 2) { // Neon-Gleiter
-            c.shadowBlur = 12; c.shadowColor = c.fillStyle = '#a855f7';
+            c.shadowBlur = 12; c.shadowColor = c.fillStyle = farbe;
             form([[0,-16],[5,-4],[15,10],[6,7],[3,12],[-3,12],[-6,7],[-15,10],[-5,-4]]); c.fill();
-            c.shadowBlur = 0; c.fillStyle = '#e9d5ff'; c.fillRect(-2, -6, 4, 7);
-            c.fillStyle = '#c084fc'; c.fillRect(-2, 12, 4, 4 + Math.random() * 8);
+            c.shadowBlur = 0; c.fillStyle = hell; c.fillRect(-2, -6, 4, 7);
+            c.fillStyle = flamme; c.fillRect(-2, 12, 4, 4 + Math.random() * 8);
         } else { // Warp-Jäger: Sichelflügel und langer Schweif
             const schweif = c.createLinearGradient(0, 8, 0, 42);
-            schweif.addColorStop(0, 'rgba(168,85,247,0.85)'); schweif.addColorStop(1, 'rgba(168,85,247,0)');
+            schweif.addColorStop(0, gold ? 'rgba(255,215,0,0.85)' : 'rgba(168,85,247,0.85)'); schweif.addColorStop(1, gold ? 'rgba(255,215,0,0)' : 'rgba(168,85,247,0)');
             c.fillStyle = schweif; c.fillRect(-10, 8, 4, 34); c.fillRect(6, 8, 4, 34);
-            c.shadowBlur = 18; c.shadowColor = c.fillStyle = '#a855f7';
+            c.shadowBlur = 18; c.shadowColor = c.fillStyle = farbe;
             form([[0,-18],[6,-2],[19,-9],[13,12],[5,6],[0,12],[-5,6],[-13,12],[-19,-9],[-6,-2]]); c.fill();
             c.shadowBlur = 0; c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -3, 3, 0, Math.PI * 2); c.fill();
+        }
+        if (gold) { // Funkeln
+            c.shadowBlur = 0; c.fillStyle = '#fff';
+            for (let i = 0; i < 3; i++) c.fillRect(-18 + Math.random() * 36, -16 + Math.random() * 32, 2, 2);
         }
         c.restore();
     };
@@ -349,6 +354,7 @@
             eintrag('tod', 'Sperr-Blöcke', '#ffcc00', 'Sofortiger Absturz. Deine XP bleiben dir.') +
             eintrag('anomalie', 'Anomalie', '#f0f', 'Absturz, und alle XP, Credits und Materiezellen dieser Runde sind weg.') +
             eintrag('schmuggler', 'Schmuggler', '#a855f7', 'Ein lila Flugkörper, der ab und zu vor dir auftaucht und ausweicht. Erwischst du ihn: +1 / +2 / +4 Materiezellen. Jedes Modul trifft auf eine andere Bauart.') +
+            eintrag('gold', 'Goldener Flieger', '#ffd700', 'Seltener und flinker als der Schmuggler, er schlägt sogar Haken. Erwischst du ihn: +100 / +300 / +500 Credits.') +
             eintrag('portal', 'Portal', '#fff', 'Durch die bunte Lücke fliegen: +10 / +30 / +50 Credits, danach geht es schneller. Die graue Wand bedeutet Absturz.') +
             '<p><b>Pause:</b> Finger vom Spielfeld nehmen oder den Knopf drücken. 3 pro Flug.</p>' +
             '<p style="opacity:0.7;">Zahlen: FLUX 1200 / 3000 / 4400</p></div>' +
@@ -371,8 +377,8 @@
                 c.moveTo(4, 10); c.lineTo(44, 30); c.moveTo(44, 10); c.lineTo(4, 30); c.stroke();
                 feld('#ffcc00', 52, 10, 40, 20);
                 [5, 15, 25].forEach(x => feld('#000', 52 + x, 10, 5, 20));
-            } else if (art === 'schmuggler') {
-                window.zeichneSchmuggler(c, 48, 19, stufe);
+            } else if (art === 'schmuggler' || art === 'gold') {
+                window.zeichneSchmuggler(c, 48, 19, stufe, art === 'gold');
             } else if (art === 'anomalie') {
                 c.shadowBlur = 10; c.shadowColor = '#f0f'; feld('#f0f', 28, 10, 40, 20);
                 c.shadowBlur = 0; feld('#fff', 38, 15, 20, 10);
@@ -1052,7 +1058,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102r'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102s'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2090,6 +2096,7 @@ document.addEventListener('click', () => {
         // Erst ab dem Tempo, das man in FLUX 1200 bei Score 4000 hat (nach dem 5. Portal).
         const SCHMUGGLER_TEMPO = 2.5 + 5 * PORTAL_PLUS;
         let schmugglerAb = null; // Score, ab dem der nächste auftauchen darf
+        let goldAb = null; // dasselbe für den goldenen Flieger (es ist immer nur einer von beiden unterwegs)
         let bericht = null;
         // Flug ist vorbei: Highscore, Beute und Bericht speichern.
         function schliesseFlugAb(ende) {
@@ -2434,14 +2441,21 @@ document.addEventListener('click', () => {
             if (!schmuggler) {
                 // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
                 if (speed < SCHMUGGLER_TEMPO - 0.01 || (mode === 3 && portale < 1)) return; // 4400 erst nach dem 1. Portal
-                if (schmugglerAb === null) schmugglerAb = totalScore + Math.random() * 500;
-                if (totalScore < schmugglerAb || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
-                schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0 };
+                if (schmugglerAb === null) { schmugglerAb = totalScore + Math.random() * 500; goldAb = totalScore + 800 + Math.random() * 2000; }
+                const gold = totalScore >= goldAb;
+                if ((!gold && totalScore < schmugglerAb) || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
+                schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0, gold: gold, haken: 0, gehakt: false };
             }
             const s = schmuggler;
             const vorsprung = (canvas.height - 40) - s.y, seitlich = s.x - shipX;
-            if (vorsprung > 0 && vorsprung < 220 && Math.abs(seitlich) < 90) s.vx = (seitlich >= 0 ? 1 : -1) * 2.2;
+            if (s.haken > 0) s.haken--; // mitten im Haken: Richtung halten
+            else if (vorsprung > 0 && vorsprung < (s.gold ? 260 : 220) && Math.abs(seitlich) < (s.gold ? 115 : 90)) s.vx = (seitlich >= 0 ? 1 : -1) * (s.gold ? 3.4 : 2.2);
             else s.vx *= 0.92;
+            // Der goldene bricht einmal zur anderen Seite aus, wenn man ihn an den Rand drängt.
+            if (s.gold && !s.gehakt && vorsprung > 0 && vorsprung < 220 && (s.x <= 35 || s.x >= canvas.width - 35) && Math.abs(seitlich) < 100) {
+                s.gehakt = true; s.haken = 35;
+                s.vx = (s.x < canvas.width / 2 ? 1 : -1) * 6;
+            }
 
             // Sperr-Blöcke und Anomalien kommen schneller von oben: ihre Spalten meidet er.
             const halb = 18, sperrt = o => o.type === 'deadly' || o.type === 'deadly_penalty';
@@ -2460,10 +2474,19 @@ document.addEventListener('click', () => {
                 s.vx = 0;
             } else if (spalte(neuX)) { neuX = s.x; s.vx = 0; } // beim Ausweichen nicht hineinfliegen
             s.x = neuX;
-            s.y += speed * 0.45;
+            s.y += speed * (s.gold ? 0.52 : 0.45);
 
-            const getroffen = s.x - 14 < shipBox.x + shipBox.w && s.x + 14 > shipBox.x && s.y - 14 < shipBox.y + shipBox.h && s.y + 14 > shipBox.y;
-            if (getroffen) {
+            const g = s.gold ? 10 : 14; // der goldene muss genauer getroffen werden
+            const getroffen = s.x - g < shipBox.x + shipBox.w && s.x + g > shipBox.x && s.y - g < shipBox.y + shipBox.h && s.y + g > shipBox.y;
+            if (getroffen && s.gold) {
+                const beute = mode === 1 ? 100 : (mode === 2 ? 300 : 500); // FLUX 1200 / 3000 / 4400
+                rundenCredits += beute;
+                const statusEl = document.getElementById('mg-status');
+                statusEl.innerText = '+' + beute + ' Credits';
+                statusEl.style.color = '#ffd700';
+                vibriere([40, 30, 40, 30, 120]);
+                if (typeof playBeep === 'function') playBeep(2400, 0.2);
+            } else if (getroffen) {
                 const beute = mode === 1 ? 1 : (mode === 2 ? 2 : 4); // FLUX 1200 / 3000 / 4400
                 rundenZellen += beute;
                 const statusEl = document.getElementById('mg-status');
@@ -2472,11 +2495,12 @@ document.addEventListener('click', () => {
                 vibriere([40, 30, 80]);
                 if (typeof playBeep === 'function') playBeep(1600, 0.15);
             } else {
-                window.zeichneSchmuggler(ctx, s.x, s.y, mode);
+                window.zeichneSchmuggler(ctx, s.x, s.y, mode, s.gold);
             }
             if (getroffen || s.y > canvas.height + 50) {
                 schmuggler = null;
-                schmugglerAb = totalScore + 1500 + Math.random() * 2000;
+                if (s.gold) goldAb = totalScore + 3000 + Math.random() * 3000;
+                else schmugglerAb = totalScore + 1500 + Math.random() * 2000;
             }
         }
         
