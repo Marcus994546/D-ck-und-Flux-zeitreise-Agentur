@@ -1073,7 +1073,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102za'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zb'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2353,7 +2353,7 @@ document.addEventListener('click', () => {
                 zeile('Modul', modell) +
                 (duo ? zeile('Duo-Flug mit', window.escHtml(duo.partnerName)) + zeile('Score von ' + window.escHtml(duo.partnerName), (bericht.duoScore || 0).toLocaleString('de-DE')) : '') +
                 zeile('Score', score.toLocaleString('de-DE')) +
-                zeile('Portale durchquert', portale) +
+                zeile('Portale durchquert', bericht.portale) +
                 zeile('Credits erhalten', rundenCredits.toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
                 (rundenZellen ? zeile('Materiezellen erhalten', rundenZellen) : '') +
