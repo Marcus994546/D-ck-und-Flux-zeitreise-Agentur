@@ -1073,7 +1073,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zb'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zc'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2125,12 +2125,17 @@ document.addEventListener('click', () => {
         let rundenCredits = 0; // aus Portalen, die Anomalie nimmt sie wieder weg
         let gebuchteCredits = 0; // davon schon gespeichert
         let rundenZellen = 0, gebuchteZellen = 0; // vom Schmuggler; die Anomalie nimmt auch sie
-        let schmuggler = null;
+        let flieger = [], fliegerNr = 0; // Schmuggler und goldener Flieger
+        let strecke = 0; // wie totalScore, läuft im Duo aber auch beim Zuschauen weiter
+        let blockNr = 0; // im Duo tragen dieselben Blöcke auf beiden Handys dieselbe Nummer
         let rundenSchmuggler = 0, rundenGold = 0; // gefasste Flieger, für Bericht und Karte
+        // Gemeinsame Beute: was einer einsammelt, ist auch beim anderen weg.
+        const genommen = new Set(), gefangen = new Set(), meineBeute = [], meineFaenge = [];
+        let funken = [], letzterStand = null, sendeSofort = false, verlassen = false;
         // Erst ab dem Tempo, das man in FLUX 1200 bei Score 4000 hat (nach dem 5. Portal).
         const SCHMUGGLER_TEMPO = 2.5 + 5 * PORTAL_PLUS;
         let schmugglerAb = null; // Score, ab dem der nächste auftauchen darf
-        let goldAb = null; // dasselbe für den goldenen Flieger (es ist immer nur einer von beiden unterwegs)
+        let goldAb = null; // dasselbe für den goldenen Flieger (solo ist immer nur einer von beiden unterwegs)
         let bericht = null;
         let lebt = true; // im Duo: nach einem Absturz schaut man dem Partner nur noch zu
         let partnerX = null, partnerGemeldet = false, duoNeuerRekord = false;
@@ -2227,13 +2232,18 @@ document.addEventListener('click', () => {
         }
 
         // --- Duo ---
-        const duoStand = () => ({ x: shipX / canvas.width, p: Math.floor(totalScore), tot: !lebt, n: frameCount });
+        const duoStand = () => ({
+            x: shipX / canvas.width, p: Math.floor(totalScore), tot: !lebt, n: frameCount, aus: verlassen,
+            g: meineBeute.slice(-20), c: meineFaenge.slice(-6),
+            f: ichLenke() ? flieger.map(s => ({ i: s.id, x: s.x / canvas.width, y: s.y, v: s.vx / canvas.width, g: s.gold })) : []
+        });
+        const funke = (x, y) => funken.push({ x: x, y: y, n: 16 });
+        const partnerDa = () => partnerX !== null && !!duo.partner && !duo.partner.tot && !duo.partnerWeg();
 
         // Im Duo beendet ein Absturz nur den eigenen Flug, danach wird zugeschaut.
         function duoAbsturz(reason) {
             if (!lebt) return;
             lebt = false;
-            schmuggler = null;
             vibriere([120, 60, 200]);
             if (typeof playBeep === 'function') playBeep(200, 0.4);
             container.style.borderColor = '#f44';
@@ -2250,6 +2260,23 @@ document.addEventListener('click', () => {
         // Anderes Schiff, Hinweise und der eigene Stand für den Partner.
         function duoSchritt() {
             const p = duo.partner, name = duo.partnerName;
+            if (p && p !== letzterStand) { // neue Meldung vom anderen
+                letzterStand = p;
+                Object.values(p.g || {}).forEach(id => genommen.add(id));
+                Object.values(p.c || {}).forEach(id => {
+                    gefangen.add(id);
+                    const s = flieger.find(f => f.id === id);
+                    if (s) { funke(s.x, s.y); fliegerFort(s); }
+                });
+                uebernehme(p);
+            }
+            // Kurzer lila Ring, wo der andere gerade etwas weggeschnappt hat.
+            funken = funken.filter(f => f.n-- > 0);
+            funken.forEach(f => {
+                ctx.strokeStyle = 'rgba(216,180,254,' + (f.n / 16) + ')'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(f.x, f.y += speed, 22 - f.n, 0, 2 * Math.PI); ctx.stroke();
+            });
+            if (sendeSofort || frameCount % 6 === 0) { sendeSofort = false; duo.sende(duoStand()); }
             if (p && !p.tot && !duo.partnerWeg() && typeof p.x === 'number') {
                 const ziel = p.x * canvas.width;
                 partnerX = partnerX === null ? ziel : partnerX + (ziel - partnerX) * 0.3;
@@ -2274,7 +2301,6 @@ document.addEventListener('click', () => {
                 statusEl.innerText = name + (p && p.tot ? ' ist raus' : ' ist weg');
                 statusEl.style.color = '#d8b4fe';
             }
-            if (frameCount % 6 === 0) duo.sende(duoStand());
         }
 
         // Für mich ist der Duo-Flug vorbei (Partner auch raus, oder selbst verlassen).
@@ -2285,6 +2311,8 @@ document.addEventListener('click', () => {
             cancelAnimationFrame(bildAnfrage);
             bericht.duoScore = Number(duo.partner && duo.partner.p) || 0;
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
+            verlassen = true;
+            duo.sende(duoStand());
             duo.beenden();
 
             const mitte = canvas.width / 2, hoehe = canvas.height / 2;
@@ -2432,6 +2460,7 @@ document.addEventListener('click', () => {
             
             schritteSeitPortal++;
             if (lebt) totalScore += (speed * 0.2); 
+            strecke += speed * 0.2;
             
             document.getElementById('mg-score').innerText = "Score: " + Math.floor(totalScore);
             
@@ -2446,7 +2475,7 @@ document.addEventListener('click', () => {
             } else if ((PORTAL_SCHRITTE - schritteSeitPortal) * speed > 300) { // kurz vor dem Portal bleibt es frei
                 if (postPortalGrace > 0) {
                     postPortalGrace -= speed; 
-                } else if ((seitBlock += speed) >= Math.max(82, 10 * speed)) {
+                } else if ((seitBlock += speed) >= Math.max(82, 10 * speed) / (duo ? 1.5 : 1)) {
                     seitBlock = 0;
                     let r = naechsteArt();
                     
@@ -2454,21 +2483,21 @@ document.addEventListener('click', () => {
                     
                     if (r < 0.25) { 
                         let variant = Math.floor(zufall() * 2);
-                        objects.push({ type: 'deadly', x: naechstesX(40), y: -20, w: 40, h: 20, variant: variant });
+                        objects.push({ type: 'deadly', x: naechstesX(40), y: -20, w: 40, h: 20, variant: variant, id: ++blockNr });
                     } else if (r < 0.35) { 
-                        objects.push({ type: 'deadly_penalty', x: naechstesX(40), y: -20, w: 40, h: 20 });
+                        objects.push({ type: 'deadly_penalty', x: naechstesX(40), y: -20, w: 40, h: 20, id: ++blockNr });
                     } else if (r < probGood) { 
                         // Grüne Felder: anfangs 3 von 4, ab dem 3. Portal 7 von 8, ab dem 6. alle. Sonst bleibt die Stelle frei.
                         gruenNr++;
-                        if (portale >= 6 || gruenNr % (portale >= 3 ? 8 : 4) !== 0) objects.push({ type: 'good', x: naechstesX(25), y: -20, w: 25, h: 25 });
+                        if (portale >= 6 || gruenNr % (portale >= 3 ? 8 : 4) !== 0) objects.push({ type: 'good', x: naechstesX(25), y: -20, w: 25, h: 25, id: ++blockNr });
                     } else { 
-                        objects.push({ type: 'bad', x: naechstesX(35), y: -20, w: 35, h: 25 });
+                        objects.push({ type: 'bad', x: naechstesX(35), y: -20, w: 35, h: 25, id: ++blockNr });
                     }
                     // Zusätzliche Stör-Blöcke, halb versetzt zwischen den anderen - in den ersten zwei Portalen häufiger.
                     zusatzStoer += portale < 2 ? 0.35 : 0.15;
                     if (zusatzStoer >= 1) {
                         zusatzStoer -= 1;
-                        objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / 2, w: 35, h: 25 });
+                        objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / (duo ? 3 : 2), w: 35, h: 25, id: ++blockNr });
                     }
                 }
             }
@@ -2494,7 +2523,8 @@ document.addEventListener('click', () => {
                         if (lebt && (shipBox.x < obj.gapX || shipBox.x + shipBox.w > obj.gapX + obj.gapW)) {
                             gameOver("Kollision mit Barriere");
                             if (!duo) return;
-                        } else if (!obj.passed) {
+                        }
+                        if (!obj.passed) {
                             obj.passed = true;
                             portale++;
                             if (lebt) vibriere(40);
@@ -2513,6 +2543,7 @@ document.addEventListener('click', () => {
                         }
                     }
                 } else {
+                    if (duo && genommen.has(obj.id)) { funke(obj.x + obj.w / 2, obj.y + obj.h / 2); objects.splice(i, 1); continue; }
                     if (obj.type === 'deadly') {
                         if (obj.variant === 0) {
                             ctx.fillStyle = "#fff"; ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
@@ -2565,6 +2596,7 @@ document.addEventListener('click', () => {
                             container.style.borderColor = "#f44";
                             setTimeout(() => { container.style.borderColor = "var(--neon-color)"; }, 200);
                         }
+                        if (duo) { meineBeute.push(obj.id); sendeSofort = true; }
                         objects.splice(i, 1);
                         continue;
                     }
@@ -2572,28 +2604,52 @@ document.addEventListener('click', () => {
                 if (obj.y > canvas.height + 50) objects.splice(i, 1);
             }
 
-            if (lebt) fliegeSchmuggler(shipBox);
+            fliegeSchmuggler(shipBox);
             if (duo) duoSchritt();
             if (gameActive && lebt) drawShip(shipX, canvas.height - 40);
         }
 
-        // Er fliegt in dieselbe Richtung (du holst ihn nur langsam ein) und weicht seitlich aus.
-        function fliegeSchmuggler(shipBox) {
-            if (!schmuggler) {
-                // Nur zwischen zwei Portalen, damit keine Wand durch ihn hindurchfährt.
-                if (speed < SCHMUGGLER_TEMPO - 0.01 || (mode === 3 && portale < 1)) return; // 4400 erst nach dem 1. Portal
-                if (schmugglerAb === null) { schmugglerAb = totalScore + Math.random() * 500; goldAb = totalScore + 800 + Math.random() * 2000; }
-                const gold = totalScore >= goldAb;
-                if ((!gold && totalScore < schmugglerAb) || schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
-                schmuggler = { x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0, gold: gold, haken: 0, gehakt: false };
+        // --- Flieger ---
+        // Sie fliegen in dieselbe Richtung (du holst sie nur langsam ein) und weichen seitlich aus.
+        // Solo ist immer nur einer unterwegs, zu zweit von jeder Sorte einer. Zu zweit lenkt das
+        // Handy des Gastgebers; der Gast zeigt dessen Flieger an und fängt selbst.
+        function ichLenke() { return !duo || duo.rolle === 'wirt' || duo.partnerWeg(); }
+        const sinkt = s => speed * (s.gold ? 0.52 : 0.45);
+
+        function fliegerFort(s) {
+            flieger = flieger.filter(f => f !== s);
+            if (!ichLenke()) return;
+            if (s.gold) goldAb = strecke + 3000 + Math.random() * 3000;
+            else schmugglerAb = strecke + 2500 + Math.random() * 2500;
+        }
+
+        function neueFlieger() {
+            // Nur zwischen zwei Portalen, damit keine Wand durch sie hindurchfährt.
+            if (speed < SCHMUGGLER_TEMPO - 0.01 || (mode === 3 && portale < 1)) return; // 4400 erst nach dem 1. Portal
+            if (schmugglerAb === null) { schmugglerAb = strecke + Math.random() * 500; goldAb = strecke + 800 + Math.random() * 2000; }
+            if (schritteSeitPortal * speed < 700 || (PORTAL_SCHRITTE - schritteSeitPortal) * speed < 1250) return;
+            for (const gold of [true, false]) {
+                if (strecke < (gold ? goldAb : schmugglerAb) || flieger.some(f => !duo || f.gold === gold)) continue;
+                flieger.push({ id: ++fliegerNr, x: 30 + Math.random() * (canvas.width - 60), y: -30, vx: 0, gold: gold, haken: 0, gehakt: false });
             }
-            const s = schmuggler;
-            const vorsprung = (canvas.height - 40) - s.y, seitlich = s.x - shipX;
+        }
+
+        function lenke(s) {
+            const schiffe = [];
+            if (lebt) schiffe.push(shipX);
+            if (duo && partnerDa()) schiffe.push(partnerX);
+            const vorsprung = (canvas.height - 40) - s.y;
             if (s.haken > 0) s.haken--; // mitten im Haken: Richtung halten
-            else if (vorsprung > 0 && vorsprung < (s.gold ? 260 : 220) && Math.abs(seitlich) < (s.gold ? 115 : 90)) s.vx = (seitlich >= 0 ? 1 : -1) * (s.gold ? 3.4 : 2.2);
-            else s.vx *= 0.92;
+            else {
+                const nah = schiffe.map(x => s.x - x).filter(d => Math.abs(d) < (s.gold ? 115 : 90));
+                if (vorsprung > 0 && vorsprung < (s.gold ? 260 : 220) && nah.length) {
+                    // Zwischen beiden Schiffen zögert er - so nimmt man ihn in die Zange.
+                    if (nah.some(d => d > 0) && nah.some(d => d <= 0)) s.vx *= 0.8;
+                    else s.vx = (nah[0] >= 0 ? 1 : -1) * (s.gold ? 3.4 : 2.2);
+                } else s.vx *= 0.92;
+            }
             // Der goldene bricht einmal zur anderen Seite aus, wenn man ihn an den Rand drängt.
-            if (s.gold && !s.gehakt && vorsprung > 0 && vorsprung < 220 && (s.x <= 35 || s.x >= canvas.width - 35) && Math.abs(seitlich) < 100) {
+            if (s.gold && !s.gehakt && vorsprung > 0 && vorsprung < 220 && (s.x <= 35 || s.x >= canvas.width - 35) && schiffe.some(x => Math.abs(s.x - x) < 100)) {
                 s.gehakt = true; s.haken = 35;
                 s.vx = (s.x < canvas.width / 2 ? 1 : -1) * 6;
             }
@@ -2615,35 +2671,66 @@ document.addEventListener('click', () => {
                 s.vx = 0;
             } else if (spalte(neuX)) { neuX = s.x; s.vx = 0; } // beim Ausweichen nicht hineinfliegen
             s.x = neuX;
-            s.y += speed * (s.gold ? 0.52 : 0.45);
+            s.y += sinkt(s);
+        }
 
-            const g = s.gold ? 10 : 14; // der goldene muss genauer getroffen werden
-            const getroffen = s.x - g < shipBox.x + shipBox.w && s.x + g > shipBox.x && s.y - g < shipBox.y + shipBox.h && s.y + g > shipBox.y;
-            if (getroffen && s.gold) {
+        // Gast: die gemeldeten Flieger übernehmen, umgerechnet auf den eigenen Schritt.
+        function uebernehme(p) {
+            if (ichLenke()) return;
+            const alter = Math.max(0, Math.min(60, frameCount - (p.n || 0)));
+            const liste = Object.values(p.f || {}).filter(f => !gefangen.has(f.i));
+            flieger = flieger.filter(s => liste.some(f => f.i === s.id));
+            liste.forEach(f => {
+                let s = flieger.find(x => x.id === f.i);
+                const neu = !s;
+                if (neu) { s = { id: f.i, gold: !!f.g, haken: 0, gehakt: false }; flieger.push(s); fliegerNr = Math.max(fliegerNr, f.i); }
+                s.vx = f.v * canvas.width;
+                s.zx = f.x * canvas.width + s.vx * Math.min(alter, 12);
+                s.zy = f.y + sinkt(s) * alter;
+                if (neu) { s.x = s.zx; s.y = s.zy; }
+            });
+        }
+
+        function faengt(s) {
+            const statusEl = document.getElementById('mg-status');
+            if (s.gold) {
                 const beute = mode === 1 ? 300 : (mode === 2 ? 500 : 800); // FLUX 1200 / 3000 / 4400
                 rundenCredits += beute;
                 rundenGold++;
-                const statusEl = document.getElementById('mg-status');
                 statusEl.innerText = '+' + beute + ' Credits';
                 statusEl.style.color = '#ffd700';
                 vibriere([40, 30, 40, 30, 120]);
                 if (typeof playBeep === 'function') playBeep(2400, 0.2);
-            } else if (getroffen) {
+            } else {
                 const beute = mode === 1 ? 1 : (mode === 2 ? 2 : 4); // FLUX 1200 / 3000 / 4400
                 rundenZellen += beute;
                 rundenSchmuggler++;
-                const statusEl = document.getElementById('mg-status');
                 statusEl.innerText = '+' + beute + (beute === 1 ? ' Materiezelle' : ' Materiezellen');
                 statusEl.style.color = '#c084fc';
                 vibriere([40, 30, 80]);
                 if (typeof playBeep === 'function') playBeep(1600, 0.15);
-            } else {
-                window.zeichneSchmuggler(ctx, s.x, s.y, mode, s.gold);
             }
-            if (getroffen || s.y > canvas.height + 50) {
-                schmuggler = null;
-                if (s.gold) goldAb = totalScore + 3000 + Math.random() * 3000;
-                else schmugglerAb = totalScore + 2500 + Math.random() * 2500;
+        }
+
+        function fliegeSchmuggler(shipBox) {
+            const lenkt = ichLenke();
+            if (lenkt) neueFlieger();
+            for (const s of flieger.slice()) {
+                if (lenkt) lenke(s);
+                else { // zwischen zwei Meldungen selbst weiterrechnen
+                    s.zy += sinkt(s); s.y += sinkt(s);
+                    s.y += (s.zy - s.y) * 0.2;
+                    s.x += (s.zx - s.x) * 0.3;
+                }
+                const g = s.gold ? 10 : 14; // der goldene muss genauer getroffen werden
+                if (lebt && s.x - g < shipBox.x + shipBox.w && s.x + g > shipBox.x && s.y - g < shipBox.y + shipBox.h && s.y + g > shipBox.y) {
+                    faengt(s);
+                    if (duo) { meineFaenge.push(s.id); gefangen.add(s.id); sendeSofort = true; }
+                    fliegerFort(s);
+                    continue;
+                }
+                window.zeichneSchmuggler(ctx, s.x, s.y, mode, s.gold);
+                if (lenkt && s.y > canvas.height + 50) fliegerFort(s);
             }
         }
         
@@ -2658,7 +2745,9 @@ document.addEventListener('click', () => {
             if (!gameActive) return;
             gameActive = false;
             if (!duo) { schliesseFlugAb('Flug beendet'); return; }
-            if (lebt) { lebt = false; schliesseFlugAb('Flug beendet'); duo.sende(duoStand()); }
+            if (lebt) { lebt = false; schliesseFlugAb('Flug beendet'); }
+            verlassen = true;
+            duo.sende(duoStand());
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
             duo.beenden();
         }, 500);

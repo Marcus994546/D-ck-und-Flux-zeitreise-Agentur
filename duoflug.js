@@ -7,6 +7,7 @@
     const FRIST = 60000;      // so lange gilt eine Einladung
     const ONLINE = 180000;    // bis zu diesem Alter des letzten Pings gilt ein Kontakt als online
     const VORLAUF = 3300;     // Zeit zwischen "angenommen" und Start (3, 2, 1)
+    const STAND = 2;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
 
     // ---------- Leitung ----------
     let netzVersprechen = null;
@@ -74,7 +75,7 @@
         if (typeof window.triggerScan === 'function') window.triggerScan();
         const box = feld();
         box.innerHTML = '<h3>👥 Zu zweit fliegen</h3>'
-            + '<p style="font-family:monospace; font-size:0.75em; color:#aaa;">Deine Komm-Link-Kontakte, die gerade online sind:</p>'
+            + '<p style="font-family:monospace; font-size:0.75em; color:#aaa;">Was einer einsammelt, ist für beide weg.<br>Deine Komm-Link-Kontakte, die gerade online sind:</p>'
             + '<div id="duo-lobby" style="font-family:monospace; color:#0f8;">Suche …</div>'
             + '<button type="button" class="modell-btn" onclick="window.duoMenue()">↻ NEU SUCHEN</button>' + zurueckKnopf;
         const lobby = document.getElementById('duo-lobby');
@@ -115,7 +116,7 @@
         if (window.duoFlugBereit && !window.duoFlugBereit()) return meldung('Dein System ist nicht stabil. Erst stabilisieren, dann einladen.');
         const code = zufallsCode(), uid = n.uid();
         const raum = 'fluege/' + code, einladung = 'einladungen/' + ziel + '/' + code;
-        const daten = { wirt: uid, gast: ziel, modell: modell, seed: crypto.getRandomValues(new Uint32Array(1))[0], t: n.jetzt() };
+        const daten = { wirt: uid, gast: ziel, v: STAND, modell: modell, seed: crypto.getRandomValues(new Uint32Array(1))[0], t: n.jetzt() };
         feld().innerHTML = '<h3>Duo-Flug</h3><p id="duo-warten" style="font-family:monospace; font-size:0.85em; color:#e9d5ff;">Warte auf Antwort von ' + esc(slug) + ' …</p>'
             + '<button type="button" class="modell-btn" id="duo-abbrechen">ABBRECHEN</button>';
         const anzeige = document.getElementById('duo-warten');
@@ -144,6 +145,7 @@
             if (antwort === 'stoerung') { ruhig(n.entferne(raum)); return meldung('Das System von ' + slug + ' ist gerade nicht stabil.'); }
             // Ab jetzt soll ein kurzer Wackler beim Gastgeber nicht mehr den ganzen Flug löschen.
             n.beiTrennungNicht(raum);
+            if (antwort !== 'ja' + STAND) { ruhig(n.entferne(raum)); return meldung(slug + ' hat noch eine ältere Version. Dort einmal neu laden, dann nochmal einladen.'); }
             const start = n.jetzt() + VORLAUF;
             await n.setze(raum + '/start', start);
             countdown(n, code, 'wirt', Object.assign({ start: start }, daten), slug);
@@ -161,8 +163,14 @@
         feld().innerHTML = '<h3>Duo-Flug</h3><p id="duo-warten" style="font-family:monospace; font-size:0.85em; color:#e9d5ff;">Verbinde mit ' + esc(von) + ' …</p>';
         const anzeige = document.getElementById('duo-warten');
         try {
-            if (!(await n.lies(raum))) throw new Error('Raum ist weg');
-            await n.setze(raum + '/antwort', 'ja');
+            const offen = await n.lies(raum);
+            if (!offen) throw new Error('Raum ist weg');
+            if (offen.v !== STAND) {
+                await n.setze(raum + '/antwort', 'nein');
+                ruhig(n.entferne(einladung));
+                return meldung('Ihr habt verschiedene Versionen. Beide einmal neu laden, dann nochmal einladen.');
+            }
+            await n.setze(raum + '/antwort', 'ja' + STAND);
         } catch (e) { return meldung('Die Einladung ist nicht mehr gültig.'); }
         ruhig(n.entferne(einladung));
         let fertig = false, stopp = null;
@@ -178,12 +186,12 @@
     // ---------- Flug ----------
     function sitzung(n, code, rolle, daten, partnerName) {
         const raum = 'fluege/' + code, anderer = rolle === 'wirt' ? 'gast' : 'wirt';
-        const s = { partnerName: partnerName, modell: daten.modell, seed: daten.seed, startLokal: performance.now() + (daten.start - n.jetzt()), partner: null };
+        const s = { rolle: rolle, partnerName: partnerName, modell: daten.modell, seed: daten.seed, startLokal: performance.now() + (daten.start - n.jetzt()), partner: null };
         let zuletzt = 0, fertig = false;
         const stopp = n.hoere(raum + '/s/' + anderer, v => { if (v) { s.partner = v; zuletzt = performance.now(); } });
         n.beiTrennung(raum + '/s/' + rolle + '/weg', true);
         s.sende = stand => ruhig(n.setze(raum + '/s/' + rolle, stand));
-        s.partnerWeg = () => !!(s.partner && s.partner.weg) || performance.now() - Math.max(zuletzt, s.startLokal) > 6000;
+        s.partnerWeg = () => !!(s.partner && (s.partner.weg || s.partner.aus)) || performance.now() - Math.max(zuletzt, s.startLokal) > 6000;
         s.partnerRaus = () => !!(s.partner && s.partner.tot) || s.partnerWeg();
         // Wer als Letzter geht, räumt den Flug aus der Datenbank.
         s.beenden = () => {
