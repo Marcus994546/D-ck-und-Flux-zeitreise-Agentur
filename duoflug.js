@@ -7,6 +7,7 @@
     const FRIST = 60000;      // so lange gilt eine Einladung
     const ONLINE = 180000;    // bis zu diesem Alter des letzten Pings gilt ein Kontakt als online
     const VORLAUF = 3300;     // Zeit zwischen "angenommen" und Start (3, 2, 1)
+    const FUNKSTILLE = 15000; // so lange darf vom anderen nichts kommen, bevor er als weg gilt
     const STAND = 4;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
 
     // ---------- Leitung ----------
@@ -214,10 +215,11 @@
         const raum = 'fluege/' + code, anderer = rolle === 'wirt' ? 'gast' : 'wirt';
         const s = { rolle: rolle, partnerName: partnerName, modell: daten.modell, seed: daten.seed, startLokal: performance.now() + (daten.start - n.jetzt()), partner: null };
         let zuletzt = 0, fertig = false;
-        const stopp = n.hoere(raum + '/s/' + anderer, v => { if (v) { s.partner = v; zuletzt = performance.now(); } });
+        // Die Trennmeldung "weg" zählt nicht als Lebenszeichen, beendet aber auch nicht sofort: ein kurzes Funkloch ist erlaubt.
+        const stopp = n.hoere(raum + '/s/' + anderer, v => { if (v) { s.partner = v; if (!v.weg) zuletzt = performance.now(); } });
         n.beiTrennung(raum + '/s/' + rolle + '/weg', true);
         s.sende = stand => ruhig(n.setze(raum + '/s/' + rolle, stand));
-        s.partnerWeg = () => !!(s.partner && (s.partner.weg || s.partner.aus)) || performance.now() - Math.max(zuletzt, s.startLokal) > 6000;
+        s.partnerWeg = () => !!(s.partner && s.partner.aus) || performance.now() - Math.max(zuletzt, s.startLokal) > FUNKSTILLE;
         s.partnerRaus = () => !!(s.partner && s.partner.tot) || s.partnerWeg();
         // Wer als Letzter geht, räumt den Flug aus der Datenbank.
         s.beenden = () => {
