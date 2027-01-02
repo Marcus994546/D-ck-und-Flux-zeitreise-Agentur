@@ -488,12 +488,9 @@
                 KLICKGERÄUSCHE: ${soundText}
             </button>
 
-            <div style="display:flex; gap:8px; align-items:center; margin:12px 0;">
-                <button id="push-schalter" class="modell-btn" style="flex:1; min-width:0; margin:0; border-color: ${pushFarbe}; color: ${pushFarbe};" onclick="window.oeffnePushFenster()">
-                    BENACHRICHTIGUNGEN: ${pushAn ? 'AN' : 'AUS'}
-                </button>
-                <button id="push-hilfe-knopf" onclick="window.f_pushHilfe()" aria-label="Hilfe zu Benachrichtigungen" style="flex:none; width:38px; height:38px; padding:0; border-radius:50%; border:1px solid #0af; background:#000; color:#0af; font-size:1em; cursor:pointer;">?</button>
-            </div>
+            <button id="push-schalter" class="modell-btn" style="border-color: ${pushFarbe}; color: ${pushFarbe};" onclick="window.oeffnePushFenster()">
+                BENACHRICHTIGUNGEN: ${pushAn ? 'AN' : 'AUS'}
+            </button>
 
             <button class="modell-btn" style="border-color: #0fc; color: #0fc;" onclick="window.oeffneHintergrund()">
                 HINTERGRUND
@@ -1103,7 +1100,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zn'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zo'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1134,17 +1131,28 @@ window.startGlobalNotification = function() {
         + '; color:' + (an ? '#0f8' : '#f44') + ';' + (gesperrt ? ' opacity:0.35;' : '') + '"' + (gesperrt ? ' disabled' : '') + '>' + text + '</button>';
 
     function fuellePushFenster() {
-        const an = !!window.pushZustand && window.pushZustand() === 'an';
+        const zustand = window.pushZustand ? window.pushZustand() : 'geht-nicht';
+        const an = zustand === 'an';
+        const warum = {
+            erlaubnis: 'Noch nicht erlaubt. Tippe oben und dann auf „Zulassen“.',
+            blockiert: 'Dein Gerät blockiert sie. Das „?“ zeigt, wie du sie erlaubst.',
+            fehler: 'Die Anmeldung hat nicht geklappt. Das „?“ hilft weiter.',
+            'geht-nicht': 'So wie das Spiel gerade geöffnet ist, geht das nicht. Das „?“ hilft weiter.'
+        }[zustand] || 'Schalte oben ein, um einzeln zu wählen.';
         const arten = PUSH_ARTEN.filter(([art]) => art !== 'meldung' || (pushWahl && pushWahl.admin));
         pushFenster.firstElementChild.innerHTML = '<h3 style="margin:0 0 12px; color:#0af;">BENACHRICHTIGUNGEN</h3>'
-            + pushKnopf('data-alle', pushLaeuft ? '…' : 'BENACHRICHTIGUNGEN: ' + (an ? 'AN' : 'AUS'), an, pushLaeuft)
+            + '<div style="display:flex; gap:8px; align-items:center;"><div style="flex:1; min-width:0;">'
+            + pushKnopf('data-alle', pushLaeuft ? '…' : 'BENACHRICHTIGUNGEN: ' + (an ? 'AN' : 'AUS'), an, pushLaeuft) + '</div>'
+            // Hilfe nur, solange nichts ankommt.
+            + (an || pushLaeuft ? '' : '<button data-hilfe aria-label="Hilfe zu Benachrichtigungen" style="flex:none; width:38px; height:38px; padding:0; border-radius:50%; border:1px solid #0af; background:#000; color:#0af; font-size:1em; cursor:pointer;">?</button>')
+            + '</div>'
             + '<div style="margin:14px 0 4px; border-top:1px solid rgba(0,170,255,0.3); padding-top:10px; font-family:monospace; font-size:0.8em; color:#aaa;">Was soll dich erreichen?</div>'
             + arten.map(([art, name]) => {
                 const artAn = !(pushWahl && pushWahl.aus[art]);
                 return pushKnopf('data-art="' + art + '"', name + ': ' + (artAn ? 'AN' : 'AUS'), artAn, !an || !pushWahl);
             }).join('')
             + '<div style="margin-top:8px; font-family:monospace; font-size:0.7em; color:' + (pushHinweis ? '#ffcc00' : '#888') + ';">'
-            + (pushHinweis || (an ? 'Der obere Schalter gilt für dieses Gerät, die Auswahl für dein Konto.' : 'Schalte oben ein, um einzeln zu wählen.')) + '</div>'
+            + (pushHinweis || (an ? 'Der obere Schalter gilt für dieses Gerät, die Auswahl für dein Konto.' : warum)) + '</div>'
             + '<button class="modell-btn" data-fertig style="margin:12px 0 0;">FERTIG</button>';
     }
 
@@ -1193,7 +1201,12 @@ window.startGlobalNotification = function() {
                 const b = e.target.closest('button');
                 if (e.target === pushFenster || (b && 'fertig' in b.dataset)) return window.schliessePushFenster();
                 if (!b) return;
-                if ('alle' in b.dataset) schalteAlle();
+                if ('hilfe' in b.dataset) {
+                    const grund = window.pushZustand ? window.pushZustand() : 'geht-nicht';
+                    window.schliessePushFenster();
+                    window.f_pushHilfe(grund === 'aus' ? undefined : grund);
+                }
+                else if ('alle' in b.dataset) schalteAlle();
                 else if (b.dataset.art) schalteArt(b.dataset.art);
             });
             document.body.appendChild(pushFenster);
@@ -1214,8 +1227,8 @@ window.startGlobalNotification = function() {
         if (typeof triggerScan === 'function') triggerScan();
         const meldung = {
             blockiert: 'Dein Gerät blockiert die Benachrichtigungen. So erlaubst du sie:',
-            erlaubnis: 'Du hast noch nicht auf „Zulassen“ getippt. Tippe nochmal auf den oberen Schalter. Kommt keine Frage, hilft das hier:',
-            fehler: 'Die Anmeldung hat nicht geklappt. Prüfe deine Internetverbindung und tippe nochmal auf den Schalter.',
+            erlaubnis: 'Noch nicht erlaubt. Tippe unter „Benachrichtigungen“ auf den oberen Schalter und dann auf „Zulassen“. Kommt keine Frage, hilft das hier:',
+            fehler: 'Die Anmeldung hat nicht geklappt. Prüfe deine Internetverbindung und tippe unter „Benachrichtigungen“ nochmal auf den oberen Schalter.',
             'geht-nicht': 'So wie das Spiel gerade geöffnet ist, gehen keine Benachrichtigungen. Das hier hilft:',
             spaeter: 'Ausgeschaltet. Ohne Verbindung hat der Server das noch nicht erfahren, das wird beim nächsten Start nachgeholt.'
         }[grund];
