@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102g'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102h'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -3147,33 +3147,21 @@ window.f_showDescription = function(withVoice) {
             (result.mentorBonusAktiv ? '<div style="color:#0ff; font-size:0.85em; margin-bottom:4px;">🎓 Mentee-Bonus: +20% angewendet</div>' : '') +
             (result.levelBoost > 0 ? '<div style="color:#0f8; font-size:0.85em; margin-bottom:4px;">📈 Level-Boost: +' + result.levelBoost + ' % angewendet</div>' : '') +
             '<div><b>Mission abgeschlossen</b></div>' +
-            (lines.length > 0 ? '<div style="margin-top:4px;">Erhalten: ' + lines.join(' · ') + '</div>' : '<div style="margin-top:4px; opacity:0.7;">Keine Belohnung für diese Mission.</div>') +
-            '<button id="mission-share-btn" style="margin-top:8px; width:100%; background:none; border:1px solid #0ff; color:#0ff; padding:6px; border-radius:4px; cursor:pointer; font-family:monospace;">📤 KARTE ÖFFNEN</button>';
+            (lines.length > 0 ? '<div style="margin-top:4px;">Erhalten: ' + lines.join(' · ') + '</div>' : '<div style="margin-top:4px; opacity:0.7;">Keine Belohnung für diese Mission.</div>');
         document.body.appendChild(el);
 
-        const shareBtn = el.querySelector('#mission-share-btn');
-        if (shareBtn && typeof window.zeigeShareKarte === 'function') {
-            shareBtn.onclick = () => {
-                clearTimeout(fadeTimer);
-                window.zeigeShareKarte({
-                    titel: 'ANOMALIE EXTRAHIERT',
-                    untertitel: window.missionLabels[window.currentMissionType] || window.currentMissionType,
-                    icon: '⏱',
-                    agentName: window.agentName,
-                    belohnungZeilen: lines,
-                    lat: gpsTargetLat || null,
-                    lng: gpsTargetLng || null,
-                    dateiname: 'mission-erfolg'
-                });
-                el.remove();
-            };
+        if (typeof window.knoepfeShareKarte === 'function') {
+            window.knoepfeShareKarte(el, {
+                titel: 'ANOMALIE EXTRAHIERT',
+                untertitel: window.missionLabels[window.currentMissionType] || window.currentMissionType,
+                icon: '⏱',
+                agentName: window.agentName,
+                belohnungZeilen: lines,
+                lat: gpsTargetLat || null,
+                lng: gpsTargetLng || null,
+                dateiname: 'mission-erfolg'
+            }, '#0ff');
         }
-
-        const fadeTimer = setTimeout(() => {
-            el.style.transition = 'opacity 1s ease-out';
-            el.style.opacity = '0';
-            setTimeout(() => el.remove(), 1000);
-        }, 6500);
     }
 
 

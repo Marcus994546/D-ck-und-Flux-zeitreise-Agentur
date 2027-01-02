@@ -170,61 +170,94 @@
         statusEl.innerText = 'Karte wird erstellt...';
 
         try {
-            let ort = null;
-            if (optionen.lat && optionen.lng) {
-                ort = await loeseOrtsnamenAuf(optionen.lat, optionen.lng);
-            }
-
-            // Mit "zeitpunkt" steht auf der Karte, wann es war (samt Uhrzeit), sonst das heutige Datum.
-            const wann = new Date(optionen.zeitpunkt || Date.now());
-            const datum = wann.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-                + (optionen.zeitpunkt ? ', ' + wann.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '');
-            const canvas = await zeichneKarte({
-                titel: optionen.titel,
-                untertitel: optionen.untertitel,
-                icon: optionen.icon,
-                agentName: optionen.agentName || window.agentName || 'AGENT',
-                belohnungZeilen: optionen.belohnungZeilen || [],
-                boxLabel: optionen.boxLabel,
-                ort: ort || optionen.ortText,
-                datum: optionen.datumText || datum
-            });
-
+            const canvas = await baueKarte(optionen);
             const ctx = canvasEl.getContext('2d');
             canvasEl.width = canvas.width;
             canvasEl.height = canvas.height;
             ctx.drawImage(canvas, 0, 0);
             statusEl.innerText = '';
 
-            const dateiname = (optionen.dateiname || 'zeitreise-karte') + '.png';
-
-            document.getElementById('sharecard-share-btn').onclick = () => {
-                canvas.toBlob(async (blob) => {
-                    const file = new File([blob], dateiname, { type: 'image/png' });
-                    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-                        try {
-                            await navigator.share({ files: [file], title: optionen.titel, text: optionen.teilText || 'Ich hab gerade eine Anomalie in Dück & Flux Zeitreise-Agentur extrahiert!' });
-                        } catch (e) { /* Nutzer hat abgebrochen - kein Fehler */ }
-                    } else {
-                        statusEl.innerText = 'Teilen auf diesem Gerät nicht verfügbar - bitte herunterladen.';
-                    }
-                }, 'image/png');
-            };
-
-            document.getElementById('sharecard-download-btn').onclick = () => {
-                canvas.toBlob((blob) => {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = dateiname;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 5000);
-                }, 'image/png');
-            };
+            document.getElementById('sharecard-share-btn').onclick = () => teileKarte(canvas, optionen, statusEl);
+            document.getElementById('sharecard-download-btn').onclick = () => speichereKarte(canvas, optionen);
         } catch (e) {
             console.error('Karte konnte nicht erstellt werden:', e);
             statusEl.innerText = '⚠ Karte konnte nicht erstellt werden - bitte erneut versuchen.';
         }
+    };
+
+    async function baueKarte(optionen) {
+        let ort = null;
+        if (optionen.lat && optionen.lng) {
+            ort = await loeseOrtsnamenAuf(optionen.lat, optionen.lng);
+        }
+
+        // Mit "zeitpunkt" steht auf der Karte, wann es war (samt Uhrzeit), sonst das heutige Datum.
+        const wann = new Date(optionen.zeitpunkt || Date.now());
+        const datum = wann.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+            + (optionen.zeitpunkt ? ', ' + wann.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '');
+        return zeichneKarte({
+            titel: optionen.titel,
+            untertitel: optionen.untertitel,
+            icon: optionen.icon,
+            agentName: optionen.agentName || window.agentName || 'AGENT',
+            belohnungZeilen: optionen.belohnungZeilen || [],
+            boxLabel: optionen.boxLabel,
+            ort: ort || optionen.ortText,
+            datum: optionen.datumText || datum
+        });
+    }
+
+    const dateinameVon = optionen => (optionen.dateiname || 'zeitreise-karte') + '.png';
+
+    function teileKarte(canvas, optionen, statusEl) {
+        canvas.toBlob(async (blob) => {
+            const file = new File([blob], dateinameVon(optionen), { type: 'image/png' });
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file], title: optionen.titel, text: optionen.teilText || 'Ich hab gerade eine Anomalie in Dück & Flux Zeitreise-Agentur extrahiert!' });
+                } catch (e) { /* Nutzer hat abgebrochen - kein Fehler */ }
+            } else {
+                statusEl.innerText = 'Teilen auf diesem Gerät nicht verfügbar - bitte herunterladen.';
+            }
+        }, 'image/png');
+    }
+
+    function speichereKarte(canvas, optionen) {
+        canvas.toBlob((blob) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = dateinameVon(optionen);
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }, 'image/png');
+    }
+
+    // Belohnungsfenster: Karte senden oder speichern, ohne sie erst zu öffnen. Das Fenster bleibt
+    // offen, bis man selbst auf SCHLIESSEN tippt.
+    window.knoepfeShareKarte = function(fenster, optionen, farbe) {
+        const stil = 'padding:10px 4px; border:1px solid ' + farbe + '; border-radius:4px; background:none; color:' + farbe + '; cursor:pointer; font-family:monospace; font-weight:bold;';
+        const block = document.createElement('div');
+        block.innerHTML = '<div style="display:flex; gap:8px; margin-top:10px;">'
+            + '<button type="button" disabled style="flex:1; ' + stil + ' opacity:0.4;">📤 SENDEN</button>'
+            + '<button type="button" disabled style="flex:1; ' + stil + ' opacity:0.4;">⬇ SPEICHERN</button></div>'
+            + '<div style="font-size:0.75em; margin-top:6px; opacity:0.8;">Karte wird erstellt...</div>'
+            + '<button type="button" style="width:100%; margin-top:8px; ' + stil + ' border-style:dashed;">SCHLIESSEN</button>';
+        const [senden, speichern, zu] = block.querySelectorAll('button');
+        const status = block.children[1];
+        zu.onclick = () => fenster.remove();
+        fenster.style.width = 'min(340px, 92vw)';
+        fenster.style.boxSizing = 'border-box';
+        fenster.appendChild(block);
+        baueKarte(optionen).then(canvas => {
+            status.innerText = '';
+            [senden, speichern].forEach(k => { k.disabled = false; k.style.opacity = '1'; });
+            senden.onclick = () => teileKarte(canvas, optionen, status);
+            speichern.onclick = () => { speichereKarte(canvas, optionen); status.innerText = 'Karte gespeichert.'; };
+        }).catch(e => {
+            console.error('Karte konnte nicht erstellt werden:', e);
+            status.innerText = '⚠ Karte konnte nicht erstellt werden.';
+        });
     };
 
     // --- Terminal-Befehl "log": echte Missions-Historie aus Firestore, mit Teilen-Button je
