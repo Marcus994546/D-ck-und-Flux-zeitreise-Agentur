@@ -1078,7 +1078,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zg'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zh'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2652,8 +2652,8 @@ document.addEventListener('click', () => {
                     seitBlock = 0;
                     let r = naechsteArt();
                     
-                    // FLUX 4400 allein verteilt wie FLUX 3000 nach dem zweiten Portal.
-                    const wie3000 = mode === 3 && !duo;
+                    // FLUX 4400 verteilt wie FLUX 3000 nach dem zweiten Portal.
+                    const wie3000 = mode === 3;
                     const stufe = wie3000 ? portale + 2 : portale;
                     let probGood = mode === 1 ? 0.70 : (mode === 2 || wie3000 ? 0.64 : 0.57); 
                     
@@ -2678,8 +2678,8 @@ document.addEventListener('click', () => {
                     // Zu zweit wird geteilt: etwas mehr Beute (Energie +60 %, Stör +25 %), die gefährlichen wie solo.
                     if (duo) {
                         const reihe = Math.max(82, 10 * speed);
-                        duoGruen += 0.6 * (probGood - 0.35) * (portale >= 6 ? 1 : (portale >= 3 ? 0.875 : 0.75));
-                        duoStoer += 0.25 * (1 - probGood + (portale < 2 ? 0.35 : 0.15));
+                        duoGruen += 0.6 * (probGood - 0.35) * (stufe >= 6 ? 1 : (stufe >= 3 ? 0.875 : 0.75));
+                        duoStoer += 0.25 * (1 - probGood + (stufe < 2 ? 0.35 : 0.15));
                         if (duoGruen >= 1) { duoGruen -= 1; objects.push({ type: 'good', x: naechstesX(25), y: -20 - reihe * 0.28, w: 25, h: 25, id: ++blockNr }); }
                         if (duoStoer >= 1) { duoStoer -= 1; objects.push({ type: 'bad', x: naechstesX(35), y: -20 - reihe * 0.75, w: 35, h: 25, id: ++blockNr }); }
                     }

@@ -8,7 +8,7 @@
     const ONLINE = 180000;    // bis zu diesem Alter des letzten Pings gilt ein Kontakt als online
     const VORLAUF = 3300;     // Zeit zwischen "angenommen" und Start (3, 2, 1)
     const FUNKSTILLE = 15000; // so lange darf vom anderen nichts kommen, bevor er als weg gilt
-    const STAND = 4;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
+    const STAND = 5;          // ändert sich die Strecke, müssen beide Handys denselben Stand haben
 
     // ---------- Leitung ----------
     let netzVersprechen = null;
