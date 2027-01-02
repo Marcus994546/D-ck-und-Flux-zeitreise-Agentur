@@ -2774,7 +2774,7 @@
         'SCANNER-PHALANX': 'Rekrutiert nach Ablauf des Zyklus einen komplett neuen Agenten (sofern das Agenten-Limit nicht bereits erreicht ist) - beide, der arbeitende und der neue Agent, kehren danach zurück. Die Grund-Zykluszeit von 24 Stunden sinkt mit dem Raum-Level um 30 Minuten pro Stufe.',
         'KI-KERNMATRIX': 'Trainiert einen zugewiesenen Agenten und lässt ihn im Level aufsteigen (normalerweise um eine Stufe, ab Raum-Level 10 gleich um zwei). Die Grund-Zykluszeit von 8 Stunden sinkt mit dem Raum-Level um 6 Minuten pro Stufe.',
         'THERMO-KOPPLER': 'Nutzt die Erdwärme der Ödnis und produziert vollkommen automatisch, ganz ohne zugewiesenen Agenten, alle 2 Stunden Credits. Die Ausbeute pro Tick steigt um 4 Credits pro Level.',
-        'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat, jederzeit nutzbar: 2000 Credits gegen 1 Materiezelle, oder 1 Materiezelle gegen 500 Credits.',
+        'TRANSFORMATOREN-STATION': 'Ein manueller Tauschautomat: 2000 Credits gegen 1 Materiezelle, oder 1 Materiezelle gegen 500 Credits. Getauscht wird am Temporalen Energie-Inverter.',
         'RENAISSANCE-GENERATOR': 'Verkauft Chronos-Zellen gegen Credits - ein reiner Verkaufsautomat, hier lassen sich keine Chronos-Zellen kaufen. Der Auszahlungsbetrag pro verkaufter Chronos-Zelle steigt mit dem Raum-Level um 500 Credits pro Stufe.',
         'ANOMALIE-DETEKTOR': 'Der Detektor macht aus kleinen Zeitrissen große Funde.<br><br>Zeitrisse tauchen ab und zu in deiner Basis auf, auch ohne diesen Raum - dann bringen sie nur 10 bis 100 Credits. Tippe einen Riss an, bevor er sich nach 2 Minuten schließt. Die Beute landet im Sammel-System.<br><br><b style="color:#c060ff;">Mit dem Detektor:</b> 100 bis 1000 Credits, pro Raum-Level 100 mehr. Ab Level 5 gibt es die Chance auf eine Materiezelle (5%, je Level 1% mehr), ab Level 10 zusätzlich 5% auf eine Chronos-Zelle.<br><br>Mit dem Holo-Zeitriss-Scanner öffnest du einmal am Tag selbst einen Riss: im Raum antippen. Ab 0 Uhr geht es wieder.',
         'QUANTEN-LABOR': 'Gibt einen passiven Bonus auf JEDE positive XP-Belohnung im Hauptterminal (nicht auf Abzüge/Strafen). Der Bonus wächst mit dem Raum-Level von 2% um jeweils 1 Prozentpunkt weiter.',
@@ -3185,13 +3185,10 @@
             return 'Aufträge aus dem Artefakt-Archiv · ' + Math.round(scaledSpurenStunden(roomLevelOf('PARADOXON-FILTER')) * 60) + 'min pro Geschichte · +200 Credits';
         }
         if (roomType === 'TRANSFORMATOREN-STATION') {
-            // Fallback-Button nur solange der Temporale Energie-Inverter (jetzt klickbar) noch
-            // nicht gekauft wurde - sonst hätten Spieler ohne dieses Möbelstück keinen Zugriff
-            // mehr auf den Tausch.
+            // Getauscht wird ausschließlich am Temporalen Energie-Inverter im Raum.
             const hatInverter = typeof inventory !== 'undefined' && (parseInt(inventory.temp_inverter) || 0) > 0;
             return '<b style="color:#ffcc00;">⚡ Interaktiver Raum</b> · ' + PASSIVE_ROOMS[roomType].text +
-                (hatInverter ? ' <span style="opacity:0.7;">(Inverter im Raum anklicken)</span>'
-                    : ' <button onclick="event.stopPropagation(); window.openTransformatorPopup();" style="margin-left:6px; padding:1px 8px; font-size:0.85em; background:#4dd0ff; color:#000; border:1px solid #4dd0ff; border-radius:3px; cursor:pointer; font-family:inherit;">⇄ TAUSCHEN</button>');
+                ' <span style="opacity:0.7;">(' + (hatInverter ? 'Inverter im Raum anklicken' : 'nur mit dem Temporalen Energie-Inverter') + ')</span>';
         }
         if (roomType === 'RENAISSANCE-GENERATOR') {
             // Gleiches Prinzip: Fallback nur, solange der Nullpunkt-Zellen-Cluster (jetzt
@@ -4932,13 +4929,7 @@ window._saveMZ = function() {
 // === TRANSFORMATOREN-STATION ===
 const menuTransStation = `
 <div id="menu-transformatoren-station" style="display:none; flex-direction:column; gap:15px;">
-    <div class="upgrade-card" style="border-color:#4dd0ff;">
-        <b style="color:#4dd0ff;">[ ENERGIE-TAUSCH ]</b>
-        <p style="font-size:0.7em; color:#aaa;">Wandelt überschüssige Credits direkt in seltene Materiezellen um.</p>
-        <button id="btn-transformator-exchange" onclick="window.exchangeCreditsForMZ()" class="btn-action-repeatable" style="background:#4dd0ff; color:#000; border:1px solid #4dd0ff;">KAUFEN: 2.000 C → 1 MZ</button>
-        <button onclick="window.sellMZForCredits()" class="btn-action-repeatable" style="background:transparent; color:#4dd0ff; border:1px solid #4dd0ff;">VERKAUFEN: 1 MZ → 500 C</button>
-    </div>
-    <div class="upgrade-card"><b>[ TEMPORALER ENERGIE-INVERTER ]</b><p style="font-size:0.7em; color:#aaa;">Fetter Kasten mit schwebenden Magnet-Isolatoren.</p><button id="btn-buy-temp-inverter" onclick="window.buyFurniture('temp_inverter', 2800)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (2800 C + 40 MZ)</button></div>
+    <div class="upgrade-card"><b>[ TEMPORALER ENERGIE-INVERTER ]</b><p style="font-size:0.7em; color:#aaa;">Fetter Kasten mit schwebenden Magnet-Isolatoren. Im Raum antippen, um Credits und Materiezellen zu tauschen.</p><button id="btn-buy-temp-inverter" onclick="window.buyFurniture('temp_inverter', 2800)" class="btn-upgrade-exec" style="background:#c0f; color:#000; border:1px solid #c0f;">KAUFEN (2800 C + 20 MZ)</button></div>
     <div class="upgrade-card"><b>[ CHRONO-VERTEILERKNOTEN ]</b><p style="font-size:0.7em; color:#aaa;">Schlanker Hologramm-Schrank.</p><button id="btn-buy-chrono-knoten" onclick="window.buyFurniture('chrono_knoten', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
     <div class="upgrade-card"><b>[ WARTUNGSDROHNE ]</b><p style="font-size:0.7em; color:#aaa;">Schwebt deaktiviert in einer Ladestation.</p><button id="btn-buy-wartungs-drohne" onclick="window.buyFurniture('wartungs_drohne', 450)" class="btn-upgrade-exec">KAUFEN (450 C)</button></div>
     <div class="upgrade-card"><b>[ PLASMA-RÖHRENLAMPE ]</b><p style="font-size:0.7em; color:#aaa;">Glasröhre mit lila Plasmafaden.</p><button id="btn-buy-lampe-trans" onclick="window.buyFurniture('lampe_trans', 150)" class="btn-upgrade-exec">KAUFEN (150 C)</button></div>
@@ -4975,12 +4966,12 @@ const oldBuyFurniture_TS = window.buyFurniture;
 window.buyFurniture = async (type, cost) => {
     if (itemsTransStation.includes(type)) {
         let current = parseInt(inventory[type])||0; if (current >= 1) return;
-        let isMZ = (type === 'temp_inverter'); let costC = cost; let costMZ = isMZ ? 40 : 0;
+        let isMZ = (type === 'temp_inverter'); let costC = cost; let costMZ = isMZ ? 20 : 0;
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
             inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]);
-        } else { let msg = isMZ ? "System: 2800 C + 40 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
+        } else { let msg = isMZ ? "System: 2800 C + 20 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_TS) oldBuyFurniture_TS(type, cost);
 };
 
