@@ -12,10 +12,37 @@
     const bild = new Image();
     bild.src = banner.src;
 
-    function foto(c, w, h, zoom, dx, dy, dunkel) {
+    // Das Foto ist klein und liegt quer. Auf hohen Bildschirmen wird es gedreht (im All gibt es kein
+    // oben), so muss es viel weniger vergrößert werden. Dazu kommen feine Sterne in voller
+    // Auflösung. Beides wird einmal zusammengesetzt und danach nur noch verschoben.
+    const RAND = 1.18;
+    function grundbild(w, h, p) {
+        const el = document.createElement('canvas');
+        const W = el.width = Math.round(w * RAND * p), H = el.height = Math.round(h * RAND * p);
+        const c = el.getContext('2d'), hoch = H > W, iw = bild.naturalWidth, ih = bild.naturalHeight;
+        const f = hoch ? Math.max(W / ih, H / iw) : Math.max(W / iw, H / ih), bw = iw * f, bh = ih * f;
+        c.imageSmoothingQuality = 'high';
+        c.translate(W / 2, H / 2);
+        if (hoch) c.rotate(Math.PI / 2);
+        c.drawImage(bild, -bw / 2, -bh / 2, bw, bh);
+        const anzahl = Math.min(1600, Math.round(w * h / 450));
+        for (let i = 0; i < anzahl; i++) {
+            let x = Math.random(), y = Math.random();
+            if (i % 3 === 0) { // ein Teil sammelt sich entlang der Galaxie (von links oben nach rechts unten im Foto)
+                x = 0.18 + Math.random() * 0.64;
+                y = 0.2 + (x - 0.18) * 0.95 + (Math.random() + Math.random() + Math.random() - 1.5) * 0.11;
+            }
+            punkt(c, (x - 0.5) * bw, (y - 0.5) * bh, zufall(0.25, 0.8) * p,
+                (Math.random() < 0.3 ? 'rgba(180,220,255,' : 'rgba(255,255,255,') + zufall(0.25, 0.85) + ')');
+        }
+        return el;
+    }
+    function foto(s, c, w, h, zoom, dx, dy, dunkel) {
         if (!bild.naturalWidth) return;
-        const f = Math.max(w / bild.naturalWidth, h / bild.naturalHeight) * zoom, bw = bild.naturalWidth * f, bh = bild.naturalHeight * f;
-        c.drawImage(bild, (w - bw) / 2 + dx, (h - bh) / 2 + dy, bw, bh);
+        const groesse = w + 'x' + h;
+        if (s.groesse !== groesse) { s.groesse = groesse; s.grund = grundbild(w, h, c.getTransform().a); }
+        const bw = w * RAND * zoom / 1.12, bh = h * RAND * zoom / 1.12;
+        c.drawImage(s.grund, (w - bw) / 2 + dx, (h - bh) / 2 + dy, bw, bh);
         if (dunkel) { c.fillStyle = 'rgba(2,4,12,' + dunkel + ')'; c.fillRect(0, 0, w, h); }
     }
     function punkt(c, x, y, r, farbe) { c.fillStyle = farbe; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
@@ -29,7 +56,7 @@
                 s.naechste = zufall(6, 15);
             },
             male(c, w, h, t, s, dt) {
-                foto(c, w, h, 1.12 + Math.sin(t / 23) * 0.04, Math.sin(t / 17) * w * 0.035, Math.cos(t / 21) * h * 0.02, 0);
+                foto(s, c, w, h, 1.12 + Math.sin(t / 23) * 0.04, Math.sin(t / 17) * w * 0.035, Math.cos(t / 21) * h * 0.02, 0);
                 for (const n of s.sterne) {
                     const a = Math.max(0, Math.sin(t * n.v + n.p));
                     punkt(c, n.x * w, n.y * h, n.r, 'rgba(255,255,255,' + (0.15 + a * 0.85) + ')');
@@ -56,7 +83,7 @@
                 s.teile = Array.from({ length: 520 }, (_, i) => ({ d: Math.pow(Math.random(), 0.8), arm: i % 4, streu: zufall(-0.35, 0.35), r: zufall(0.5, 2) }));
             },
             male(c, w, h, t, s) {
-                foto(c, w, h, 1.1, 0, 0, 0.6);
+                foto(s, c, w, h, 1.1, 0, 0, 0.6);
                 const mx = w / 2, my = h * 0.42, m = Math.max(w, h) * 0.62;
                 const g = c.createRadialGradient(mx, my, 0, mx, my, m);
                 g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.09, 'rgba(0,0,0,.9)'); g.addColorStop(0.14, 'rgba(0,255,204,.35)');
@@ -99,8 +126,10 @@
             if (!f.an()) continue;
             // Während der Kamera-Mission ist die Abdunklung weg, dann auch dieser Hintergrund.
             if (f.el === hinten) hinten.style.visibility = abdunkeln.style.display === 'none' ? 'hidden' : '';
-            const w = f.el.clientWidth, h = f.el.clientHeight, p = Math.min(1.5, window.devicePixelRatio || 1);
+            const w = f.el.clientWidth, h = f.el.clientHeight;
             if (!w || !h) continue;
+            // Volle Schärfe, bei sehr großen Bildschirmen begrenzt, damit der Speicher reicht.
+            const p = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3e6 / (w * h)));
             const groesse = w + 'x' + h;
             if (f.groesse !== groesse) {
                 f.groesse = groesse;
