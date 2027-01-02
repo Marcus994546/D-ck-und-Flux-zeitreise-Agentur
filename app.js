@@ -1100,7 +1100,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zo'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zp'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -1440,6 +1440,7 @@ window.startGlobalNotification = function() {
         document.getElementById('back-button-global').style.setProperty('display', 'block', 'important');
 
         if (window.sonderBefehl && window.sonderBefehl(cmd)) return;
+        if (window.altBefehl && window.altBefehl(cmd)) return;
 
         if (cmd === '/kontakt') {
             // Nur Administration: der unbekannte Kontakt meldet sich sofort (nur auf diesem Gerät).

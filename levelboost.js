@@ -100,7 +100,8 @@
             + '<br><span style="color:#9ab;">' + (prozent(level) >= 100 ? 'Höchste Stufe erreicht.' : 'Nächste Stufe: Level ' + naechste + ' · +' + prozent(naechste) + ' %') + '</span>'
             + (meldung ? '<br><span style="color:#ffcc00;">' + meldung + '</span>' : '');
         const rolle = huelle.querySelector('[data-teil="rolle"]'), stelle = rolle.scrollTop;
-        rolle.innerHTML = leiste(level);
+        // Unter der untersten Belohnung wartet nach dem Abholen eine Nachricht (altes-terminal.js).
+        rolle.innerHTML = leiste(level) + (geholt && geholt.includes(ENDE) && window.altNachricht ? window.altNachricht() : '');
         rolle.querySelectorAll('button[data-marke]').forEach(k => k.onclick = () => hole(Number(k.dataset.marke)));
         rolle.scrollTop = mitSprung ? 20 + Math.min(level, ENDE) / 10 * STUFE - rolle.clientHeight / 2 : stelle; // eigene Stelle in die Mitte
     }
@@ -139,6 +140,10 @@
         }
         laeuft = false;
         male(false);
+        if (marke === ENDE && geholt && geholt.includes(ENDE)) {
+            const rolle = baue().querySelector('[data-teil="rolle"]');
+            setTimeout(() => rolle.scrollTo({ top: rolle.scrollHeight, behavior: 'smooth' }), 900);
+        }
     }
 
     window.oeffneLevelBoost = function (level) {
@@ -157,6 +162,7 @@
             // Wartet eine Belohnung, gleich dorthin springen.
             const knopfOffen = baue().querySelector('button[data-marke]:not([disabled])');
             if (knopfOffen) baue().querySelector('[data-teil="rolle"]').scrollTop = knopfOffen.offsetTop - 60;
+            else if (geholt.includes(ENDE)) baue().querySelector('[data-teil="rolle"]').scrollTop = 1e6;
         }).catch(e => console.warn('Level-Belohnungen:', e));
     };
 
