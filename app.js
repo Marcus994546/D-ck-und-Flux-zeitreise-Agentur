@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102o'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102p'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2301,6 +2301,8 @@ document.addEventListener('click', () => {
                     } else { 
                         objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -20, w: 35, h: 25 });
                     }
+                    // Ab und zu ein zusätzlicher Stör-Block, etwas versetzt, damit er nicht auf dem anderen liegt.
+                    if (Math.random() < 0.15) objects.push({ type: 'bad', x: Math.random() * (canvas.width - 35), y: -60, w: 35, h: 25 });
                 }
             }
 
