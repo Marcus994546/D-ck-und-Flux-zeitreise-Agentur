@@ -112,17 +112,18 @@
             ctx.strokeStyle = 'rgba(0,255,204,0.5)';
             ctx.lineWidth = 2;
             // Ab fünf Zeilen rückt der Kasten höher und enger, damit Ort und Datum darunter frei bleiben.
-            const viele = optionen.belohnungZeilen.length > 4, boxY = viele ? 830 : 850, abstand = viele ? 43 : 46;
-            const boxH = 60 + optionen.belohnungZeilen.length * abstand;
+            const anzahl = optionen.belohnungZeilen.length, viele = anzahl > 4, boxY = viele ? 830 : 850;
+            const abstand = Math.min(viele ? 43 : 46, Math.floor((1110 - boxY - 104) / Math.max(1, anzahl - 1)));
+            const boxH = 104 + (anzahl - 1) * abstand;
             ctx.fillRect(190, boxY, 700, boxH);
             ctx.strokeRect(190, boxY, 700, boxH);
             ctx.fillStyle = '#0f8';
             ctx.font = '700 28px sans-serif';
             ctx.fillText(optionen.boxLabel || 'BELOHNUNG', 540, boxY + 44);
-            ctx.font = '400 30px sans-serif';
+            ctx.font = '400 ' + Math.min(30, abstand - 3) + 'px sans-serif';
             ctx.fillStyle = '#dfffef';
             optionen.belohnungZeilen.forEach((zeile, i) => {
-                ctx.fillText(zeile, 540, boxY + 90 + i * abstand);
+                ctx.fillText(zeile, 540, boxY + 90 + i * abstand, 670);
             });
         }
 

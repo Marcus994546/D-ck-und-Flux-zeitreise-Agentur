@@ -808,7 +808,12 @@ window.startGlobalNotification = function() {
             icon: '🚀',
             boxLabel: 'BILANZ',
             faenge: { modus: /4400/.test(b.modul) ? 3 : (/3000/.test(b.modul) ? 2 : 1), schmuggler: Number(b.schmuggler) || 0, gold: Number(b.gold) || 0 },
-            belohnungZeilen: (b.duo ? ['Score ' + b.duo + ': ' + zahlDe(b.duoScore)].concat(b.rettungen ? ['Partner gerettet: ' + b.rettungen + ' ×'] : [], b.gerettet ? ['Selbst gerettet worden: ' + b.gerettet + ' ×'] : []) : []).concat(['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : [])),
+            belohnungZeilen: b.duo ? [
+                'Du: ' + zahlDe(b.score) + '  ·  ' + b.duo + ': ' + zahlDe(b.duoScore),
+                'Portale durchquert: ' + zahlDe(b.portale),
+                'Credits: ' + zahlDe(b.credits) + '  ·  XP: ' + zahlDe(b.xp) + (b.zellen ? '  ·  Materiezellen: ' + zahlDe(b.zellen) : '')
+            ].concat(b.rettungen || b.gerettet ? [[b.rettungen ? 'Partner gerettet: ' + b.rettungen + ' ×' : '', b.gerettet ? 'Selbst gerettet: ' + b.gerettet + ' ×' : ''].filter(Boolean).join('  ·  ')] : [])
+            : ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : []),
             ortText: 'Im Zeitstrom',
             teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + zahlDe(b.score) + ' Punkte. Schaffst du mehr?',
             zeitpunkt: b.t,
@@ -1073,7 +1078,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zf'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zg'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2647,7 +2652,10 @@ document.addEventListener('click', () => {
                     seitBlock = 0;
                     let r = naechsteArt();
                     
-                    let probGood = mode === 1 ? 0.70 : (mode === 2 ? 0.64 : 0.57); 
+                    // FLUX 4400 allein verteilt wie FLUX 3000 nach dem zweiten Portal.
+                    const wie3000 = mode === 3 && !duo;
+                    const stufe = wie3000 ? portale + 2 : portale;
+                    let probGood = mode === 1 ? 0.70 : (mode === 2 || wie3000 ? 0.64 : 0.57); 
                     
                     if (r < 0.25) { 
                         let variant = Math.floor(zufall() * 2);
@@ -2657,12 +2665,12 @@ document.addEventListener('click', () => {
                     } else if (r < probGood) { 
                         // Grüne Felder: anfangs 3 von 4, ab dem 3. Portal 7 von 8, ab dem 6. alle. Sonst bleibt die Stelle frei.
                         gruenNr++;
-                        if (portale >= 6 || gruenNr % (portale >= 3 ? 8 : 4) !== 0) objects.push({ type: 'good', x: naechstesX(25), y: -20, w: 25, h: 25, id: ++blockNr });
+                        if (stufe >= 6 || gruenNr % (stufe >= 3 ? 8 : 4) !== 0) objects.push({ type: 'good', x: naechstesX(25), y: -20, w: 25, h: 25, id: ++blockNr });
                     } else { 
                         objects.push({ type: 'bad', x: naechstesX(35), y: -20, w: 35, h: 25, id: ++blockNr });
                     }
                     // Zusätzliche Stör-Blöcke, halb versetzt zwischen den anderen - in den ersten zwei Portalen häufiger.
-                    zusatzStoer += portale < 2 ? 0.35 : 0.15;
+                    zusatzStoer += stufe < 2 ? 0.35 : 0.15;
                     if (zusatzStoer >= 1) {
                         zusatzStoer -= 1;
                         objects.push({ type: 'bad', x: naechstesX(35), y: -20 - Math.max(82, 10 * speed) / 2, w: 35, h: 25, id: ++blockNr });
