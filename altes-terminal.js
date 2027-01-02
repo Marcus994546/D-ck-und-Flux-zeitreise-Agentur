@@ -10,8 +10,23 @@
 
     window.zusatzBefehle = () => frei() && window.altTexte ? [window.altTexte.befehl] : [];
 
+    // Belohnung am Ende: das Design "Patina" fürs eigene Terminal (hintergrund.js bietet es an).
+    const patinaSchluessel = () => 'patina_' + String(window.agentName || '').toLowerCase();
+    const patinaFreigeben = () => localStorage.setItem(patinaSchluessel(), 'true');
+    window.patinaFrei = () => !!window.agentName && localStorage.getItem(patinaSchluessel()) === 'true';
+    // Auf einem zweiten Gerät steht der Abschluss nur im Profil.
+    window.pruefePatina = async function () {
+        if (!window.agentName || window.patinaFrei()) return false;
+        try {
+            const s = await window.getDoc(profil());
+            if (!(s.exists() && s.data().altTerminal && s.data().altTerminal.ende)) return false;
+            patinaFreigeben();
+            return true;
+        } catch (e) { return false; }
+    };
+
     const profil = () => window.doc(window.db, 'agenten', window.agentSlug(window.agentName));
-    const neu = () => ({ drucker: false, antenne: false, gefunden: false });
+    const neu = () => ({ drucker: false, antenne: false, gefunden: false, oben: false, rad: false, namen: false, ende: false });
     let stand = neu();
 
     async function lade() {
@@ -147,13 +162,14 @@
             if (anzeige) anzeige.innerHTML = '<div style="color:#9fe89f; font-family:monospace; text-align:center; margin-top:10vh;">[ KEIN SIGNAL ]<br>&gt; Ohne Verbindung bleibt es dunkel.</div>';
             return;
         }
-        window.altApi = { stand, speichere, zurueck, spieler: String(window.agentName || '') };
+        if (stand.ende) patinaFreigeben();
+        window.altApi = { stand, speichere, zurueck, belohnung: patinaFreigeben, spieler: String(window.agentName || '') };
         fenster = document.createElement('iframe'); // jedes Mal neu, damit der Verlauf sauber bleibt
         fenster.id = 'alt-terminal';
         fenster.className = 'top-level';
         fenster.title = 'Altes Terminal';
         const geladen = new Promise(fertig => { fenster.onload = fertig; setTimeout(fertig, 7000); });
-        fenster.src = 'modell0.html?v=20270102zz';
+        fenster.src = 'modell0.html?v=20270102zza';
         document.body.appendChild(fenster);
         await Promise.all([geladen, warte(450)]); if (abgebrochen()) return;
         jahr.style.opacity = zeile.style.opacity = '0';
@@ -217,6 +233,9 @@
                 stand = neu();
                 speichere();
                 localStorage.removeItem(testSchluessel());
+                localStorage.removeItem(patinaSchluessel());
+                localStorage.removeItem('design');
+                document.body.classList.remove('patina');
                 melde('[ TEST ] Kapitel zurückgesetzt.');
             }
             return true;

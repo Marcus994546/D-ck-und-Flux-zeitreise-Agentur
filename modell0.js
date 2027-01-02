@@ -34,13 +34,20 @@
     const zurueckKnopf = () => knopf('ZURÜCK', 'start');
     const blatt = (titel, inhalt) => '<div style="text-align:left;">[ ' + titel + ' ]<br><br>' + inhalt + '</div>';
 
+    const finale = window.altFinale({
+        T, stand, api, male, knopf, zurueckKnopf, blatt, text, esc, brumm, merke, $,
+        bild: art => bild(art), uhrGeht: () => uhrGeht(),
+        takt: (fn, ms) => { clearInterval(takt); takt = setInterval(fn, ms); }
+    });
+    const F = T.finale;
+
     // ---------- Startseite ----------
     function start() {
         male('<h2>Zentral-Terminal</h2>'
             + '<p style="margin-bottom: 15px;">Willkommen zurück, Agent ' + esc(T.name) + '.</p>'
             + '<div style="margin-top: 10px; border-top: 1px solid var(--neon-color); padding-top: 10px;">'
             + '<div style="font-size: 0.6em; text-align: left; opacity: 0.6; margin-bottom: 5px;">PROTOKOLLE:</div>'
-            + '<div style="max-height: 80px; overflow-y: auto;">' + T.start.map(l => '<div class="log-entry">' + text(l) + '</div>').join('') + '</div></div>'
+            + '<div style="max-height: 80px; overflow-y: auto;">' + (stand.ende ? F.startProtokoll : T.start).map(l => '<div class="log-entry">' + text(l) + '</div>').join('') + '</div></div>'
             + '<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">'
             + '<button class="mission-master-btn" style="margin: 0; padding: 10px;" data-tu="missionen">MISSIONEN</button>'
             + '<button class="mission-master-btn" style="margin: 0; padding: 10px;" data-tu="basis">AGENTUR-BASIS</button></div>');
@@ -50,16 +57,19 @@
     const meldungsfeld = '<div data-meldung style="min-height:3.5em; margin:10px 0;"></div>';
     function missionen() {
         male('<h3>Missionsauswahl</h3><div style="display:flex; flex-direction:column; gap:12px;">'
-            + T.missionen.map((m, i) => knopf(esc(m.titel), 'mission' + i)).join('') + '</div>' + meldungsfeld + zurueckKnopf());
+            + T.missionen.map((m, i) => knopf(esc(m.titel), 'mission' + i)).join('') + (stand.gefunden ? knopf(esc(F.turm), 'turm') : '') + '</div>' + meldungsfeld + zurueckKnopf());
     }
     function basis() {
-        male('<h3>Agentur-Basis</h3><p>' + text(T.basis) + '</p>' + zurueckKnopf());
+        male('<h3>Agentur-Basis</h3><p>' + text(stand.ende ? F.basisEnde : T.basis) + '</p>'
+            + (stand.gefunden && !stand.ende ? '<div class="eintrag">' + text(F.begehung) + '</div>' : '') + zurueckKnopf());
     }
     function flux() {
-        male('<h3>Flux-Kopplung</h3><p>' + text(T.flux) + '</p>' + zurueckKnopf());
+        if (stand.gefunden && !stand.rad) return finale.kopplung();
+        male('<h3>Flux-Kopplung</h3><p>' + text(stand.ende ? F.fluxEnde : T.flux) + '</p>' + zurueckKnopf());
     }
     function status() {
-        male('<h3>System-Diagnose</h3><p style="text-align:left; line-height:1.4;">' + T.status.map(text).join('<br>') + '</p>'
+        male('<h3>System-Diagnose</h3><p style="text-align:left; line-height:1.4;">' + (stand.ende ? F.statusEnde.concat(stand.drucker ? [] : T.status.slice(4)) : T.status).map(text).join('<br>') + '</p>'
+            + (stand.gefunden && !stand.ende ? '<div class="eintrag">' + F.wartung.map(text).join('<br>') + '</div>' : '')
             + meldungsfeld + knopf('SYSTEM RESET', 'reset') + zurueckKnopf());
     }
     function einstellungen() {
@@ -71,17 +81,16 @@
     function netzwerk() {
         if (!stand.antenne) return antenne();
         let getrennt = false; // was danach geschrieben wurde, kam nie an
-        male(blatt('KOMM-LINK', T.chat.map(([wer, satz]) => {
+        male(blatt('KOMM-LINK', (stand.ende ? T.chat.concat(F.chat) : T.chat).map(([wer, satz]) => {
             if (wer === 'system') {
-                getrennt = true;
+                getrennt = !getrennt; // der zweite Hinweis stellt die Verbindung wieder her
                 return '<div style="margin:16px 0; padding:7px 0; text-align:center; font-size:0.75em; letter-spacing:1px; color:#c08a72; border-top:1px dashed rgba(192,138,114,0.5); border-bottom:1px dashed rgba(192,138,114,0.5);">' + text(satz) + '</div>';
             }
             const ich = wer === 'ich';
             return '<div class="eintrag" style="margin-' + (ich ? 'left' : 'right') + ':14%; ' + (ich ? '' : 'border-style:dashed;') + '">'
                 + '<div style="opacity:0.6; font-size:0.85em;">' + (ich ? esc(T.name) : 'ZENTRALE') + '</div>' + text(satz)
                 + (getrennt ? '<div style="margin-top:6px; text-align:right; font-size:0.8em; color:#c08a72;">nicht zugestellt</div>' : '') + '</div>';
-        }).join('') + '<div style="margin:16px 0 8px; opacity:0.6;">[ MITSCHNITTE ]</div>'
-            + T.sender.map(s => '<div class="eintrag">' + text(s.text) + '</div>').join('') + zurueckKnopf()), true);
+        }).join('') + zurueckKnopf()), true);
     }
     function antenne() {
         male(blatt('KOMM-LINK', 'Kein Empfang. Die Antenne hat sich verstellt.<br><br>'
@@ -124,13 +133,14 @@
 
     let nacht = null;
     function protokoll() {
-        const tage = stand.gefunden ? T.protokoll.concat([T.nachName]) : T.protokoll;
+        const tage = T.protokoll.slice();
+        if (stand.gefunden) tage.push({ tag: T.nachName.tag, zeilen: T.nachName.zeilen.concat([F.hinweis]) });
+        if (stand.ende) tage.push(F.tag20);
         if (nacht === null || nacht >= tage.length) nacht = tage.length - 1;
         const pfeil = (zeichen, tu) => '<button data-tu="' + tu + '" style="flex:none; width:46px; margin:0; padding:2px 0;">' + zeichen + '</button>';
         male('<div style="text-align:left;"><div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">'
             + pfeil('‹', 'vorher') + '<span style="font-size:1.25em;">' + esc(tage[nacht].tag) + '</span>' + pfeil('›', 'nachher') + '</div>'
-            + tage[nacht].zeilen.map(([z, t]) => '<div class="log-entry" style="margin-bottom:6px;"><span style="opacity:0.55;">[' + z + ']</span> ' + text(t) + '</div>').join('')
-            + (stand.gefunden && nacht === tage.length - 1 ? '<div style="opacity:0.55; margin-top:14px; text-align:center;">' + esc(T.weiter) + '</div>' : '') + '</div>', true);
+            + tage[nacht].zeilen.map(([z, t]) => '<div class="log-entry" style="margin-bottom:6px;"><span style="opacity:0.55;">[' + z + ']</span> ' + text(t) + '</div>').join('') + '</div>', true);
     }
 
     // Kinderzeichnungen in Wachsstift
@@ -144,14 +154,23 @@
                 + strich('M185 72 L176 55 M185 72 L168 80', '#8c2f1d', 3) + '<text x="185" y="112" text-anchor="middle" font-family="Caveat, cursive" font-size="17" fill="#8c2f1d">13!</text>'
                 + mensch(45, 45, 105, '#3c4a6b') + mensch(100, 80, 70, '#8c2f1d') + strich('M55 91 L86 103', '#3c4a6b') + strich('M8 152 Q70 147 142 153', '#55702f', 3) + '</svg>';
         }
+        if (art === 'kerze') {
+            return '<svg viewBox="0 0 240 150">' + mensch(70, 40, 100, '#3c4a6b') + strich('M150 140 L150 92 M136 140 L164 140', '#6b3f1a', 4) + strich('M150 88 Q136 74 150 52 Q164 74 150 88', '#c07a1d', 3)
+                + mensch(196, 70, 70, '#8c2f1d', true) + '</svg>';
+        }
         let leute = '';
+        if (art === 'alle') {
+            const FARBEN = ['#3c4a6b', '#8c2f1d', '#55702f', '#6b3f1a'];
+            for (let i = 0; i < 12; i++) leute += mensch(22 + (i % 6) * 39, 24 + Math.floor(i / 6) * 70, 56, FARBEN[i % 4]);
+            return '<svg viewBox="0 0 240 150">' + leute + '</svg>';
+        }
         for (let i = 0; i < 12; i++) leute += mensch(22 + (i % 6) * 39, 24 + Math.floor(i / 6) * 70, 56, '#4a3514', [1, 2, 4, 5, 7, 9, 10].includes(i));
         return '<svg viewBox="0 0 240 150">' + leute + '</svg>';
     }
 
     function flugbericht() {
         if (!stand.drucker) return rueckwand();
-        male(blatt('FLUGBERICHTE', T.flugberichte.map(b => '<div class="eintrag"><div class="offen">' + esc(b.titel) + '</div><div>' + esc(b.zeit) + '</div><div>' + text(b.text) + '</div></div>').join('')
+        male(blatt('FLUGBERICHTE', (stand.ende ? T.flugberichte.concat([F.flug]) : T.flugberichte).map(b => '<div class="eintrag"><div class="offen">' + esc(b.titel) + '</div><div>' + esc(b.zeit) + '</div><div>' + text(b.text) + '</div></div>').join('')
             + T.bilder.map(b => '<div class="papier"><div>' + esc(b.kopf) + '</div>' + bild(b.bild) + '<div>' + esc(b.satz) + '</div><div class="kind">' + esc(b.zeichen) + '</div></div>').join('') + zurueckKnopf()), true);
     }
 
@@ -195,6 +214,7 @@
 
     function befehl(cmd) {
         if (cmd === 'zurück' || cmd === 'zurueck') return api.zurueck();
+        if (finale.befehl(cmd)) return;
         if (cmd === 'log') return log();
         if (cmd === 'protokoll') { nacht = null; return protokoll(); }
         if (cmd === 'flugbericht' || cmd === 'flugberichte') return flugbericht();
@@ -218,12 +238,13 @@
     const melde = satz => { const m = $('content-body').querySelector('[data-meldung]'); if (m) m.innerHTML = text(satz); };
     const AKTIONEN = {
         start, missionen, basis,
+        turm: () => finale.turmMission(),
         vorher: () => { if (nacht > 0) nacht--; protokoll(); },
         nachher: () => { nacht++; protokoll(); },
         reset: () => melde(T.reset),
         musik: () => melde(T.musik),
         klick: () => melde(T.klick),
-        profil: () => melde(T.profil)
+        profil: () => melde(stand.ende ? F.profil : T.profil)
     };
     $('content-body').addEventListener('click', e => {
         const k = e.target.closest('[data-tu]');
@@ -239,10 +260,11 @@
     $('zahnrad').onclick = einstellungen;
     $('back-button-global').onclick = start;
 
-    // Die Uhr kommt nie über 23:47 hinaus.
-    let sekunden = 23 * 3600 + 46 * 60;
+    // Die Uhr kommt nie über 23:47 hinaus - bis alle wieder da sind.
+    let sekunden = stand.ende ? 23 * 3600 + 48 * 60 : 23 * 3600 + 46 * 60, geht = !!stand.ende;
+    function uhrGeht() { geht = true; sekunden = 23 * 3600 + 48 * 60; }
     const uhr = () => {
-        sekunden = sekunden >= 23 * 3600 + 47 * 60 ? 23 * 3600 + 46 * 60 : sekunden + 1;
+        sekunden = !geht && sekunden >= 23 * 3600 + 47 * 60 ? 23 * 3600 + 46 * 60 : sekunden + 1;
         $('clock').textContent = new Date(sekunden * 1000).toISOString().slice(11, 19) + ' TX';
     };
     uhr();
@@ -257,5 +279,6 @@
     };
     setTimeout(window.aufwachen, 5000); // falls das Wecken ausbleibt
 
+    if (stand.ende) document.body.classList.add('heil');
     start();
 })();

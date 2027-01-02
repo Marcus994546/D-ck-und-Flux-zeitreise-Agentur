@@ -1,0 +1,63 @@
+/* Das Design "Patina" fürs eigene Terminal: die Belohnung aus dem alten Terminal. Wirkt nur mit
+   body.patina (hintergrund.js). Wie modell0.css, aber heil: nichts hängt schief, nichts ist tot.
+   Knöpfe und Levelanzeige, die gerade blinken, behalten ihre Warnfarben. */
+body.patina {
+    --neon-color: #93d3bf;
+    --messing: #a58a55;
+    --messing-hell: #d6c290;
+    --bg-dark: #0c1516;
+    --glow: 0 0 9px rgba(104, 196, 170, 0.34);
+    --patina-staub: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.80 0 0 0 0 0.76 0 0 0 0 0.62 0 0 0 2 -1.12'/></filter><rect width='180' height='180' filter='url(%23f)'/></svg>");
+    --patina-gruen: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.017 0.028' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.26 0 0 0 0 0.60 0 0 0 0 0.50 0 0 0 0.75 -0.34'/></filter><rect width='300' height='300' filter='url(%23f)'/></svg>");
+    --patina-anlauf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.024' numOctaves='4' seed='29' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.36 0 0 0 0 0.15 0 0 0 0.85 -0.41'/></filter><rect width='260' height='260' filter='url(%23f)'/></svg>");
+}
+body.patina .portal-container {
+    border: 3px solid transparent; border-radius: 16px;
+    background:
+        linear-gradient(90deg, rgba(12, 22, 23, 0) 0, rgba(12, 22, 23, 0.9) 9%, rgba(12, 22, 23, 0.9) 91%, rgba(12, 22, 23, 0) 100%) padding-box,
+        var(--patina-anlauf) padding-box,
+        var(--patina-gruen) padding-box,
+        linear-gradient(180deg, #111e1f, #0a1314 60%, #0d1715) padding-box,
+        linear-gradient(162deg, #a9e4d1 0%, #5b998a 14%, #3b5a52 26%, #a58a55 38%, #7a6a44 48%, #5b998a 62%, #33524a 72%, #a58a55 82%, #33524a 92%, #a9e4d1 100%) border-box;
+    box-shadow: 0 0 0 1px #000, 0 0 26px rgba(91, 153, 138, 0.25), 0 18px 40px rgba(0, 0, 0, 0.75);
+}
+body.patina header { background: linear-gradient(100deg, #0b2626 0%, #215a52 42%, #56703f 72%, #7a5a2c 100%) top / 100% 100px no-repeat; }
+body.patina .banner-bild { mix-blend-mode: luminosity; opacity: 0.95; border-bottom: 1px solid var(--messing); }
+body.patina h1 { text-shadow: 0 -1px 0 #000, 0 1px 0 rgba(214, 194, 144, 0.22), var(--glow) !important; }
+body.patina .system-time { color: var(--messing-hell); }
+
+body.patina .xp-wrapper:not(.belohnung-wartet) .lvl-badge { color: var(--messing-hell); border-color: var(--messing); background: linear-gradient(#1d1b12, #100f0a); }
+body.patina .xp-wrapper:not(.belohnung-wartet) .xp-container { border-color: rgba(165, 138, 85, 0.65); background: linear-gradient(#02080a, #0c1718); }
+body.patina .xp-bar { box-shadow: none; background: repeating-linear-gradient(90deg, transparent 0 11px, #050c0d 11px 13px), linear-gradient(#7fc4b0, #397568 55%, #285248); }
+body.patina .xp-text { color: #e9e4cf; }
+
+body.patina nav { background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1)); border-top: 1px solid rgba(165, 138, 85, 0.3); border-bottom: 1px solid rgba(165, 138, 85, 0.3); }
+body.patina nav button, body.patina .modell-btn, body.patina #back-button-global {
+    border-radius: 5px; border-color: rgba(91, 153, 138, 0.6); border-top-color: rgba(190, 225, 210, 0.55);
+    background-image: radial-gradient(ellipse 72% 85% at 50% 48%, rgba(21, 38, 36, 0.96) 42%, rgba(21, 38, 36, 0) 100%), var(--patina-anlauf), var(--patina-gruen), linear-gradient(180deg, #1c302e, #122120 55%, #0d1818);
+}
+body.patina nav button:not(.alert-pulse):not(.status-warn-pulse) { color: var(--neon-color); box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), inset 0 -9px 14px rgba(0, 0, 0, 0.42), 0 3px 0 #040808, 0 6px 10px rgba(0, 0, 0, 0.55); }
+body.patina #back-button-global { color: var(--neon-color); }
+
+body.patina #anzeige {
+    margin: 7px 8px 0; border-radius: 10px; border: 1px solid rgba(91, 153, 138, 0.28); border-top-color: #000; border-bottom-color: rgba(214, 194, 144, 0.28);
+    background: linear-gradient(180deg, #071112 0%, #071112 80%, rgba(7, 17, 18, 0.35) 100%), var(--patina-staub), linear-gradient(#071112, #071112);
+    box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.88), inset 0 3px 8px #000;
+}
+body.patina .mission-master-btn {
+    color: var(--neon-color); border: 1px solid rgba(91, 153, 138, 0.65); text-shadow: var(--glow);
+    background:
+        linear-gradient(var(--messing), var(--messing)) left top / 16px 2px no-repeat, linear-gradient(var(--messing), var(--messing)) left top / 2px 16px no-repeat,
+        linear-gradient(var(--messing), var(--messing)) right bottom / 16px 2px no-repeat, linear-gradient(var(--messing), var(--messing)) right bottom / 2px 16px no-repeat,
+        radial-gradient(ellipse 70% 100% at 50% 50%, rgba(17, 31, 30, 0.96) 45%, rgba(17, 31, 30, 0) 100%), var(--patina-anlauf), var(--patina-gruen), linear-gradient(180deg, #172927, #0b1516);
+    box-shadow: inset 0 1px 0 rgba(214, 194, 144, 0.14), 0 3px 0 #040808, 0 6px 12px rgba(0, 0, 0, 0.5);
+}
+body.patina #terminal-input-area { border: 1px solid rgba(91, 153, 138, 0.35); border-top-color: #000; border-bottom-color: rgba(214, 194, 144, 0.45); background: #050b0c; box-shadow: inset 0 3px 9px #000; }
+body.patina #term-prefix { color: var(--messing-hell); }
+body.patina #terminal-input-field { color: var(--neon-color); }
+body.patina footer { color: #b39d6c; opacity: 0.7; }
+
+body.patina #tastatur { background: radial-gradient(ellipse at 50% 30%, #0c1a1a, #04090a 75%) !important; }
+body.patina #tastatur button { color: var(--neon-color) !important; border: 1px solid rgba(91, 153, 138, 0.5) !important; border-top-color: rgba(190, 225, 210, 0.42) !important; border-radius: 6px !important; background: linear-gradient(180deg, #1a2d2b, #0e1a1a) !important; box-shadow: 0 3px 0 #030707 !important; }
+body.patina #tastatur button.gedrueckt { translate: 0 2px; background: #2c4e47 !important; box-shadow: none !important; }
+body.patina #tastatur div, body.patina #tastatur span { border-color: rgba(165, 138, 85, 0.55) !important; }

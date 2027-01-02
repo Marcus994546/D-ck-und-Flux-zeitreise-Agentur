@@ -6,6 +6,10 @@
     let wahl = { art: 'bild', hinten: true, oben: true };
     try { wahl = { ...wahl, ...JSON.parse(localStorage.getItem(SPEICHER)) }; } catch (e) {}
 
+    // Design des Terminals: "Patina" gibt es erst nach dem alten Terminal.
+    const design = () => localStorage.getItem('design') === 'patina';
+    if (design()) document.body.classList.add('patina');
+
     const banner = document.querySelector('img.banner-bild');
     const abdunkeln = document.querySelector('.background-overlay');
     if (!banner || !abdunkeln) return;
@@ -172,6 +176,11 @@
             + knopf('bild', 'STANDARD (NUR BILD)') + knopf('galaxie', 'LEBENDE GALAXIE') + knopf('wirbel', 'WIRBEL')
             + '<div style="margin:14px 0 4px; font-family:monospace; font-size:0.8em; color:#aaa;">Wo soll es sich bewegen?</div>'
             + schalter('hinten', 'HINTERGRUND') + schalter('oben', 'OBERES BILD')
+            + (window.patinaFrei && window.patinaFrei()
+                ? '<div style="margin:14px 0 4px; font-family:monospace; font-size:0.8em; color:#aaa;">Design des Terminals</div>'
+                    + [['neu', 'NEU'], ['patina', 'PATINA']].map(([wert, name]) => '<button class="modell-btn" data-design="' + wert + '" style="margin:6px 0;'
+                        + ((design() ? 'patina' : 'neu') === wert ? ' background:#0fc; color:#05070c; border-color:#0fc; font-weight:bold;' : '') + '">' + name + '</button>').join('')
+                : '')
             + '<button class="modell-btn" data-fertig style="margin:14px 0 0;">FERTIG</button>';
     }
 
@@ -186,7 +195,10 @@
                 const b = e.target.closest('button');
                 if (e.target === popup || (b && 'fertig' in b.dataset)) { window.schliesseHintergrund(); return; }
                 if (!b) return;
-                if (b.dataset.art) {
+                if (b.dataset.design) {
+                    try { localStorage.setItem('design', b.dataset.design); } catch (err) {}
+                    document.body.classList.toggle('patina', b.dataset.design === 'patina');
+                } else if (b.dataset.art) {
                     // Wer vorher beides ausgeschaltet hatte, soll beim Wählen auch etwas sehen.
                     if (!wahl.hinten && !wahl.oben) wahl.hinten = wahl.oben = true;
                     wahl.art = b.dataset.art;
@@ -199,6 +211,7 @@
         }
         fuelle();
         popup.style.display = 'flex';
+        if (window.pruefePatina) window.pruefePatina().then(neu => { if (neu) fuelle(); });
     };
     window.schliesseHintergrund = function () {
         if (popup) popup.style.display = 'none';

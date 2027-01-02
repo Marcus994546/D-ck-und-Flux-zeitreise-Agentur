@@ -141,3 +141,24 @@ body.wach .portal-container > footer, body.wach .portal-container > .ecke { anim
 @keyframes zuenden { 0% { opacity: 0; filter: brightness(3); } 18% { opacity: 0.85; filter: brightness(2.4); } 28% { opacity: 0.08; } 46% { opacity: 0.9; filter: brightness(1.7); } 58% { opacity: 0.35; } 100% { opacity: 1; filter: none; } }
 body.wach .halterung #netzwerk-nav-btn { animation: losreissen 1.5s 2.25s both ease-in-out; }
 @keyframes losreissen { 0% { transform: rotate(0) translate(0, 0); } 16% { transform: rotate(27deg) translate(2px, 5px); } 34% { transform: rotate(1deg) translate(0, 1px); } 52% { transform: rotate(18deg) translate(1px, 3px); } 70% { transform: rotate(6deg) translate(1px, 2px); } 85% { transform: rotate(12deg) translate(1px, 2px); } 100% { transform: rotate(10deg) translate(1px, 2px); } }
+
+/* ---------- Finale: Uhrwerk, Namen, Rückkehr ---------- */
+.werk { display: block; width: 100%; max-width: 250px; margin: 4px auto 8px; fill: none; stroke: #7fb4a4; stroke-width: 2; stroke-linejoin: round; }
+.werk .kranz { fill: rgba(91, 153, 138, 0.16); }
+.werk .griff { fill: transparent; stroke: none; cursor: pointer; }
+.werk .rad { transform-box: fill-box; transform-origin: center; animation: raddrehen 7s linear infinite; }
+.werk .rad.gegen { animation-direction: reverse; animation-duration: 4.5s; }
+.werk .rad.fremd { animation-play-state: paused; animation-duration: 3s; }
+.werk.um47 .rad.fremd { animation-play-state: running; }
+.werk.um47 .rad.schlag, .werk.steht .rad { animation-play-state: paused !important; }
+.werk .gewaehlt { stroke: #d6c290; }
+.werk .gewaehlt .kranz { fill: rgba(214, 194, 144, 0.25); }
+@keyframes raddrehen { to { transform: rotate(360deg); } }
+.namenszug { flex: 1 0 28%; padding: 9px 4px; font-family: 'Orbitron', monospace; font-size: 12px; color: #93d3bf; background: #0b1617; border: 1px solid rgba(91, 153, 138, 0.45); border-radius: 4px; cursor: pointer; }
+.namenszug.an { color: #101409; background: #d6c290; border-color: #d6c290; }
+.erscheint { animation: erscheinen 1.6s both; }
+@keyframes erscheinen { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Alles wieder heil: der Knopf sitzt, alle Buchstaben leuchten */
+body.heil .halterung #netzwerk-nav-btn { transform: none !important; animation: none !important; }
+body.heil .halterung::before { background: radial-gradient(circle at 35% 30%, #d6c290, #4f3f24 75%); z-index: 4; }
+body.heil h1.titel i { color: var(--neon-color) !important; text-shadow: var(--glow) !important; animation: none !important; }
