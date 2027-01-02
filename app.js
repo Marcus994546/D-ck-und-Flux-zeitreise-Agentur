@@ -1059,7 +1059,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102u'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102v'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2511,7 +2511,7 @@ document.addEventListener('click', () => {
             if (getroffen || s.y > canvas.height + 50) {
                 schmuggler = null;
                 if (s.gold) goldAb = totalScore + 3000 + Math.random() * 3000;
-                else schmugglerAb = totalScore + 1500 + Math.random() * 2000;
+                else schmugglerAb = totalScore + 2500 + Math.random() * 2500;
             }
         }
         
