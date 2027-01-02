@@ -5382,7 +5382,7 @@ const menuForge = `
         <b style="color:#c060ff;">[ ZEITREISE-KREISLAUF ]</b>
         <div id="forge-journey-status" style="font-size:0.75em; color:#aaa; margin-top:6px;">Kein Agent anwesend.</div>
     </div>
-    <div class="upgrade-card" style="border-color:#0ff;"><b style="color:#0ff;">[ ZEITMASCHINEN-KERN ]</b><p style="font-size:0.7em; color:#aaa;">Rotierender Ringkern mit pulsierendem Energiezentrum - das Herzstück der Schmiede.</p><button id="btn-buy-zeitmaschinen-kern" onclick="window.buyFurniture('zeitmaschinen_kern', 3500)" class="btn-upgrade-exec" style="background:#0ff; color:#000; border:1px solid #0ff;">KAUFEN (3500 C + 50 MZ)</button></div>
+    <div class="upgrade-card" style="border-color:#0ff;"><b style="color:#0ff;">[ ZEITMASCHINEN-KERN ]</b><p style="font-size:0.7em; color:#aaa;">Rotierender Ringkern mit pulsierendem Energiezentrum - das Herzstück der Schmiede.</p><button id="btn-buy-zeitmaschinen-kern" onclick="window.buyFurniture('zeitmaschinen_kern', 3500)" class="btn-upgrade-exec" style="background:#0ff; color:#000; border:1px solid #0ff;">KAUFEN (3500 C + 30 MZ)</button></div>
     <div class="upgrade-card"><b>[ HOLO-PROJEKTOR ]</b><p style="font-size:0.7em; color:#aaa;">Projiziert eine flackernde, rotierende Zeitstrom-Sphäre. Antippen öffnet das Zeitreise-Terminal.</p><button id="btn-buy-holo-projektor" onclick="window.buyFurniture('holo_projektor', 1300)" class="btn-upgrade-exec">KAUFEN (1300 C)</button></div>
     <div class="upgrade-card"><b>[ ENERGIE-BOGEN-GENERATOR ]</b><p style="font-size:0.7em; color:#aaa;">Zwei Ladeknoten mit ständig überspringenden Energiebögen.</p><button id="btn-buy-energie-bogen" onclick="window.buyFurniture('energie_bogen', 950)" class="btn-upgrade-exec">KAUFEN (950 C)</button></div>
     <div class="upgrade-card"><b>[ CHRONO-LEUCHTE ]</b><p style="font-size:0.7em; color:#aaa;">Deckenring mit rotierendem Lichtband.</p><button id="btn-buy-chrono-leuchte" onclick="window.buyFurniture('chrono_leuchte', 280)" class="btn-upgrade-exec">KAUFEN (280 C)</button></div>
@@ -5425,12 +5425,12 @@ const oldBuyFurniture_VS = window.buyFurniture;
 window.buyFurniture = async (type, cost) => {
     if (itemsForge.includes(type)) {
         let current = parseInt(inventory[type])||0; if (current >= 1) return;
-        let isMZ = (type === 'zeitmaschinen_kern'); let costC = cost; let costMZ = isMZ ? 50 : 0;
+        let isMZ = (type === 'zeitmaschinen_kern'); let costC = cost; let costMZ = isMZ ? 30 : 0;
         if (gameState.credits >= costC && gameState.materieZellen >= costMZ) {
             gameState.credits -= costC; document.getElementById('display-credits').innerText = gameState.credits;
             if (isMZ) { gameState.materieZellen -= costMZ; document.getElementById('display-mz').innerText = gameState.materieZellen; window._saveMZ(); }
             inventory[type] = current + 1; window.updateAusbauButtons(); window.spawnFurniture(type, inventory[type]); renderForgeStatus();
-        } else { let msg = isMZ ? "System: 3500 C + 50 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
+        } else { let msg = isMZ ? "System: 3500 C + 30 MZ benötigt." : "System: Credits unzureichend."; if(typeof showCustomAlert === 'function') showCustomAlert(msg); }
     } else if (oldBuyFurniture_VS) oldBuyFurniture_VS(type, cost);
 };
 
