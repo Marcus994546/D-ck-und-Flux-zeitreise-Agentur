@@ -511,16 +511,8 @@
                 KONTAKT
             </button>
 
-            <button class="modell-btn" style="border-color: #0af; color: #0af; margin-top: 15px;" onclick="window.f_changePasswordStep1()">
-                PASSWORT ÄNDERN
-            </button>
-
-            <button class="modell-btn" style="border-color: #ff8800; color: #ff8800; margin-top: 15px;" onclick="window.f_logout_confirm()">
-                AGENTEN ABMELDEN
-            </button>
-            
-            <button class="modell-btn" style="border-color: #f44; color: #f44; border-style: dashed; margin-top: 10px; font-size: 0.7em;" onclick="window.deleteAgentProfile()">
-                PROFIL ENDGÜLTIG TERMINIEREN
+            <button class="modell-btn" style="border-color: #ff8800; color: #ff8800; margin-top: 15px;" onclick="window.oeffneProfilFenster()">
+                PROFIL
             </button>
             
             <hr style="border-color: rgba(0, 255, 204, 0.2); margin: 20px 0;">
@@ -559,6 +551,35 @@
     window.closeKontaktUeberZurueck = function() {
         if (typeof window.f_einstellungen_roh === 'function') window.f_einstellungen_roh();
         else window.f_einstellungen();
+    };
+
+    // ---------- Fenster "Profil": Passwort, Abmelden, Löschen ----------
+    let profilFenster = null;
+    window.oeffneProfilFenster = function() {
+        if (typeof triggerScan === 'function') triggerScan();
+        if (!profilFenster) {
+            profilFenster = document.createElement('div');
+            profilFenster.className = 'top-level';
+            profilFenster.id = 'profil-fenster';
+            profilFenster.style.cssText = 'display:none; position:fixed; inset:0; z-index:70000; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; padding:16px; box-sizing:border-box; font-family:Orbitron, monospace;';
+            profilFenster.innerHTML = '<div style="width:100%; max-width:340px; max-height:100%; overflow:auto; background:rgba(11,14,20,0.98); border:1px solid #ff8800; border-radius:10px; box-shadow:0 0 25px rgba(255,136,0,0.25); padding:16px; text-align:center;">'
+                + '<h3 style="margin:0 0 12px; color:#ff8800;">PROFIL</h3>'
+                + '<button class="modell-btn" data-ziel="f_changePasswordStep1" style="border-color:#0af; color:#0af; margin:6px 0;">PASSWORT ÄNDERN</button>'
+                + '<button class="modell-btn" data-ziel="f_logout_confirm" style="border-color:#ff8800; color:#ff8800; margin:6px 0;">AGENTEN ABMELDEN</button>'
+                + '<button class="modell-btn" data-ziel="deleteAgentProfile" style="border-color:#f44; color:#f44; border-style:dashed; margin:18px 0 6px; font-size:0.7em;">PROFIL ENDGÜLTIG TERMINIEREN</button>'
+                + '<button class="modell-btn" data-ziel="" style="margin:12px 0 0;">FERTIG</button></div>';
+            profilFenster.addEventListener('click', (e) => {
+                const b = e.target.closest('button');
+                if (!b && e.target !== profilFenster) return;
+                window.schliesseProfilFenster();
+                if (b && b.dataset.ziel) window[b.dataset.ziel]();
+            });
+            document.body.appendChild(profilFenster);
+        }
+        profilFenster.style.display = 'flex';
+    };
+    window.schliesseProfilFenster = function() {
+        if (profilFenster) profilFenster.style.display = 'none';
     };
 
     window.f_changePasswordStep1 = function() {
@@ -1082,7 +1103,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102zm'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102zn'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
