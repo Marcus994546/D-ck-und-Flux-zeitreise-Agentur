@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "einladungen": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$code": {
+          ".write": "auth != null && (auth.uid === $uid || (!data.exists() && newData.child('vonUid').val() === auth.uid) || data.child('vonUid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['vonUid','von','modell','t'])",
+          "vonUid": { ".validate": "newData.val() === auth.uid" },
+          "von": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "modell": { ".validate": "newData.isString() && newData.val().length <= 12" },
+          "t": { ".validate": "newData.isNumber()" },
+          "$anderes": { ".validate": false }
+        }
+      }
+    },
+    "fluege": {
+      "$code": {
+        ".read": "auth != null && (data.child('wirt').val() === auth.uid || data.child('gast').val() === auth.uid)",
+        ".write": "auth != null && (data.exists() ? (data.child('wirt').val() === auth.uid || data.child('gast').val() === auth.uid) : newData.child('wirt').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['wirt','gast'])",
+        "wirt": { ".validate": "!data.exists() || data.val() === newData.val()" },
+        "gast": { ".validate": "!data.exists() || data.val() === newData.val()" }
+      }
+    }
+  }
+}
