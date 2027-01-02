@@ -796,6 +796,7 @@ window.startGlobalNotification = function() {
             untertitel: b.modul + ' · Flug durch den Zeitstrom',
             icon: '🚀',
             boxLabel: 'BILANZ',
+            faenge: { modus: /4400/.test(b.modul) ? 3 : (/3000/.test(b.modul) ? 2 : 1), schmuggler: Number(b.schmuggler) || 0, gold: Number(b.gold) || 0 },
             belohnungZeilen: ['Score: ' + zahlDe(b.score), 'Portale durchquert: ' + zahlDe(b.portale), 'Credits erhalten: ' + zahlDe(b.credits), 'XP erhalten: ' + zahlDe(b.xp)].concat(b.zellen ? ['Materiezellen erhalten: ' + zahlDe(b.zellen)] : []),
             ortText: 'Im Zeitstrom',
             teilText: 'Mein Flug in Dück & Flux Zeitreise-Agentur: ' + zahlDe(b.score) + ' Punkte. Schaffst du mehr?',
@@ -839,7 +840,7 @@ window.startGlobalNotification = function() {
             eintrag.style.cssText = 'border:1px solid rgba(0,255,204,0.25); border-radius:4px; padding:10px; margin-bottom:8px; font-size:0.8em; line-height:1.6;';
             eintrag.innerHTML = `<div style="color:#ffcc00; font-weight:bold;">${window.escHtml(b.modul)}${b.hs ? ' · NEUER HIGHSCORE' : ''}</div>
                 <div>${zeitDe(b.t)}</div>
-                <div style="opacity:0.8;">Score ${zahlDe(b.score)} · Portale ${zahlDe(b.portale)}<br>Credits ${zahlDe(b.credits)} · XP ${zahlDe(b.xp)}${b.zellen ? ' · Materiezellen ' + zahlDe(b.zellen) : ''}<br>${window.escHtml(b.ende || '')}</div>`;
+                <div style="opacity:0.8;">Score ${zahlDe(b.score)} · Portale ${zahlDe(b.portale)}<br>Credits ${zahlDe(b.credits)} · XP ${zahlDe(b.xp)}${b.zellen ? ' · Materiezellen ' + zahlDe(b.zellen) : ''}${b.schmuggler ? '<br><span style="color:#c084fc;">Schmuggler gefasst: ' + zahlDe(b.schmuggler) + '</span>' : ''}${b.gold ? '<br><span style="color:#ffd700;">Goldflieger gefasst: ' + zahlDe(b.gold) + '</span>' : ''}<br>${window.escHtml(b.ende || '')}</div>`;
             const knopf = document.createElement('button');
             knopf.textContent = '📤 Karte öffnen';
             knopf.style.cssText = 'margin-top:6px; background:none; border:1px solid #0ff; color:#0ff; padding:8px 12px; font-size:0.95em; border-radius:3px; cursor:pointer;';
@@ -1058,7 +1059,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102s'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102t'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
@@ -2093,6 +2094,7 @@ document.addEventListener('click', () => {
         let gebuchteCredits = 0; // davon schon gespeichert
         let rundenZellen = 0, gebuchteZellen = 0; // vom Schmuggler; die Anomalie nimmt auch sie
         let schmuggler = null;
+        let rundenSchmuggler = 0, rundenGold = 0; // gefasste Flieger, für Bericht und Karte
         // Erst ab dem Tempo, das man in FLUX 1200 bei Score 4000 hat (nach dem 5. Portal).
         const SCHMUGGLER_TEMPO = 2.5 + 5 * PORTAL_PLUS;
         let schmugglerAb = null; // Score, ab dem der nächste auftauchen darf
@@ -2102,7 +2104,7 @@ document.addEventListener('click', () => {
         function schliesseFlugAb(ende) {
             const neuerHighscore = saveHighscore();
             sichereFlug(false);
-            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, zellen: rundenZellen, hs: neuerHighscore, ende: ende };
+            bericht = { t: Date.now(), modul: modell, score: Math.floor(totalScore), portale: portale, credits: rundenCredits, xp: Math.round(rundenXP) || 0, zellen: rundenZellen, schmuggler: rundenSchmuggler, gold: rundenGold, hs: neuerHighscore, ende: ende };
             if (typeof window.speichereFlugbericht === 'function') window.speichereFlugbericht(bericht);
             return neuerHighscore;
         }
@@ -2224,6 +2226,9 @@ document.addEventListener('click', () => {
         function zeigeFlugbericht(score, neuerHighscore) {
             if (typeof triggerScan === 'function') triggerScan();
             const zeile = (name, wert) => `<div style="display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(0,255,136,0.25);"><span>${name}</span><b style="color:#ffcc00;">${wert}</b></div>`;
+            const fang = (anzahl, name, gold, farbe, grund) => `<div style="flex:1; text-align:center; padding:8px 4px; border:1px solid ${farbe}; border-radius:10px; background:${grund}; color:${farbe}; opacity:${anzahl ? 1 : 0.35};">
+                    <canvas data-fang="${gold ? 'gold' : 'lila'}" width="96" height="72" style="width:72px; height:54px;"></canvas>
+                    <div style="font-size:1.5em; font-weight:bold;">${anzahl} ×</div><div style="font-size:0.85em;">${name} gefasst</div></div>`;
             document.getElementById('content-body').innerHTML = '<h3>Flug-Bericht</h3>' +
                 `<div style="font-family:monospace; color:#0f8; margin-bottom:20px; text-align:left;">` +
                 zeile('Modul', modell) +
@@ -2232,10 +2237,14 @@ document.addEventListener('click', () => {
                 zeile('Credits erhalten', rundenCredits.toLocaleString('de-DE')) +
                 zeile('XP erhalten', (Math.round(rundenXP) || 0).toLocaleString('de-DE')) +
                 (rundenZellen ? zeile('Materiezellen erhalten', rundenZellen) : '') +
+                (rundenSchmuggler || rundenGold ? '<div style="display:flex; gap:10px; margin-top:14px;">' +
+                    fang(rundenSchmuggler, 'Schmuggler', false, '#c084fc', 'rgba(168,85,247,0.14)') +
+                    fang(rundenGold, 'Goldflieger', true, '#ffd700', 'rgba(255,215,0,0.12)') + '</div>' : '') +
                 (neuerHighscore ? '<div style="text-align:center; margin-top:14px; font-weight:bold;">NEUER HIGHSCORE!</div>' : '') +
                 '</div><button class="modell-btn" id="flug-teilen">📤 KARTE TEILEN</button>' +
                 '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
+            document.querySelectorAll('#content-body canvas[data-fang]').forEach(l => window.zeichneSchmuggler(l.getContext('2d'), 48, 24, mode, l.dataset.fang === 'gold'));
             const karte = window.flugKarte(bericht);
             document.getElementById('flug-teilen').onclick = () => {
                 if (window.zeigeShareKarte) window.zeigeShareKarte(karte);
@@ -2481,6 +2490,7 @@ document.addEventListener('click', () => {
             if (getroffen && s.gold) {
                 const beute = mode === 1 ? 100 : (mode === 2 ? 300 : 500); // FLUX 1200 / 3000 / 4400
                 rundenCredits += beute;
+                rundenGold++;
                 const statusEl = document.getElementById('mg-status');
                 statusEl.innerText = '+' + beute + ' Credits';
                 statusEl.style.color = '#ffd700';
@@ -2489,6 +2499,7 @@ document.addEventListener('click', () => {
             } else if (getroffen) {
                 const beute = mode === 1 ? 1 : (mode === 2 ? 2 : 4); // FLUX 1200 / 3000 / 4400
                 rundenZellen += beute;
+                rundenSchmuggler++;
                 const statusEl = document.getElementById('mg-status');
                 statusEl.innerText = '+' + beute + (beute === 1 ? ' Materiezelle' : ' Materiezellen');
                 statusEl.style.color = '#c084fc';

@@ -72,6 +72,27 @@
         ctx.font = '180px sans-serif';
         ctx.fillText(optionen.icon || '⏱', 540, 480);
 
+        // Flugbericht: die gefassten Flieger links und rechts neben der Rakete
+        const f = optionen.faenge;
+        if (f && (f.schmuggler || f.gold) && window.zeichneSchmuggler) {
+            [[235, 'SCHMUGGLER', f.schmuggler, false, '#c084fc'], [845, 'GOLDFLIEGER', f.gold, true, '#ffd700']].forEach(([x, name, anzahl, gold, farbe]) => {
+                ctx.save();
+                ctx.globalAlpha = anzahl ? 1 : 0.25;
+                ctx.translate(x, 285);
+                ctx.scale(3.3, 3.3);
+                window.zeichneSchmuggler(ctx, 0, 0, f.modus, gold);
+                ctx.restore();
+                ctx.save();
+                ctx.globalAlpha = anzahl ? 1 : 0.4;
+                ctx.fillStyle = farbe;
+                ctx.font = '700 44px Orbitron, sans-serif';
+                ctx.fillText(anzahl + ' ×', x, 465);
+                ctx.font = '700 24px Orbitron, sans-serif';
+                ctx.fillText(name, x, 500);
+                ctx.restore();
+            });
+        }
+
         ctx.fillStyle = '#0ff';
         ctx.font = '700 56px Orbitron, sans-serif';
         ctx.shadowColor = '#0ff'; ctx.shadowBlur = 20;
@@ -202,6 +223,7 @@
             agentName: optionen.agentName || window.agentName || 'AGENT',
             belohnungZeilen: optionen.belohnungZeilen || [],
             boxLabel: optionen.boxLabel,
+            faenge: optionen.faenge,
             ort: ort || optionen.ortText,
             datum: optionen.datumText || datum
         });
