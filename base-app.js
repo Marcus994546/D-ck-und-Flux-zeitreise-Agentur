@@ -1774,6 +1774,9 @@
         const m2 = document.getElementById('display-mz-2'); if (m2) m2.innerText = gameState.materieZellen;
         const chz2 = document.getElementById('display-chronos-2'); if (chz2) chz2.innerText = gameState.chronosZellen;
         const l2 = document.getElementById('display-level-2'); if (l2) l2.innerText = gameState.userLevel;
+        // Kontostand im Holo-Fenster der Transformatoren-Station
+        const tc = document.getElementById('transformator-credits'); if (tc) tc.innerText = (Number(gameState.credits) || 0).toLocaleString('de-DE');
+        const tm = document.getElementById('transformator-mz'); if (tm) tm.innerText = (Number(gameState.materieZellen) || 0).toLocaleString('de-DE');
     }
 
     // Findet die erste freie, an einen bestehenden Raum angrenzende Gitterzelle - unabhängig
@@ -6599,6 +6602,7 @@ window.spawnFurniture = (type, count) => {
 
 // === TRANSFORMATOREN-STATION: Tauschfunktion (Credits <-> Materiezellen) ===
 window.openTransformatorPopup = function() {
+    updateUI();
     const overlay = document.getElementById('transformator-popup-overlay');
     if (overlay) overlay.style.display = 'flex';
 };
