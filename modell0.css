@@ -129,3 +129,15 @@ footer { opacity: 1 !important; color: #8d7c55; text-shadow: 0 -1px 0 #000; }
 /* Rückwand des Druckers: runde, matte Buchsen und nachgedunkelte Stecker */
 [data-buchse] { flex: none !important; }
 [data-stecker] { filter: saturate(0.6) brightness(0.85); }
+/* Hochfahren: erst dunkel, dann zündet Block für Block, und dabei reißt sich der Knopf los */
+body.dunkel .portal-container > * { opacity: 0; }
+body.wach .portal-container > * { animation: zuenden 0.75s both; }
+body.wach .portal-container > header { animation-delay: 0.15s; }
+body.wach .portal-container > .xp-wrapper { animation-delay: 0.55s; }
+body.wach .portal-container > nav { animation-delay: 0.9s; }
+body.wach .portal-container > #anzeige { animation-delay: 1.35s; }
+body.wach .portal-container > #terminal-input-area { animation-delay: 1.85s; }
+body.wach .portal-container > footer, body.wach .portal-container > .ecke { animation-delay: 2.1s; }
+@keyframes zuenden { 0% { opacity: 0; filter: brightness(3); } 18% { opacity: 0.85; filter: brightness(2.4); } 28% { opacity: 0.08; } 46% { opacity: 0.9; filter: brightness(1.7); } 58% { opacity: 0.35; } 100% { opacity: 1; filter: none; } }
+body.wach .halterung #netzwerk-nav-btn { animation: losreissen 1.5s 2.25s both ease-in-out; }
+@keyframes losreissen { 0% { transform: rotate(0) translate(0, 0); } 16% { transform: rotate(27deg) translate(2px, 5px); } 34% { transform: rotate(1deg) translate(0, 1px); } 52% { transform: rotate(18deg) translate(1px, 3px); } 70% { transform: rotate(6deg) translate(1px, 2px); } 85% { transform: rotate(12deg) translate(1px, 2px); } 100% { transform: rotate(10deg) translate(1px, 2px); } }

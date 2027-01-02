@@ -229,5 +229,14 @@
     uhr();
     setInterval(uhr, 1000);
 
+    // Das Spiel darunter öffnet die Klappen und weckt dann das Gerät.
+    window.aufwachen = function () {
+        if (!document.body.classList.contains('dunkel')) return;
+        document.body.classList.replace('dunkel', 'wach');
+        // Danach weg damit, sonst zündet jeder Block beim Seitenwechsel erneut.
+        setTimeout(() => document.body.classList.remove('wach'), 4000);
+    };
+    setTimeout(window.aufwachen, 5000); // falls das Wecken ausbleibt
+
     start();
 })();

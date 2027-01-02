@@ -100,8 +100,8 @@
             + '<br><span style="color:#9ab;">' + (prozent(level) >= 100 ? 'Höchste Stufe erreicht.' : 'Nächste Stufe: Level ' + naechste + ' · +' + prozent(naechste) + ' %') + '</span>'
             + (meldung ? '<br><span style="color:#ffcc00;">' + meldung + '</span>' : '');
         const rolle = huelle.querySelector('[data-teil="rolle"]'), stelle = rolle.scrollTop;
-        // Unter der untersten Belohnung wartet nach dem Abholen eine Nachricht (altes-terminal.js).
-        rolle.innerHTML = leiste(level) + (geholt && geholt.includes(ENDE) && window.altNachricht ? window.altNachricht() : '');
+        // Unter der untersten Belohnung: erst versiegelt, nach dem Abholen die Nachricht (altes-terminal.js).
+        rolle.innerHTML = leiste(level) + (window.altNachricht ? window.altNachricht(level) : '');
         rolle.querySelectorAll('button[data-marke]').forEach(k => k.onclick = () => hole(Number(k.dataset.marke)));
         rolle.scrollTop = mitSprung ? 20 + Math.min(level, ENDE) / 10 * STUFE - rolle.clientHeight / 2 : stelle; // eigene Stelle in die Mitte
     }

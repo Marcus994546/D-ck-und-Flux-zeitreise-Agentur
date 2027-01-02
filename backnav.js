@@ -19,6 +19,26 @@
     window._backStack = [];
     let programmatischesSchliessen = false;
 
+    // history.back() wirkt erst einen Moment später. Wird in dieser Lücke etwas Neues geöffnet
+    // (z.B. die Tastatur schließt sich und der Befehl öffnet sofort eine Ansicht), darf dessen
+    // Eintrag erst danach entstehen - sonst nimmt das Zurückgehen ihn wieder weg, und beim
+    // Schließen springt die App eine Seite zu weit.
+    let wartendeEintraege = 0, notbremse = null;
+    function eintrag() {
+        history.pushState({ zurueckTiefe: window._backStack.length }, '', location.href);
+    }
+    function holeNach() {
+        clearTimeout(notbremse);
+        programmatischesSchliessen = false;
+        while (wartendeEintraege > 0) { wartendeEintraege--; eintrag(); }
+    }
+    function gehZurueck() {
+        programmatischesSchliessen = true;
+        clearTimeout(notbremse);
+        notbremse = setTimeout(holeNach, 800); // falls kein popstate kommt
+        history.back();
+    }
+
     window.registerBackable = function(openFnName, closeFnName) {
         const originalOpen = window[openFnName];
         if (typeof originalOpen !== 'function') {
@@ -28,7 +48,8 @@
         window[openFnName] = function(...args) {
             const result = originalOpen.apply(this, args);
             window._backStack.push(closeFnName);
-            history.pushState({ zurueckTiefe: window._backStack.length }, '', location.href);
+            if (programmatischesSchliessen) wartendeEintraege++;
+            else eintrag();
             return result;
         };
         // Für VERSCHACHTELTE Ansichten (z.B. Einstellungen -> Kontakt): eine "schließen"-Funktion
@@ -50,15 +71,15 @@
             // durch die Zurück-Taste) - sonst käme es zu doppelten/vertauschten History-Einträgen.
             if (window._backStack.length > 0 && window._backStack[window._backStack.length - 1] === closeFnName) {
                 window._backStack.pop();
-                programmatischesSchliessen = true;
-                history.back();
+                if (wartendeEintraege > 0) wartendeEintraege--; // der Eintrag dazu entstand noch gar nicht
+                else gehZurueck();
             }
             return result;
         };
     };
 
     window.addEventListener('popstate', function() {
-        if (programmatischesSchliessen) { programmatischesSchliessen = false; return; }
+        if (programmatischesSchliessen) { holeNach(); return; }
         if (window._backStack.length > 0) {
             const closeFnName = window._backStack.pop();
             const closeFn = window[closeFnName];
@@ -77,5 +98,7 @@
     // sich einen eigenen, unabhängigen (und damit wirkungslosen) Merker zu bauen.
     window._unterdrueckeNaechstesPopstate = function() {
         programmatischesSchliessen = true;
+        clearTimeout(notbremse);
+        notbremse = setTimeout(holeNach, 800);
     };
 })();
