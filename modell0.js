@@ -65,6 +65,7 @@
     }
     function flux() {
         if (stand.gefunden && !stand.rad) return finale.kopplung();
+        if (stand.rad && !stand.ende) return finale.turmMission(); // wer oben war, landet wieder dort
         male('<h3>Flux-Kopplung</h3><p>' + text(stand.ende ? F.fluxEnde : T.flux) + '</p>' + zurueckKnopf());
     }
     function status() {
