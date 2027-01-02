@@ -300,9 +300,9 @@
             ? `<div style="font-size: 0.65em; color: #ffcc00; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs3000}</div><button class="modell-btn" onclick="selectFlux('FLUX 3000')">FLUX 3000 (Bereit)</button>` 
             : `<div style="font-size: 0.65em; color: #555; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs3000}</div><button class="modell-btn" style="color: #f44; border-color: #f44; cursor: not-allowed; opacity: 0.5;" onclick="window.lockMessage(50)">FLUX 3000 [ GESPERRT - LVL 50 ]</button>`;
 
-        let btn4400 = lvl >= 150 
+        let btn4400 = lvl >= 300 
             ? `<div style="font-size: 0.65em; color: #ffcc00; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs4400}</div><button class="modell-btn" onclick="selectFlux('FLUX 4400')">FLUX 4400 (Bereit)</button>` 
-            : `<div style="font-size: 0.65em; color: #555; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs4400}</div><button class="modell-btn" style="color: #f44; border-color: #f44; cursor: not-allowed; opacity: 0.5;" onclick="window.lockMessage(150)">FLUX 4400 [ GESPERRT - LVL 150 ]</button>`;
+            : `<div style="font-size: 0.65em; color: #555; text-align: right; margin-bottom: -10px; margin-top: 15px;">Highscore: ${hs4400}</div><button class="modell-btn" style="color: #f44; border-color: #f44; cursor: not-allowed; opacity: 0.5;" onclick="window.lockMessage(300)">FLUX 4400 [ GESPERRT - LVL 300 ]</button>`;
 
         document.getElementById('content-body').innerHTML = '<div style="position:relative;"><h3>Modul-Wahl</h3>' +
             '<button id="flux-hilfe-knopf" onclick="window.zeigeFluxHilfe()" aria-label="Erklärung der Blöcke" style="position:absolute; right:0; top:50%; transform:translateY(-50%); flex:none; width:34px; height:34px; padding:0; border-radius:50%; font-size:1em;">?</button></div>' +
@@ -355,7 +355,7 @@
             '<button class="modell-btn" onclick="f_buchen()">SCHLIESSEN</button>';
 
         // Gezeigt wird nur, wie es im höchsten freigeschalteten Modul aussieht.
-        const stufe = window.playerLevel >= 150 ? 3 : (window.playerLevel >= 50 ? 2 : 1);
+        const stufe = window.playerLevel >= 300 ? 3 : (window.playerLevel >= 50 ? 2 : 1);
         document.querySelectorAll('#content-body canvas[data-bild]').forEach(leinwand => {
             const c = leinwand.getContext('2d');
             const feld = (farbe, x, y, w, h) => { c.fillStyle = farbe; c.fillRect(x, y, w, h); };
@@ -1052,7 +1052,7 @@ window.startGlobalNotification = function() {
         const los = () => {
             if (losgegangen || !sperre.isConnected) return;
             losgegangen = true;
-            window.location.href = 'base.html?v=20270102n'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
+            window.location.href = 'base.html?v=20270102o'; // gleiche Nummer wie das Terminal, sonst käme eine alte Seite aus dem Zwischenspeicher
         };
         requestAnimationFrame(() => requestAnimationFrame(los));
         setTimeout(los, 400);
