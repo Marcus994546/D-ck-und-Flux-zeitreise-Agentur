@@ -74,18 +74,29 @@
             const ich = wer === 'ich';
             return '<div class="eintrag" style="margin-' + (ich ? 'left' : 'right') + ':14%; ' + (ich ? '' : 'border-style:dashed;') + '">'
                 + '<div style="opacity:0.6; font-size:0.85em;">' + (ich ? esc(T.name) : 'ZENTRALE') + '</div>' + text(satz) + '</div>';
-        }).join('') + zurueckKnopf()), true);
+        }).join('') + '<div style="margin:16px 0 8px; opacity:0.6;">[ MITSCHNITTE ]</div>'
+            + T.sender.map(s => '<div class="eintrag">' + text(s.text) + '</div>').join('') + zurueckKnopf()), true);
     }
     function antenne() {
         male(blatt('KOMM-LINK', 'Kein Empfang. Die Antenne hat sich verstellt.<br><br>'
             + '<div data-schrift style="min-height:104px; border:1px solid rgba(123,166,155,0.28); padding:10px; line-height:1.25;"></div>'
+            + '<button type="button" class="modell-btn" data-weiter style="display:none;">WEITER</button>'
             + '<input type="range" min="0" max="1000" value="40" style="width:100%; margin:18px 0 6px; accent-color:#76a386;">'
             + '<div style="display:flex; justify-content:space-between; font-size:0.9em;"><span data-hz></span><span data-nr></span></div>' + zurueckKnopf()), true);
         const ort = $('content-body'), schrift = ort.querySelector('[data-schrift]'), regler = ort.querySelector('input');
-        let nr = 0, ruhe = 0, wert = 40;
+        const weiter = ort.querySelector('[data-weiter]');
+        let nr = 0, ruhe = 0, wert = 40, steht = false;
         regler.oninput = () => { wert = +regler.value; ruhe = 0; };
+        weiter.onclick = () => {
+            if (++nr >= T.sender.length) { merke('antenne'); return netzwerk(); }
+            steht = false;
+            ruhe = 0;
+            regler.disabled = false;
+            weiter.style.display = 'none';
+        };
         const ZEICHEN = '▓▒░#%&?/\\=+*';
         takt = setInterval(() => {
+            if (steht) return;
             const s = T.sender[nr], abstand = Math.abs(wert - s.bei), klar = Math.max(0, 1 - Math.max(0, abstand - 6) / 110);
             schrift.textContent = Array.from(s.text, z => z === ' ' || Math.random() < klar ? z : ZEICHEN[Math.floor(Math.random() * ZEICHEN.length)]).join('');
             ort.querySelector('[data-hz]').textContent = (87 + wert / 50).toFixed(2) + ' MHz';
@@ -93,8 +104,10 @@
             ruhe = abstand <= 6 ? ruhe + 1 : 0;
             if (ruhe !== 22) return;
             brumm([30, 30, 30]);
-            if (++nr >= T.sender.length) { merke('antenne'); return netzwerk(); }
-            ruhe = 0;
+            steht = true;
+            schrift.textContent = s.text;
+            regler.disabled = true;
+            weiter.style.display = '';
         }, 110);
     }
 
