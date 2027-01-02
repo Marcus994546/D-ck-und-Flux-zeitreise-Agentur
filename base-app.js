@@ -6606,9 +6606,13 @@ window.openTransformatorPopup = function() {
     const overlay = document.getElementById('transformator-popup-overlay');
     if (overlay) overlay.style.display = 'flex';
 };
+// Mehrere Tausche hintereinander werden erst beim Schließen des Fensters gemeinsam gespeichert (spart Schreibvorgänge).
+// Wechselt man die App bei offenem Fenster, speichert das allgemeine "Seite unsichtbar" den Stand ohnehin.
+let trafoUngespeichert = false;
 window.closeTransformatorPopup = function() {
     const overlay = document.getElementById('transformator-popup-overlay');
     if (overlay) overlay.style.display = 'none';
+    if (trafoUngespeichert) { trafoUngespeichert = false; saveGameState(); }
 };
 window.exchangeCreditsForMZ = async function() {
     const cost = TRAFO_KAUF;
@@ -6616,7 +6620,7 @@ window.exchangeCreditsForMZ = async function() {
         gameState.credits -= cost;
         gameState.materieZellen += 1;
         updateUI();
-        await saveGameState();
+        trafoUngespeichert = true;
         if (typeof showInfoToast === 'function') showInfoToast('Tausch erfolgreich: ' + cost + ' Credits → 1 Materiezelle.');
     } else {
         if (typeof showCustomAlert === 'function') showCustomAlert('System: Nicht genügend Credits für den Tausch (' + cost + ' C benötigt).');
@@ -6628,7 +6632,7 @@ window.sellMZForCredits = async function() {
         gameState.materieZellen -= 1;
         gameState.credits += TRAFO_VERKAUF;
         updateUI();
-        await saveGameState();
+        trafoUngespeichert = true;
         if (typeof showInfoToast === 'function') showInfoToast('Tausch erfolgreich: 1 Materiezelle → ' + TRAFO_VERKAUF + ' Credits.');
     } else {
         if (typeof showCustomAlert === 'function') showCustomAlert('System: Keine Materiezelle zum Verkaufen vorhanden.');
